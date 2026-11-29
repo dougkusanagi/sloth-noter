@@ -2,6 +2,8 @@
 
 Um bloco de notas com Markdown para escrever, organizar ideias e fechar a janela sem pensar em salvar. Local, sem conta e com salvamento automático.
 
+**Site oficial:** [dougkusanagi.github.io/sloth-noter](https://dougkusanagi.github.io/sloth-noter/) · **Downloads:** [GitHub Releases](https://github.com/dougkusanagi/sloth-noter/releases)
+
 ![Tela principal do Sloth Note no tema claro, com a lista de notas à esquerda e uma nota com tarefas e tabela aberta no editor](.github/preview.png)
 
 ## Escreva do seu jeito
