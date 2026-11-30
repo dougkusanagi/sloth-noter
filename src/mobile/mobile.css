@@ -639,6 +639,48 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   color: var(--danger);
 }
 
+[data-platform='mobile'] .mobile-sheet-title-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+[data-platform='mobile'] .mobile-sheet-title-icon svg {
+  color: var(--accent);
+}
+[data-platform='mobile'] .mobile-folder-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--muted);
+}
+[data-platform='mobile'] .mobile-folder-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+[data-platform='mobile'] .mobile-sheet .mobile-folder-form .mobile-folder-field input {
+  flex: 1;
+  width: auto;
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  outline: none;
+}
+[data-platform='mobile'] .mobile-sheet .mobile-folder-form button {
+  flex: 1;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+}
+[data-platform='mobile'] .mobile-sheet .mobile-folder-form button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #ffffff);
+}
+
 [data-platform='mobile'] .mobile-swipe-row {
   position: relative;
   overflow: hidden;

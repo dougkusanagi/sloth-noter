@@ -129,16 +129,16 @@ test('new folder button and command create an empty folder', async ({ page }) =>
   await page.getByRole('button', { name: 'Nova pasta', exact: true }).tap()
   const sheet = page.getByRole('dialog', { name: 'Nova pasta' })
   await expect(sheet.getByRole('heading', { name: 'Nova pasta' })).toBeVisible()
-  await sheet.getByRole('button', { name: 'Criar pasta' }).tap()
+  await sheet.getByRole('button', { name: 'Criar', exact: true }).tap()
   await expect(sheet.getByRole('alert')).toHaveText('Digite um nome para a pasta.')
   await sheet.getByLabel('Nome da pasta').fill('trabalho')
-  await sheet.getByRole('button', { name: 'Criar pasta' }).tap()
+  await sheet.getByRole('button', { name: 'Criar', exact: true }).tap()
   await expect(sheet.getByRole('alert')).toHaveText('Já existe uma pasta com esse nome.')
   await sheet
     .getByLabel('Nome da pasta')
     .fill('Projetos com um nome bem comprido para testar quebra')
   await page.screenshot({ path: 'test-results/nova-pasta-sheet.png' })
-  await sheet.getByRole('button', { name: 'Criar pasta' }).tap()
+  await sheet.getByRole('button', { name: 'Criar', exact: true }).tap()
   await expect(sheet).toBeHidden()
   await expect(
     page.locator('details.mobile-group', { hasText: 'Projetos com um nome' }),

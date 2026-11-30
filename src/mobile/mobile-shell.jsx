@@ -2799,28 +2799,30 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               onPointerCancel={() => endSheetDrag(false)}
             >
               <h2 className="mobile-sheet-title">
-                {layer.name === 'insert'
-                  ? t('mobile.insert')
-                  : layer.name === 'commands'
-                    ? t('mobile.commandsTitle')
-                    : layer.name === 'cover'
-                      ? t('cover.title')
-                      : layer.name === 'folder'
-                        ? t('library.newFolder')
-                        : layer.name === 'reorder'
-                          ? t('mobile.reorder')
-                          : layer.name === 'image-detail'
-                            ? selectedImage?.name || t('images.title')
-                            : layer.name === 'image-insert'
-                              ? t('mobile.insertInNote')
-                              : layer.name === 'trash-item'
-                                ? displayName(
-                                    data.trash.find((item) => item.note.id === layer.id)?.note
-                                      .name ?? '',
-                                  )
-                                : actionsNote
-                                  ? displayName(actionsNote.name)
-                                  : 'Sloth Note'}
+                {layer.name === 'insert' ? (
+                  t('mobile.insert')
+                ) : layer.name === 'commands' ? (
+                  t('mobile.commandsTitle')
+                ) : layer.name === 'cover' ? (
+                  t('cover.title')
+                ) : layer.name === 'folder' ? (
+                  <span className="mobile-sheet-title-icon">
+                    <FolderPlus size={22} aria-hidden="true" />
+                    {t('library.newFolder')}
+                  </span>
+                ) : layer.name === 'reorder' ? (
+                  t('mobile.reorder')
+                ) : layer.name === 'image-detail' ? (
+                  selectedImage?.name || t('images.title')
+                ) : layer.name === 'image-insert' ? (
+                  t('mobile.insertInNote')
+                ) : layer.name === 'trash-item' ? (
+                  displayName(data.trash.find((item) => item.note.id === layer.id)?.note.name ?? '')
+                ) : actionsNote ? (
+                  displayName(actionsNote.name)
+                ) : (
+                  'Sloth Note'
+                )}
               </h2>
               <button className="mobile-icon" aria-label={t('dialog.close')} onClick={back}>
                 <X size={22} />
@@ -3370,24 +3372,30 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               </>
             ) : layer.name === 'folder' ? (
               <form
+                className="mobile-folder-form"
                 onSubmit={(event) => {
                   event.preventDefault()
                   createFolder(rename ?? '')
                 }}
               >
-                <label htmlFor="mobile-folder-name">{t('mobile.folderNameLabel')}</label>
-                <input
-                  id="mobile-folder-name"
-                  value={rename ?? ''}
-                  maxLength={80}
-                  enterKeyHint="done"
-                  onChange={(event) => {
-                    setRename(event.target.value)
-                    setRenameError('')
-                  }}
-                  aria-invalid={Boolean(renameError)}
-                  aria-describedby={renameError ? 'mobile-folder-error' : undefined}
-                />
+                <div className="mobile-folder-field">
+                  <Folder size={20} aria-hidden="true" />
+                  <input
+                    id="mobile-folder-name"
+                    aria-label={t('mobile.folderNameLabel')}
+                    placeholder={t('mobile.folderNamePlaceholder')}
+                    autoComplete="off"
+                    value={rename ?? ''}
+                    maxLength={80}
+                    enterKeyHint="done"
+                    onChange={(event) => {
+                      setRename(event.target.value)
+                      setRenameError('')
+                    }}
+                    aria-invalid={Boolean(renameError)}
+                    aria-describedby={renameError ? 'mobile-folder-error' : undefined}
+                  />
+                </div>
                 {renameError && (
                   <p id="mobile-folder-error" role="alert">
                     {renameError}
@@ -3396,7 +3404,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 <button type="button" onClick={back}>
                   {t('dialog.cancel')}
                 </button>
-                <button type="submit" disabled={blocked}>
+                <button type="submit" className="primary" disabled={blocked}>
                   {t('mobile.folderCreate')}
                 </button>
               </form>
