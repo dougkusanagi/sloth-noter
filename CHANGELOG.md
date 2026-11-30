@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.72.3] — 2026-11-30
+
+A tela de Espaços não mostra mais um erro quando você ainda não criou nenhum espaço. Veja os [detalhes da versão](changelog/0.72.3.md).
+
 ## [0.72.2] — 2026-11-30
 
 A barra de buscar e substituir do celular mostra os dois campos com a mesma largura e botões de ícone. Abrir uma nota pela busca da lista não abre mais a busca dentro da nota. Veja os [detalhes da versão](changelog/0.72.2.md).

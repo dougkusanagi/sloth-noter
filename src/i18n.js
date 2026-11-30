@@ -312,6 +312,7 @@ const messages = {
     'spaces.error.forbidden': 'Você não tem permissão para esta ação neste espaço.',
     'spaces.error.offline': 'Sem conexão com o servidor.',
     'spaces.error.unauthorized': 'Sua sessão expirou. Entre novamente na sua conta.',
+    'spaces.error.not_found': 'O servidor de sincronização ainda não oferece espaços compartilhados. Tente novamente mais tarde.',
     'spaces.error.failed': 'Não foi possível concluir a ação. Tente novamente.',
     'sync.noVaultWeb':
       'A sincronização só está disponível no app para desktop e Android, porque a chave precisa ficar no cofre de senhas do sistema.',
@@ -1611,6 +1612,7 @@ const messages = {
     'spaces.error.forbidden': 'You do not have permission for this action in this space.',
     'spaces.error.offline': 'No connection to the server.',
     'spaces.error.unauthorized': 'Your session expired. Sign in again.',
+    'spaces.error.not_found': 'The sync server does not offer shared spaces yet. Please try again later.',
     'spaces.error.failed': 'Could not complete the action. Please try again.',
     'sync.noVaultWeb':
       'Sync is only available in the desktop and Android apps, because the key must stay in the system password vault.',

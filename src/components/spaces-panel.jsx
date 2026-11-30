@@ -35,7 +35,10 @@ function errorMessage(code) {
     'forbidden',
     'offline',
     'unauthorized',
+    'not_found',
+    'http_404',
   ])
+  if (code === 'http_404') code = 'not_found'
   return t(known.has(code) ? `spaces.error.${code}` : 'spaces.error.failed')
 }
 
