@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, X, Replace, ReplaceAll } from 'lucide-react'
 import { EditorView } from '@codemirror/view'
 import { replacementText, searchNote } from '../find.js'
 import { t } from '../i18n.js'
@@ -115,11 +115,25 @@ export function EditorFind({ view, body, initialQuery = '', onClose }) {
           placeholder={t('find.replacement')}
           onChange={(event) => setReplacement(event.target.value)}
         />
-        <button type="button" disabled={!matches.length} onClick={replaceCurrent}>
-          {t('find.replace')}
+        <button
+          type="button"
+          className="mobile-icon"
+          aria-label={t('find.replace')}
+          title={t('find.replace')}
+          disabled={!matches.length}
+          onClick={replaceCurrent}
+        >
+          <Replace size={18} aria-hidden="true" />
         </button>
-        <button type="button" disabled={!matches.length} onClick={replaceAll}>
-          {t('find.replaceAll')}
+        <button
+          type="button"
+          className="mobile-icon"
+          aria-label={t('find.replaceAll')}
+          title={t('find.replaceAll')}
+          disabled={!matches.length}
+          onClick={replaceAll}
+        >
+          <ReplaceAll size={18} aria-hidden="true" />
         </button>
       </div>
     </div>

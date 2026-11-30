@@ -1724,13 +1724,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                         data-note-id={note.id}
                         className="mobile-note-open"
                         aria-pressed={selecting ? selected : undefined}
-                        {...pressProps(note.id, () => {
-                          openNote(note.id)
-                          if (result.matches.length && query.trim()) {
-                            setFindInitialQuery(query.trim())
-                            setFindOpen(true)
-                          }
-                        })}
+                        {...pressProps(note.id, () => openNote(note.id))}
                       >
                         <span className="mobile-note-title">
                           {selecting &&

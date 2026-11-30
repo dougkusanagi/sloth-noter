@@ -67,6 +67,8 @@ test('#22 search prioritizes title matches and survives opening a note and back'
   await page.locator('[data-note-id="shopping"]').tap()
   await expect(page.locator('.markdown')).toContainText('Frutas')
   await expect(page.locator('.cm-content')).toHaveCount(0)
+  // The search found the note; the note opens without a find bar of its own.
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
   await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
   await expect(page.getByRole('searchbox')).toHaveValue('compras')
   await expect(page.locator('[data-note-id="shopping"]')).toBeFocused()

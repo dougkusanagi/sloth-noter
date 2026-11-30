@@ -1944,30 +1944,44 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 
 /* A9 — Document actions: editor find/replace, info sheet, move section */
 .mobile-editor-find {
-  display: flex;
-  flex-direction: column;
+  /* One grid for both rows: field · count · previous · next · close. Both fields have the
+     same width, and the replace buttons sit under next and close. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
 }
 
 .mobile-find-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: contents;
+}
+.mobile-find-row:last-child button:first-of-type {
+  grid-column: 4;
 }
 
 .mobile-find-row input {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: inherit;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-md);
+  background: var(--well-bg, var(--paper));
+  color: var(--ink);
   font: inherit;
+}
+.mobile-find-row input::placeholder {
+  color: var(--muted);
+}
+/* Both rows end with the same icon buttons, so the two fields line up. */
+.mobile-find-row .mobile-icon {
+  flex: none;
+}
+.mobile-find-row output {
+  flex: none;
 }
 
 .mobile-find-row output {
