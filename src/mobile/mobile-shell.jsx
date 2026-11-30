@@ -75,6 +75,7 @@ import {
   CircleCheck,
   RotateCcw,
   FolderInput,
+  FolderPlus,
   PinOff,
 } from 'lucide-react'
 import { redo, undo } from '@codemirror/commands'
@@ -499,7 +500,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     const previous = document.activeElement
     if (!hadLayer.current) focusAfterClose.current = previous
     hadLayer.current = true
-    if (layer.name === 'dialog')
+    if (layer.name === 'dialog' || layer.name === 'folder')
       (dialog.current?.querySelector('input') ?? dialog.current?.querySelector('button'))?.focus()
     else if (
       hadLayer.current &&
@@ -631,6 +632,23 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     const next = newMobileNote(current.current, title)
     commit(next)
     openNote(next.activeId, true)
+  }
+  function openNewFolder() {
+    if (blocked) return
+    setRename('')
+    setRenameError('')
+    dispatch({ type: 'layer', route: { name: 'folder' } })
+  }
+  function createFolder(value) {
+    const name = value.trim()
+    if (!name) return setRenameError(t('mobile.folderNameRequired'))
+    const doc = current.current
+    const list = Array.isArray(doc.groups) ? doc.groups : []
+    if (list.some((g) => g.toLocaleLowerCase() === name.toLocaleLowerCase()))
+      return setRenameError(t('mobile.folderExists'))
+    commit({ ...doc, groups: [name, ...list] })
+    back()
+    toast(t('mobile.folderCreated', { name }))
   }
   function openGuide(id = 'start') {
     dispatch({ type: 'push', route: { name: 'guide', id } })
@@ -1509,6 +1527,15 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   onClick={() => createNote()}
                 >
                   <FilePlus size={22} />
+                </button>
+                <button
+                  className="mobile-icon"
+                  disabled={blocked}
+                  aria-label={t('library.newFolder')}
+                  title={t('library.newFolder')}
+                  onClick={openNewFolder}
+                >
+                  <FolderPlus size={22} aria-hidden="true" />
                 </button>
               </>
             )}
@@ -2726,21 +2753,23 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   ? t('mobile.commandsTitle')
                   : layer.name === 'cover'
                     ? t('cover.title')
-                    : layer.name === 'group'
-                      ? t('mobile.moveToGroup')
-                      : layer.name === 'trash-item'
-                        ? displayName(
-                            data.trash.find((item) => item.note.id === layer.id)?.note.name ?? '',
-                          )
-                        : layer.name === 'info'
-                          ? t('mobile.info')
-                          : layer.name === 'sections'
-                            ? t('mobile.moveSection')
-                            : layer.name === 'reorder'
-                              ? t('mobile.reorder')
-                              : actionsNote
-                                ? t('mobile.noteActions', { name: displayName(actionsNote.name) })
-                                : t('mobile.more')
+                    : layer.name === 'folder'
+                      ? t('library.newFolder')
+                      : layer.name === 'group'
+                        ? t('mobile.moveToGroup')
+                        : layer.name === 'trash-item'
+                          ? displayName(
+                              data.trash.find((item) => item.note.id === layer.id)?.note.name ?? '',
+                            )
+                          : layer.name === 'info'
+                            ? t('mobile.info')
+                            : layer.name === 'sections'
+                              ? t('mobile.moveSection')
+                              : layer.name === 'reorder'
+                                ? t('mobile.reorder')
+                                : actionsNote
+                                  ? t('mobile.noteActions', { name: displayName(actionsNote.name) })
+                                  : t('mobile.more')
             }
           >
             <div
@@ -2776,20 +2805,22 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     ? t('mobile.commandsTitle')
                     : layer.name === 'cover'
                       ? t('cover.title')
-                      : layer.name === 'reorder'
-                        ? t('mobile.reorder')
-                        : layer.name === 'image-detail'
-                          ? selectedImage?.name || t('images.title')
-                          : layer.name === 'image-insert'
-                            ? t('mobile.insertInNote')
-                            : layer.name === 'trash-item'
-                              ? displayName(
-                                  data.trash.find((item) => item.note.id === layer.id)?.note.name ??
-                                    '',
-                                )
-                              : actionsNote
-                                ? displayName(actionsNote.name)
-                                : 'Sloth Note'}
+                      : layer.name === 'folder'
+                        ? t('library.newFolder')
+                        : layer.name === 'reorder'
+                          ? t('mobile.reorder')
+                          : layer.name === 'image-detail'
+                            ? selectedImage?.name || t('images.title')
+                            : layer.name === 'image-insert'
+                              ? t('mobile.insertInNote')
+                              : layer.name === 'trash-item'
+                                ? displayName(
+                                    data.trash.find((item) => item.note.id === layer.id)?.note
+                                      .name ?? '',
+                                  )
+                                : actionsNote
+                                  ? displayName(actionsNote.name)
+                                  : 'Sloth Note'}
               </h2>
               <button className="mobile-icon" aria-label={t('dialog.close')} onClick={back}>
                 <X size={22} />
@@ -2905,6 +2936,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     label: t('menu.newNote'),
                     icon: <FilePlus size={18} aria-hidden="true" />,
                     run: () => createNote(),
+                  },
+                  {
+                    id: 'newFolder',
+                    label: t('library.newFolder'),
+                    icon: <FolderPlus size={18} aria-hidden="true" />,
+                    run: openNewFolder,
                   },
                   ...(active
                     ? [
@@ -3331,6 +3368,38 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   {t('dialog.purgeConfirm')}
                 </button>
               </>
+            ) : layer.name === 'folder' ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  createFolder(rename ?? '')
+                }}
+              >
+                <label htmlFor="mobile-folder-name">{t('mobile.folderNameLabel')}</label>
+                <input
+                  id="mobile-folder-name"
+                  value={rename ?? ''}
+                  maxLength={80}
+                  enterKeyHint="done"
+                  onChange={(event) => {
+                    setRename(event.target.value)
+                    setRenameError('')
+                  }}
+                  aria-invalid={Boolean(renameError)}
+                  aria-describedby={renameError ? 'mobile-folder-error' : undefined}
+                />
+                {renameError && (
+                  <p id="mobile-folder-error" role="alert">
+                    {renameError}
+                  </p>
+                )}
+                <button type="button" onClick={back}>
+                  {t('dialog.cancel')}
+                </button>
+                <button type="submit" disabled={blocked}>
+                  {t('mobile.folderCreate')}
+                </button>
+              </form>
             ) : layer.name === 'dialog' ? (
               <form
                 onSubmit={(event) => {

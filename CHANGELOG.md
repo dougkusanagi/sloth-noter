@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.74.0] — 2026-11-30
+
+No celular, agora é possível criar pastas pela lista de notas e pela lista de comandos. Veja os [detalhes da versão](changelog/0.74.0.md).
+
 ## [0.73.0] — 2026-11-30
 
 A tela de Espaços permite ativar os espaços compartilhados confirmando a senha da conta. O pareamento por QR passa a levar as chaves dos espaços. Veja os [detalhes da versão](changelog/0.73.0.md).
