@@ -663,6 +663,42 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 [data-platform='mobile'] .mobile-swipe-row[data-swipe-ready] .mobile-swipe-hint {
   box-shadow: inset 0 -2px var(--danger);
 }
+[data-platform='mobile'] .mobile-swipe-hint.is-pin:not([hidden]) {
+  inset: 0 auto 0 0;
+  justify-content: flex-start;
+  color: var(--accent-ink);
+}
+[data-platform='mobile'] .mobile-swipe-row[data-swipe-ready] .mobile-swipe-hint.is-pin {
+  box-shadow: inset 0 -2px var(--accent-ink);
+}
+
+/* List selection (long press on a note). */
+[data-platform='mobile'] .mobile-note-row.is-selected {
+  background: var(--active);
+}
+[data-platform='mobile'] .mobile-note-title .mobile-note-check {
+  vertical-align: -3px;
+  color: var(--muted);
+}
+[data-platform='mobile'] .mobile-note-row.is-selected .mobile-note-check {
+  color: var(--accent-ink);
+}
+[data-platform='mobile'] .mobile-selection-actions button {
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  font-size: 0.6875rem;
+}
+[data-platform='mobile'] .mobile-selection-actions button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+[data-platform='mobile'] .mobile-selection-actions span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 [data-platform='mobile'] .trash-library-actions {
   opacity: 1;
@@ -1439,6 +1475,11 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   }
   [data-platform='mobile'] .mobile-bottom button[aria-current] svg {
     padding: 6px 12px;
+  }
+  [data-platform='mobile'] .mobile-selection-actions button {
+    flex-basis: 64px;
+    min-height: 64px;
+    padding: 0 2px;
   }
 }
 

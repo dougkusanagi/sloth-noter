@@ -176,7 +176,7 @@ test('trash provides undo and pinning remains after reload', async ({ page }) =>
   await expect(page.locator('[data-note-id="meeting"]')).toBeVisible()
 })
 
-test('phone rows show only the note; long press pins and the pin icon marks it', async ({
+test('phone rows show only the note; swiping right pins and the pin icon marks it', async ({
   page,
 }) => {
   const row = page
@@ -186,12 +186,17 @@ test('phone rows show only the note; long press pins and the pin icon marks it',
   const open = await row.locator('.mobile-note-open').boundingBox()
   const rowBox = await row.boundingBox()
   expect(open.width).toBeGreaterThanOrEqual(rowBox.width - 1)
-  await page
-    .locator('[data-note-id="meeting"]')
-    .dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
-  await page.getByRole('dialog').getByRole('button', { name: 'Fixar nota', exact: true }).tap()
+  const note = page.locator('[data-note-id="meeting"]')
+  const y = open.y + open.height / 2
+  const point = { pointerId: 21, isPrimary: true, button: 0, clientY: y }
+  await note.dispatchEvent('pointerdown', { ...point, clientX: 60 })
+  await note.dispatchEvent('pointermove', { ...point, clientX: 90 })
+  await note.dispatchEvent('pointermove', { ...point, clientX: 170 })
+  await expect(page.locator('.mobile-swipe-hint.is-pin:not([hidden])')).toContainText('Fixar nota')
+  await note.dispatchEvent('pointerup', { ...point, clientX: 170 })
   await expect(page.getByRole('heading', { name: /Fixadas/ })).toBeVisible()
   await expect(row.locator('.mobile-note-title svg')).toBeVisible()
+  await expect(page.locator('[data-note-id="meeting"]')).toBeVisible()
   // Keyboard and screen reader users keep a visible actions button once it has focus.
   await page.locator('[data-note-id="meeting"]').focus()
   await page.keyboard.press('Tab')
@@ -422,19 +427,46 @@ test('rename validates, preserves text and returns focus after cancel', async ({
   await expect(page.locator('.markdown')).toContainText('Frutas')
 })
 
-test('long press opens actions without opening note; movement cancels', async ({ page }) => {
+test('long press selects notes; batch actions pin, trash with undo and back leaves', async ({
+  page,
+}) => {
   const note = page.locator('[data-note-id="shopping"]')
   await note.dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
   await note.dispatchEvent('pointerup')
   await note.dispatchEvent('click')
   await expect(page.locator('.markdown')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Fechar', exact: true }).tap()
-  await expect(note).toBeFocused()
+  await expect(note).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-note-id="meeting"]').tap()
+  await expect(page.getByRole('heading', { name: '2 selecionadas' })).toBeVisible()
+  const actions = page.getByRole('navigation', { name: 'Ações das notas selecionadas' })
+  await expect(actions.getByRole('button', { name: 'Mais', exact: true })).toBeDisabled()
+  await actions.getByRole('button', { name: 'Fixar', exact: true }).tap()
+  await expect(page.getByRole('heading', { name: /Fixadas 2/ })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
+
+  await note.dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  await page.locator('[data-note-id="meeting"]').tap()
+  await actions.getByRole('button', { name: 'Lixeira', exact: true }).tap()
+  await expect(note).toHaveCount(0)
+  await expect(page.locator('[data-note-id="meeting"]')).toHaveCount(0)
+  await expect(page.getByText('2 notas movidas para a lixeira.')).toBeVisible()
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).tap()
+  await expect(note).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Fixadas 2/ })).toBeVisible()
+
+  // Cancel leaves the selection and brings the regular header back.
+  await note.dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancelar seleção', exact: true }).tap()
+  await expect(page.getByRole('heading', { name: 'Sloth Note' })).toBeVisible()
+
+  // Movement before the long press ends cancels it.
   await note.dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
   await note.dispatchEvent('pointermove', { clientX: 50, clientY: 140 })
   await page.waitForTimeout(650)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /selecionada/ })).toHaveCount(0)
 })
 
 test('rename fits narrow enlarged text and desktop; controls keep touch targets', async ({
@@ -608,13 +640,19 @@ test('swipe feedback fits mobile and desktop with long titles', async ({ page },
   }
 })
 
+// Long press selects the note; with one note selected, More opens its actions.
+async function openNoteSheet(page, id) {
+  await page
+    .locator(`[data-note-id="${id}"]`)
+    .dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
+  await page
+    .getByRole('navigation', { name: 'Ações das notas selecionadas' })
+    .getByRole('button', { name: 'Mais', exact: true })
+    .tap()
+}
+
 async function openShareSheet(page) {
-  await page.locator('[data-note-id="shopping"]').dispatchEvent('pointerdown', {
-    isPrimary: true,
-    button: 0,
-    clientX: 50,
-    clientY: 100,
-  })
+  await openNoteSheet(page, 'shopping')
   await expect(page.getByRole('dialog')).toBeVisible()
 }
 
@@ -817,12 +855,7 @@ test('sheet headings show no expandable marker and keep long note names readable
   await sheet.getByRole('button', { name: 'Fechar' }).tap()
   await openSearch(page)
   await page.getByRole('searchbox').fill('Planejamento')
-  await page.locator('[data-note-id="long"]').dispatchEvent('pointerdown', {
-    isPrimary: true,
-    button: 0,
-    clientX: 50,
-    clientY: 100,
-  })
+  await openNoteSheet(page, 'long')
   const title = sheet.locator('.mobile-sheet-title')
   await expect(title).toContainText('Planejamento')
   await expect(sheet.locator('summary')).toHaveCount(0)
@@ -830,12 +863,7 @@ test('sheet headings show no expandable marker and keep long note names readable
 })
 
 test('dragging the sheet heading down closes it; a short drag does not', async ({ page }) => {
-  await page.locator('[data-note-id="shopping"]').dispatchEvent('pointerdown', {
-    isPrimary: true,
-    button: 0,
-    clientX: 50,
-    clientY: 100,
-  })
+  await openNoteSheet(page, 'shopping')
   const heading = page.locator('.mobile-sheet-heading')
   await expect(heading).toBeVisible()
   const box = await heading.boundingBox()
@@ -924,12 +952,7 @@ test('shared text becomes one note after validation', async ({ page }) => {
 test('share as .md file appears only with the native bridge and sends name and text', async ({
   page,
 }) => {
-  await page.locator('[data-note-id="shopping"]').dispatchEvent('pointerdown', {
-    isPrimary: true,
-    button: 0,
-    clientX: 50,
-    clientY: 100,
-  })
+  await openNoteSheet(page, 'shopping')
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Compartilhar como arquivo .md' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Fechar', exact: true }).tap()
@@ -937,12 +960,7 @@ test('share as .md file appears only with the native bridge and sends name and t
     window.files = []
     window.SlothShare = { shareFile: (name, text) => (window.files.push({ name, text }), true) }
   })
-  await page.locator('[data-note-id="shopping"]').dispatchEvent('pointerdown', {
-    isPrimary: true,
-    button: 0,
-    clientX: 50,
-    clientY: 100,
-  })
+  await openNoteSheet(page, 'shopping')
   await page.getByRole('button', { name: 'Compartilhar como arquivo .md' }).tap()
   expect(await page.evaluate(() => window.files)).toEqual([
     {

@@ -3,7 +3,11 @@ import { test } from 'node:test'
 import { newDocument, validateDocument } from './storage.js'
 import {
   importMobileNote,
+  groupMobileNotes,
   openExternalMobileNote,
+  pinMobileNotes,
+  restoreMobileNotes,
+  trashMobileNotes,
   newMobileNote,
   renameMobileNote,
   updateMobileNote,
@@ -111,4 +115,46 @@ test('a file opened in place keeps its text and address, and reopening reuses th
   assert.equal(kept.notes[0].body, 'editado aqui')
   assert.equal(kept.notes[0].external.seen, 'novo')
   assert.equal(kept.notes[0].name, 'Diário.md')
+})
+
+test('selected notes are pinned, grouped, trashed and restored together', () => {
+  const base = {
+    ...newDocument(),
+    notes: [
+      { id: 'a', name: 'A.md', body: '# A', revision: 0 },
+      { id: 'b', name: 'B.md', body: '# B', revision: 0 },
+      { id: 'c', name: 'C.md', body: '# C', revision: 0 },
+      {
+        id: 'x',
+        name: 'X.md',
+        body: 'x',
+        revision: 0,
+        external: { path: 'content://x', seen: 'x' },
+      },
+    ],
+    openIds: ['a'],
+    activeId: 'a',
+    pinnedIds: ['a'],
+    groups: ['Trabalho'],
+  }
+  const pinned = pinMobileNotes(base, ['a', 'b', 'missing'], true)
+  assert.deepEqual(pinned.pinnedIds, ['a', 'b'])
+  assert.deepEqual(pinMobileNotes(pinned, ['a', 'b'], false).pinnedIds, [])
+
+  const grouped = groupMobileNotes(base, ['b', 'c', 'x'], 'Trabalho')
+  assert.deepEqual(
+    grouped.notes.map((note) => note.group),
+    [undefined, 'Trabalho', 'Trabalho', undefined],
+  )
+
+  const { document: trashed, ...undo } = trashMobileNotes(pinned, ['a', 'c'], 1)
+  assert.deepEqual(
+    trashed.notes.map((note) => note.id),
+    ['b', 'x'],
+  )
+  const restored = restoreMobileNotes(trashed, undo)
+  assert.deepEqual(restored.notes.map((note) => note.id).sort(), ['a', 'b', 'c', 'x'])
+  assert.ok(restored.pinnedIds.includes('a'))
+  assert.ok(restored.pinnedIds.includes('b'))
+  validateDocument(restored)
 })

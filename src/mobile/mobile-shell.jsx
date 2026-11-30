@@ -8,7 +8,6 @@ import { noteCover } from '../note-cover.js'
 import {
   applyNoteCover,
   setNoteBoardView,
-  setNoteGroupDocument,
   toggleNoteWrap,
   togglePinnedNote,
 } from '../document-mutations.js'
@@ -72,6 +71,10 @@ import {
   X,
   Zap,
   GripVertical,
+  Circle,
+  CircleCheck,
+  FolderInput,
+  PinOff,
 } from 'lucide-react'
 import { redo, undo } from '@codemirror/commands'
 import { Toaster, toast } from 'sonner'
@@ -131,9 +134,13 @@ import { useNativeActions } from './use-native-actions.js'
 import { canShareFile, shareFile } from './share.js'
 import { useNavigation } from './use-navigation.js'
 import {
+  groupMobileNotes,
   importMobileNote,
   newMobileNote,
   openExternalMobileNote,
+  pinMobileNotes,
+  restoreMobileNotes,
+  trashMobileNotes,
   renameMobileNote,
   updateMobileNote,
 } from './note-actions.js'
@@ -245,6 +252,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     press.current = null
   }
   useEffect(() => () => clearTimeout(press.current?.timer), [])
+  // Notes selected in the list (long press starts it). null: the list is not selecting.
+  const [selectedIds, setSelectedIds] = useState(null)
+  const selectingRef = useRef(false)
+  selectingRef.current = selectedIds !== null
   const [warning, setWarning] = useState('')
   const store = useNotesStore({ persistence, loaded, mode: 'visual', onHistoryWarning: setWarning })
   const { data, current, commit, writer, saving, error, blocked } = store
@@ -367,8 +378,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   const savingRef = useRef(saving)
   savingRef.current = saving
   useEffect(() => {
-    window.SlothSystem?.setBackEnabled?.(backEnabled(state, { saving, error: Boolean(error) }))
-  }, [state, saving, error])
+    window.SlothSystem?.setBackEnabled?.(
+      backEnabled(state, { saving, error: Boolean(error), selecting: selectedIds !== null }),
+    )
+  }, [state, saving, error, selectedIds])
   useEffect(() => {
     if (!window.SlothShare?.finishActivity) return
     const handleBack = createMobileBack({
@@ -385,6 +398,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       finish: () => window.SlothShare.finishActivity(),
       onPending: () => toast(t('mobile.exitPending'), { id: 'mobile-exit' }),
       onFailed: () => toast.error(t('mobile.exitFailed'), { id: 'mobile-exit' }),
+      dismiss: () => {
+        if (!selectingRef.current) return false
+        setSelectedIds(null)
+        return true
+      },
     })
     const guardedBack = () => (transferPending.current ? true : handleBack())
     window.__slothMobileBack = guardedBack
@@ -1008,6 +1026,49 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       )
     })
   const looseResults = results.filter(({ note }) => !groupOf(note))
+  // Ids that still exist: a sync or another action may remove a selected note.
+  const selection = (selectedIds ?? []).filter((id) => data.notes.some((note) => note.id === id))
+  const selecting = selectedIds !== null && route.name === 'notes' && !blocked
+  useEffect(() => {
+    if (selectedIds !== null && (route.name !== 'notes' || blocked)) setSelectedIds(null)
+  }, [route.name, blocked, selectedIds])
+  function toggleSelected(id) {
+    setSelectedIds((ids) => {
+      const list = ids ?? []
+      const next = list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
+      return next.length ? next : null
+    })
+  }
+  const allSelectionPinned =
+    selection.length > 0 && selection.every((id) => data.pinnedIds?.includes(id))
+  function pinSelection() {
+    if (blocked || !selection.length) return
+    commit(pinMobileNotes(current.current, selection, !allSelectionPinned))
+    setSelectedIds(null)
+  }
+  function trashSelection() {
+    if (blocked || !selection.length) return
+    const { document: next, ...undo } = trashMobileNotes(current.current, selection)
+    commit(next)
+    setSelectedIds(null)
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
+    toast(
+      t(
+        undo.trashed.length === 1
+          ? 'mobile.selection.trashed.one'
+          : 'mobile.selection.trashed.other',
+        {
+          count: undo.trashed.length,
+        },
+      ),
+      {
+        action: {
+          label: t('mobile.undo'),
+          onClick: () => commit(restoreMobileNotes(current.current, undo)),
+        },
+      },
+    )
+  }
   const groupedResults = groups
     .map((name) => ({ name, items: results.filter(({ note }) => groupOf(note) === name) }))
     .filter(({ items }) => !query.trim() || items.length > 0)
@@ -1278,163 +1339,209 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           headerGesture.current = null
         }}
       >
-        {!root && (
-          <button
-            className="mobile-icon"
-            aria-label={t('mobile.back')}
-            onClick={() => {
-              if (active) restoreFocus.current = active.id
-              back()
-            }}
-          >
-            <ArrowLeft size={22} />
-          </button>
-        )}
-        <h1 ref={heading} tabIndex={-1} title={title}>
-          {root && route.name === 'notes' ? 'Sloth Note' : title}
-        </h1>
-        {root && route.name === 'notes' && (
+        {selecting ? (
           <>
             <button
               className="mobile-icon"
-              aria-label={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
-              title={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
-              aria-expanded={searchVisible}
-              onClick={() => {
-                if (searchVisible) {
-                  searchNotes('')
-                  setSearchOpen(false)
-                  setSearchFocused(false)
-                } else setSearchOpen(true)
-              }}
+              aria-label={t('mobile.selection.cancel')}
+              title={t('mobile.selection.cancel')}
+              onClick={() => setSelectedIds(null)}
             >
-              {searchVisible ? <X size={22} /> : <Search size={22} />}
+              <X size={22} />
             </button>
+            <h1 ref={heading} tabIndex={-1} aria-live="polite">
+              {t(
+                selection.length === 1
+                  ? 'mobile.selection.count.one'
+                  : 'mobile.selection.count.other',
+                { count: selection.length },
+              )}
+            </h1>
             <button
               className="mobile-icon"
-              aria-label={t('library.sort')}
-              title={t(
-                noteSort === 'alphabetical' ? 'library.sortAlphabetical' : 'library.sortRecent',
+              aria-label={t(
+                selection.length === results.length
+                  ? 'mobile.selection.none'
+                  : 'mobile.selection.all',
               )}
-              aria-pressed={noteSort === 'alphabetical'}
+              title={t(
+                selection.length === results.length
+                  ? 'mobile.selection.none'
+                  : 'mobile.selection.all',
+              )}
+              aria-pressed={selection.length === results.length}
               onClick={() =>
-                updatePrefs({ noteSort: noteSort === 'alphabetical' ? 'recent' : 'alphabetical' })
+                setSelectedIds(
+                  selection.length === results.length ? null : results.map(({ note }) => note.id),
+                )
               }
             >
-              <ArrowUpDown size={20} />
-            </button>
-            <button
-              className="mobile-icon"
-              disabled={blocked}
-              aria-label={t('menu.newNote')}
-              title={t('menu.newNote')}
-              onClick={() => createNote()}
-            >
-              <FilePlus size={22} />
+              <CheckCheck size={22} />
             </button>
           </>
-        )}
-        {root && route.name === 'tasks' && (
-          <button
-            className="mobile-icon"
-            aria-label={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-            title={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-            aria-pressed={showDone}
-            onClick={() => setShowDone(!showDone)}
-          >
-            <CheckCheck size={22} />
-          </button>
-        )}
-        {!active && !editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t('mobile.commandsTitle')}
-            title={t('mobile.commandsTitle')}
-            onClick={() => dispatch({ type: 'layer', route: { name: 'commands', prefix: '' } })}
-          >
-            <Zap size={20} aria-hidden="true" />
-          </button>
-        )}
-        {active && !(editing && sourceMode) && (
-          <DocumentOutline
-            key={active.id}
-            className="mobile-outline"
-            iconSize={22}
-            closeOnNavigate
-            body={active.body}
-            onNavigate={(anchor, line) => {
-              const view = editor.current
-              if (editing && view) {
-                view.dispatch({
-                  selection: { anchor },
-                  effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 16 }),
-                })
-                view.focus()
-                return
-              }
-              content.current
-                ?.querySelector(`[data-source-line="${line}"]`)
-                ?.scrollIntoView({ block: 'start' })
-            }}
-          />
-        )}
-        {active && (
-          <button
-            className="mobile-icon mobile-edit"
-            aria-label={t(editing ? 'mobile.done' : 'mobile.edit')}
-            title={t(editing ? 'mobile.done' : 'mobile.edit')}
-            disabled={blocked}
-            onClick={() => {
-              if (editing) {
-                editor.current?.contentDOM.blur()
-                setEditingId(null)
-              } else setEditingId(active.id)
-            }}
-          >
-            {editing ? <Check size={22} /> : <Pencil size={22} />}
-          </button>
-        )}
-        {active && editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t('find.label')}
-            title={t('find.label')}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setFindOpen((open) => !open)}
-          >
-            <ScanSearch size={20} aria-hidden="true" />
-          </button>
-        )}
-        {active && editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
-            title={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setNoteMode(active.id, !sourceMode)}
-          >
-            {sourceMode ? <FileText size={22} /> : <Code2 size={22} />}
-          </button>
-        )}
-        {active && !editing && (boardView || isTaskNote(active.body)) && (
-          <button
-            className="mobile-icon"
-            aria-label={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
-            title={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
-            aria-pressed={boardView}
-            onClick={() => setBoardView(active.id, !boardView)}
-          >
-            {boardView ? <FileText size={22} /> : <Columns3 size={22} />}
-          </button>
-        )}
-        {active && !editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t('mobile.noteActions', { name: displayName(active.name) })}
-            onClick={() => dispatch({ type: 'layer', route: { name: 'sheet', id: active.id } })}
-          >
-            <MoreHorizontal size={22} />
-          </button>
+        ) : (
+          <>
+            {!root && (
+              <button
+                className="mobile-icon"
+                aria-label={t('mobile.back')}
+                onClick={() => {
+                  if (active) restoreFocus.current = active.id
+                  back()
+                }}
+              >
+                <ArrowLeft size={22} />
+              </button>
+            )}
+            <h1 ref={heading} tabIndex={-1} title={title}>
+              {root && route.name === 'notes' ? 'Sloth Note' : title}
+            </h1>
+            {root && route.name === 'notes' && (
+              <>
+                <button
+                  className="mobile-icon"
+                  aria-label={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
+                  title={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
+                  aria-expanded={searchVisible}
+                  onClick={() => {
+                    if (searchVisible) {
+                      searchNotes('')
+                      setSearchOpen(false)
+                      setSearchFocused(false)
+                    } else setSearchOpen(true)
+                  }}
+                >
+                  {searchVisible ? <X size={22} /> : <Search size={22} />}
+                </button>
+                <button
+                  className="mobile-icon"
+                  aria-label={t('library.sort')}
+                  title={t(
+                    noteSort === 'alphabetical' ? 'library.sortAlphabetical' : 'library.sortRecent',
+                  )}
+                  aria-pressed={noteSort === 'alphabetical'}
+                  onClick={() =>
+                    updatePrefs({
+                      noteSort: noteSort === 'alphabetical' ? 'recent' : 'alphabetical',
+                    })
+                  }
+                >
+                  <ArrowUpDown size={20} />
+                </button>
+                <button
+                  className="mobile-icon"
+                  disabled={blocked}
+                  aria-label={t('menu.newNote')}
+                  title={t('menu.newNote')}
+                  onClick={() => createNote()}
+                >
+                  <FilePlus size={22} />
+                </button>
+              </>
+            )}
+            {root && route.name === 'tasks' && (
+              <button
+                className="mobile-icon"
+                aria-label={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
+                title={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
+                aria-pressed={showDone}
+                onClick={() => setShowDone(!showDone)}
+              >
+                <CheckCheck size={22} />
+              </button>
+            )}
+            {!active && !editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t('mobile.commandsTitle')}
+                title={t('mobile.commandsTitle')}
+                onClick={() => dispatch({ type: 'layer', route: { name: 'commands', prefix: '' } })}
+              >
+                <Zap size={20} aria-hidden="true" />
+              </button>
+            )}
+            {active && !(editing && sourceMode) && (
+              <DocumentOutline
+                key={active.id}
+                className="mobile-outline"
+                iconSize={22}
+                closeOnNavigate
+                body={active.body}
+                onNavigate={(anchor, line) => {
+                  const view = editor.current
+                  if (editing && view) {
+                    view.dispatch({
+                      selection: { anchor },
+                      effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 16 }),
+                    })
+                    view.focus()
+                    return
+                  }
+                  content.current
+                    ?.querySelector(`[data-source-line="${line}"]`)
+                    ?.scrollIntoView({ block: 'start' })
+                }}
+              />
+            )}
+            {active && (
+              <button
+                className="mobile-icon mobile-edit"
+                aria-label={t(editing ? 'mobile.done' : 'mobile.edit')}
+                title={t(editing ? 'mobile.done' : 'mobile.edit')}
+                disabled={blocked}
+                onClick={() => {
+                  if (editing) {
+                    editor.current?.contentDOM.blur()
+                    setEditingId(null)
+                  } else setEditingId(active.id)
+                }}
+              >
+                {editing ? <Check size={22} /> : <Pencil size={22} />}
+              </button>
+            )}
+            {active && editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t('find.label')}
+                title={t('find.label')}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setFindOpen((open) => !open)}
+              >
+                <ScanSearch size={20} aria-hidden="true" />
+              </button>
+            )}
+            {active && editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
+                title={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setNoteMode(active.id, !sourceMode)}
+              >
+                {sourceMode ? <FileText size={22} /> : <Code2 size={22} />}
+              </button>
+            )}
+            {active && !editing && (boardView || isTaskNote(active.body)) && (
+              <button
+                className="mobile-icon"
+                aria-label={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
+                title={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
+                aria-pressed={boardView}
+                onClick={() => setBoardView(active.id, !boardView)}
+              >
+                {boardView ? <FileText size={22} /> : <Columns3 size={22} />}
+              </button>
+            )}
+            {active && !editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t('mobile.noteActions', { name: displayName(active.name) })}
+                onClick={() => dispatch({ type: 'layer', route: { name: 'sheet', id: active.id } })}
+              >
+                <MoreHorizontal size={22} />
+              </button>
+            )}
+          </>
         )}
       </header>
       {error && (
@@ -1529,16 +1636,20 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             {(() => {
               const renderNoteRow = ({ note, result }) => {
                 const pinned = Boolean(data.pinnedIds?.includes(note.id))
+                const selected = selecting && selection.includes(note.id)
                 return (
                   <SwipeNoteRow
                     key={note.id}
-                    enabled={!blocked && !layer}
+                    enabled={!blocked && !layer && !selecting}
+                    pinned={pinned}
+                    onPin={() => togglePin(note.id)}
                     onTrash={() => removeNote(note.id, false)}
                   >
-                    <div className="mobile-note-row">
+                    <div className={`mobile-note-row${selected ? ' is-selected' : ''}`}>
                       <button
                         data-note-id={note.id}
                         className="mobile-note-open"
+                        aria-pressed={selecting ? selected : undefined}
                         onPointerDown={(event) => {
                           if (!event.isPrimary || event.button !== 0) return
                           cancelPress()
@@ -1550,7 +1661,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                             timer: setTimeout(() => {
                               suppressClick.current = true
                               target.focus({ preventScroll: true })
-                              dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
+                              triggerHaptic('threshold')
+                              if (selecting) toggleSelected(note.id)
+                              else setSelectedIds([note.id])
                             }, 550),
                           }
                         }}
@@ -1572,6 +1685,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                             suppressClick.current = false
                             return
                           }
+                          if (selecting) {
+                            toggleSelected(note.id)
+                            return
+                          }
                           openNote(note.id)
                           if (result.matches.length && query.trim()) {
                             setFindInitialQuery(query.trim())
@@ -1580,6 +1697,16 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                         }}
                       >
                         <span className="mobile-note-title">
+                          {selecting &&
+                            (selected ? (
+                              <CircleCheck
+                                size={18}
+                                className="mobile-note-check"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Circle size={18} className="mobile-note-check" aria-hidden="true" />
+                            ))}
                           {pinned && <Pin size={14} aria-label={t('mobile.pinned')} />}
                           {displayName(note.name)}
                           {result.matches.length > 0 && (
@@ -1605,25 +1732,29 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                           )}
                         </span>
                       </button>
-                      <button
-                        className="mobile-icon mobile-pin"
-                        aria-label={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
-                        title={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
-                        aria-pressed={pinned}
-                        disabled={blocked}
-                        onClick={() => togglePin(note.id)}
-                      >
-                        <Pin size={20} />
-                      </button>
-                      <button
-                        className="mobile-icon mobile-note-more"
-                        aria-label={t('mobile.noteActions', { name: displayName(note.name) })}
-                        onClick={() =>
-                          dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
-                        }
-                      >
-                        <MoreHorizontal size={20} />
-                      </button>
+                      {!selecting && (
+                        <>
+                          <button
+                            className="mobile-icon mobile-pin"
+                            aria-label={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
+                            title={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
+                            aria-pressed={pinned}
+                            disabled={blocked}
+                            onClick={() => togglePin(note.id)}
+                          >
+                            <Pin size={20} />
+                          </button>
+                          <button
+                            className="mobile-icon mobile-note-more"
+                            aria-label={t('mobile.noteActions', { name: displayName(note.name) })}
+                            onClick={() =>
+                              dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
+                            }
+                          >
+                            <MoreHorizontal size={20} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </SwipeNoteRow>
                 )
@@ -2410,30 +2541,74 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           {error || blocked ? t('mobile.notSaved') : saving ? t('save.saving') : t('mobile.saved')}
         </footer>
       )}
-      <nav className="mobile-bottom" aria-label={t('mobile.navigation')}>
-        {destinations.map(([name, Icon, label]) => (
+      {selecting ? (
+        <nav
+          className="mobile-bottom mobile-selection-actions"
+          aria-label={t('mobile.selection.actions')}
+        >
+          <button disabled={!selection.length} onClick={pinSelection}>
+            {allSelectionPinned ? (
+              <PinOff size={22} aria-hidden="true" />
+            ) : (
+              <Pin size={22} aria-hidden="true" />
+            )}
+            <span>{t(allSelectionPinned ? 'mobile.selection.unpin' : 'mobile.selection.pin')}</span>
+          </button>
+          {groups.length > 0 && (
+            <button
+              disabled={
+                !selection.length ||
+                selection.every((id) => data.notes.find((note) => note.id === id)?.external)
+              }
+              onClick={() => dispatch({ type: 'layer', route: { name: 'group' } })}
+            >
+              <FolderInput size={22} aria-hidden="true" />
+              <span>{t('mobile.selection.group')}</span>
+            </button>
+          )}
+          <button disabled={!selection.length} onClick={trashSelection}>
+            <Trash2 size={22} aria-hidden="true" />
+            <span>{t('mobile.selection.trash')}</span>
+          </button>
           <button
-            key={name}
-            aria-label={t(label)}
-            title={t(label)}
-            aria-current={route.name === name ? 'page' : undefined}
+            disabled={selection.length !== 1}
+            aria-haspopup="dialog"
             onClick={() => {
-              document.activeElement?.blur?.()
-              dispatch({ type: 'tab', name })
+              const id = selection[0]
+              setSelectedIds(null)
+              dispatch({ type: 'layer', route: { name: 'sheet', id } })
             }}
           >
-            <Icon size={22} aria-hidden="true" />
+            <MoreHorizontal size={22} aria-hidden="true" />
+            <span>{t('mobile.selection.more')}</span>
           </button>
-        ))}
-        <button
-          aria-label={t('mobile.more')}
-          aria-haspopup="dialog"
-          aria-expanded={Boolean(layer?.name === 'sheet' && !layer.id)}
-          onClick={() => dispatch({ type: 'layer', route: { name: 'sheet' } })}
-        >
-          <Menu size={22} aria-hidden="true" />
-        </button>
-      </nav>
+        </nav>
+      ) : (
+        <nav className="mobile-bottom" aria-label={t('mobile.navigation')}>
+          {destinations.map(([name, Icon, label]) => (
+            <button
+              key={name}
+              aria-label={t(label)}
+              title={t(label)}
+              aria-current={route.name === name ? 'page' : undefined}
+              onClick={() => {
+                document.activeElement?.blur?.()
+                dispatch({ type: 'tab', name })
+              }}
+            >
+              <Icon size={22} aria-hidden="true" />
+            </button>
+          ))}
+          <button
+            aria-label={t('mobile.more')}
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(layer?.name === 'sheet' && !layer.id)}
+            onClick={() => dispatch({ type: 'layer', route: { name: 'sheet' } })}
+          >
+            <Menu size={22} aria-hidden="true" />
+          </button>
+        </nav>
+      )}
 
       {layer && (
         <div
@@ -2782,32 +2957,37 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 invoke={persistence.invoke}
                 onApply={applyCover}
               />
-            ) : layer.name === 'group' && actionsNote ? (
-              <>
-                <button
-                  aria-pressed={!groupOf(actionsNote)}
-                  onClick={() => {
-                    commit(setNoteGroupDocument(current.current, actionsNote.id, undefined))
-                    back()
-                  }}
-                >
-                  <NotebookText size={20} aria-hidden="true" />
-                  {t('mobile.noGroup')}
-                </button>
-                {groups.map((name) => (
-                  <button
-                    key={name}
-                    aria-pressed={groupOf(actionsNote) === name}
-                    onClick={() => {
-                      commit(setNoteGroupDocument(current.current, actionsNote.id, name))
-                      back()
-                    }}
-                  >
-                    <Folder size={20} aria-hidden="true" />
-                    {name}
-                  </button>
-                ))}
-              </>
+            ) : layer.name === 'group' && (actionsNote || selection.length) ? (
+              (() => {
+                const targets = actionsNote ? [actionsNote.id] : selection
+                const targetNotes = data.notes.filter((note) => targets.includes(note.id))
+                const chooseGroup = (name) => {
+                  commit(groupMobileNotes(current.current, targets, name))
+                  if (!actionsNote) setSelectedIds(null)
+                  back()
+                }
+                return (
+                  <>
+                    <button
+                      aria-pressed={targetNotes.every((note) => !groupOf(note))}
+                      onClick={() => chooseGroup(undefined)}
+                    >
+                      <NotebookText size={20} aria-hidden="true" />
+                      {t('mobile.noGroup')}
+                    </button>
+                    {groups.map((name) => (
+                      <button
+                        key={name}
+                        aria-pressed={targetNotes.every((note) => groupOf(note) === name)}
+                        onClick={() => chooseGroup(name)}
+                      >
+                        <Folder size={20} aria-hidden="true" />
+                        {name}
+                      </button>
+                    ))}
+                  </>
+                )
+              })()
             ) : layer.name === 'dialog' && route.name === 'settings' && backupCandidate ? (
               <>
                 <p>

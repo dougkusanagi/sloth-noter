@@ -92,3 +92,35 @@ test('sort toggle switches between recent and alphabetical and action sheet move
   await expect(workGroup.locator('[data-note-id="alfa"]')).toBeVisible()
   await expect(looseButtons).toHaveCount(1)
 })
+
+test('selected notes move to a group together and Android back leaves the selection', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.finished = 0
+    window.SlothShare = { finishActivity: () => window.finished++ }
+  })
+  await page.reload()
+  const press = { isPrimary: true, button: 0, clientX: 50, clientY: 100 }
+  await page.locator('[data-note-id="zeta"]').dispatchEvent('pointerdown', press)
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  expect(await page.evaluate(() => window.__slothMobileBack())).toBe(true)
+  await expect(page.getByRole('heading', { name: 'Sloth Note' })).toBeVisible()
+  expect(await page.evaluate(() => window.finished)).toBe(0)
+
+  await page.locator('[data-note-id="zeta"]').dispatchEvent('pointerdown', press)
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  await page.locator('[data-note-id="alfa"]').tap()
+  await page
+    .getByRole('navigation', { name: 'Ações das notas selecionadas' })
+    .getByRole('button', { name: 'Mover', exact: true })
+    .tap()
+  await page
+    .getByRole('dialog', { name: 'Mover para pasta' })
+    .getByRole('button', { name: 'Pessoal', exact: true })
+    .tap()
+  const personal = page.locator('details.mobile-group', { hasText: 'Pessoal' })
+  await expect(personal.locator('[data-note-id="zeta"]')).toBeVisible()
+  await expect(personal.locator('[data-note-id="alfa"]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sloth Note' })).toBeVisible()
+})

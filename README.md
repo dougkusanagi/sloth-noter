@@ -97,7 +97,7 @@ No Windows, use JDK 21 para o Gradle 8 (por exemplo, `winget install Microsoft.O
 As notas ficam no armazenamento interno do aplicativo. Um arquivo `.md`, `.markdown` ou `.txt` aberto pelo gerenciador de arquivos ("Abrir com") é editado no próprio local, como no desktop ([ADR 0055](docs/adr/0055-abrir-com-no-local-no-android.md)). A seleção de pastas externas ainda não está disponível no Android; use a colagem nativa do teclado para a área de transferência. Esta compilação não é um pacote de publicação na Play Store.
 
 Para conferir a interface mobile no navegador, rode `bun run dev` e abra
-`http://localhost:5173/?platform=mobile`. A lista permite buscar, criar e abrir notas por toque.
+`http://localhost:5173/?platform=mobile`. A lista permite buscar, criar e abrir notas por toque. Toque e segure uma nota para selecionar várias e fixar, mover ou enviar para a lixeira de uma vez; deslize para a direita para fixar e para a esquerda para mover para a lixeira.
 Notas existentes abrem em leitura; use Editar e Pronto para alternar. Durante a edição, Modo
 código mostra o Markdown e as teclas de símbolos. O menu da nota oferece compartilhamento de
 texto, exportação Markdown e lixeira; o menu principal permite importar Markdown e acessar a

@@ -115,3 +115,30 @@ test('Android back warns and does not exit when the final save fails', async () 
   assert.equal(failed, 1)
   assert.equal(finished, 0)
 })
+
+test('back first leaves the list selection, then behaves as usual', async () => {
+  const root = { layers: [], screens: [{ name: 'notes' }] }
+  assert.equal(backEnabled(root), false)
+  assert.equal(backEnabled(root, { selecting: true }), true)
+  let selecting = true
+  let finished = 0
+  const handle = createMobileBack({
+    getState: () => root,
+    keyboardOpen: () => false,
+    back: () => {},
+    hideKeyboard: () => {},
+    flush: async () => null,
+    finish: () => finished++,
+    dismiss: () => {
+      if (!selecting) return false
+      selecting = false
+      return true
+    },
+  })
+  handle()
+  assert.equal(selecting, false)
+  assert.equal(finished, 0)
+  handle()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(finished, 1)
+})
