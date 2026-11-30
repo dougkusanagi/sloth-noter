@@ -186,6 +186,14 @@ test('phone rows show only the note; swiping right pins and the pin icon marks i
   const open = await row.locator('.mobile-note-open').boundingBox()
   const rowBox = await row.boundingBox()
   expect(open.width).toBeGreaterThanOrEqual(rowBox.width - 1)
+  // The same space above the title and below the preview.
+  const gaps = await row.locator('.mobile-note-open').evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const title = element.querySelector('.mobile-note-title').getBoundingClientRect()
+    const preview = element.querySelector('.mobile-note-preview').getBoundingClientRect()
+    return [title.top - box.top, box.bottom - preview.bottom]
+  })
+  expect(Math.abs(gaps[0] - gaps[1])).toBeLessThanOrEqual(1)
   const note = page.locator('[data-note-id="meeting"]')
   const y = open.y + open.height / 2
   const point = { pointerId: 21, isPrimary: true, button: 0, clientY: y }
@@ -1119,7 +1127,7 @@ test('settings provide language, reading size, about and news', async ({ page })
 })
 
 test('trash can be emptied after confirmation', async ({ page }) => {
-  for (const id of ['shopping', 'meeting']) {
+  for (const id of ['shopping', 'meeting', 'long']) {
     await page
       .locator(`[data-note-id="${id}"]`)
       .locator('..')
@@ -1130,12 +1138,25 @@ test('trash can be emptied after confirmation', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Lixeira', exact: true }).tap()
-  await expect(page.locator('.trash-library-item')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Esvaziar', exact: true }).tap()
-  await expect(page.getByText('Excluir definitivamente as 2 notas da lixeira?')).toBeVisible()
+  await expect(page.locator('.trash-library-item')).toHaveCount(3)
+  // A long title is cut with an ellipsis; nothing leaves the screen, and actions keep a name.
+  for (const width of [320, 412]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(
+      await page
+        .locator('.mobile-content')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true)
+    for (const name of ['Restaurar', 'Excluir', 'Esvaziar lixeira']) {
+      const box = await page.getByText(name, { exact: true }).first().boundingBox()
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+  }
+  await page.getByRole('button', { name: 'Esvaziar lixeira', exact: true }).tap()
+  await expect(page.getByText('Excluir definitivamente as 3 notas da lixeira?')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).tap()
-  await expect(page.locator('.trash-library-item')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Esvaziar', exact: true }).tap()
+  await expect(page.locator('.trash-library-item')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Esvaziar lixeira', exact: true }).tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Esvaziar', exact: true }).tap()
   await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Esvaziar', exact: true })).toHaveCount(0)

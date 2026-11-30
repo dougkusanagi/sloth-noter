@@ -1786,6 +1786,10 @@ html:has(
   width: 28px;
   height: 28px;
 }
+/* The labels show only on touch layouts (mobile.css); the desktop keeps icon buttons. */
+.trash-action-label {
+  display: none;
+}
 
 /* Images */
 .image-grid {

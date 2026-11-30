@@ -2197,7 +2197,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           <section className="mobile-trash" aria-label={t('trash.title')}>
             {data.trash.length > 0 && (
               <button className="mobile-trash-empty" disabled={blocked} onClick={emptyTrash}>
-                {t('trash.emptyAll')}
+                {t('mobile.trashEmptyAll')}
               </button>
             )}
             <TrashLibrary

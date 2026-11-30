@@ -187,6 +187,7 @@
 [data-platform='mobile'] .mobile-note-open {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 5px;
   min-width: 0;
   flex: 1;
@@ -700,16 +701,56 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   white-space: nowrap;
 }
 
+/* Trash: same rhythm as the note list, with named actions on a row of their own. */
+[data-platform='mobile'] .trash-library {
+  min-width: 0;
+  padding: 0 16px 20px;
+}
+[data-platform='mobile'] .trash-library-item {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+[data-platform='mobile'] .trash-library-item:hover,
+[data-platform='mobile'] .trash-library-item:focus-within {
+  background: transparent;
+}
+[data-platform='mobile'] .trash-library-text {
+  flex-basis: 100%;
+}
+[data-platform='mobile'] .trash-library-text .note-title {
+  font: 600 1rem/1.375 var(--ui);
+}
+[data-platform='mobile'] .trash-library-text .note-preview {
+  margin-top: 5px;
+  font-size: 0.875rem;
+}
 [data-platform='mobile'] .trash-library-actions {
+  gap: 8px;
   opacity: 1;
   position: static;
 }
 [data-platform='mobile'] .trash-library-actions .icon-button {
-  width: 48px;
-  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 0.875rem var(--ui);
 }
-[data-platform='mobile'] .trash-library-item {
-  padding: 12px 16px;
+[data-platform='mobile'] .trash-library-actions .icon-button.danger {
+  color: var(--danger);
+}
+[data-platform='mobile'] .trash-action-label {
+  display: inline;
 }
 
 [data-platform='mobile'] .mobile-settings {
@@ -1518,16 +1559,18 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 
 [data-platform='mobile'] .mobile-trash {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 [data-platform='mobile'] .mobile-trash-empty {
-  min-height: 48px;
+  justify-self: end;
+  min-height: 44px;
   margin: 12px 16px 0;
   padding: 0 16px;
   border: 1px solid var(--edge-strong);
   border-radius: var(--radius-md);
   background: var(--paper);
-  color: var(--ink);
+  color: var(--danger);
 }
 
 [data-platform='mobile'] .mobile-insert-grid {

@@ -31,7 +31,9 @@ export function TrashLibrary({ trash, query, onRestore, onPurge }) {
         shown.map(({ note, deletedAt }) => (
           <article className="trash-library-item" key={note.id} aria-label={displayName(note.name)}>
             <div className="trash-library-text">
-              <span className="note-title">{displayName(note.name)}</span>
+              <span className="note-title" title={displayName(note.name)}>
+                {displayName(note.name)}
+              </span>
               <span className="note-preview">
                 {t('trash.deleted', { when: relativeTime(deletedAt) })}
                 {notePreview(note.body) && ` · ${notePreview(note.body)}`}
@@ -45,6 +47,7 @@ export function TrashLibrary({ trash, query, onRestore, onPurge }) {
                 onClick={() => onRestore(note.id)}
               >
                 <RotateCcw size={14} aria-hidden="true" />
+                <span className="trash-action-label">{t('trash.restore')}</span>
               </button>
               <button
                 className="icon-button danger"
@@ -53,6 +56,7 @@ export function TrashLibrary({ trash, query, onRestore, onPurge }) {
                 onClick={() => onPurge(note.id)}
               >
                 <Trash2 size={14} aria-hidden="true" />
+                <span className="trash-action-label">{t('trash.purgeShort')}</span>
               </button>
             </div>
           </article>
