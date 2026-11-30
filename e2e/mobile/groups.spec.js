@@ -82,7 +82,7 @@ test('sort toggle switches between recent and alphabetical and action sheet move
   await expect(looseButtons.nth(1)).toContainText('Zeta')
 
   // Move Alfa into Trabalho via the note actions sheet.
-  await page.getByRole('button', { name: 'Ações de Alfa', exact: true }).tap()
+  await page.getByRole('button', { name: 'Ações de Alfa', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Mover para pasta', exact: true }).tap()
   const groupDialog = page.getByRole('dialog', { name: 'Mover para pasta' })
   await expect(groupDialog).toBeVisible()

@@ -156,7 +156,7 @@ test('create with no search results, edit and reload preserves the new text', as
 
 test('#5 browser back closes action sheets and returns focus', async ({ page }) => {
   const trigger = page.getByRole('button', { name: 'Ações de Compras', exact: true })
-  await trigger.tap()
+  await trigger.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -164,19 +164,44 @@ test('#5 browser back closes action sheets and returns focus', async ({ page }) 
 })
 
 test('trash provides undo and pinning remains after reload', async ({ page }) => {
-  await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).tap()
+  await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Fixar nota', exact: true }).tap()
   await expect(page.locator('.mobile-note-open').first()).toContainText('Reunião')
   await page.reload()
   await expect(page.locator('.mobile-note-open').first()).toContainText('Reunião')
-  await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).tap()
+  await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Mover para a lixeira', exact: true }).tap()
   await expect(page.locator('[data-note-id="meeting"]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Desfazer', exact: true }).tap()
   await expect(page.locator('[data-note-id="meeting"]')).toBeVisible()
 })
 
+test('phone rows show only the note; long press pins and the pin icon marks it', async ({
+  page,
+}) => {
+  const row = page
+    .locator('.mobile-note-row')
+    .filter({ has: page.locator('[data-note-id="meeting"]') })
+  await expect(row.getByRole('button', { name: 'Fixar nota', exact: true })).toBeHidden()
+  const open = await row.locator('.mobile-note-open').boundingBox()
+  const rowBox = await row.boundingBox()
+  expect(open.width).toBeGreaterThanOrEqual(rowBox.width - 1)
+  await page
+    .locator('[data-note-id="meeting"]')
+    .dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 50, clientY: 100 })
+  await page.getByRole('dialog').getByRole('button', { name: 'Fixar nota', exact: true }).tap()
+  await expect(page.getByRole('heading', { name: /Fixadas/ })).toBeVisible()
+  await expect(row.locator('.mobile-note-title svg')).toBeVisible()
+  // Keyboard and screen reader users keep a visible actions button once it has focus.
+  await page.locator('[data-note-id="meeting"]').focus()
+  await page.keyboard.press('Tab')
+  const more = row.getByRole('button', { name: 'Ações de Reunião', exact: true })
+  await expect(more).toBeFocused()
+  expect((await more.boundingBox()).width).toBeGreaterThanOrEqual(44)
+})
+
 test('the list pin button keeps a note at the top and can unpin it', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
   const row = page
     .locator('.mobile-note-row')
     .filter({ has: page.locator('[data-note-id="meeting"]') })
@@ -332,7 +357,7 @@ test('reading, editing and action sheets keep long text inside the visible viewp
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 740 })
-  await page.getByRole('button', { name: /^Ações de Planejamento/ }).tap()
+  await page.getByRole('button', { name: /^Ações de Planejamento/ }).press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('actions-320.png') })
   await page.getByRole('button', { name: 'Fechar', exact: true }).tap()
@@ -352,7 +377,8 @@ test('notes and action sheet pass accessibility checks and keep keyboard focus i
   page,
 }) => {
   for (const open of [false, true]) {
-    if (open) await page.getByRole('button', { name: 'Ações de Compras', exact: true }).tap()
+    if (open)
+      await page.getByRole('button', { name: 'Ações de Compras', exact: true }).press('Enter')
     const result = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze()
@@ -370,7 +396,7 @@ test('notes and action sheet pass accessibility checks and keep keyboard focus i
 })
 
 test('rename validates, preserves text and returns focus after cancel', async ({ page }) => {
-  await page.locator('.mobile-note-row').first().getByRole('button').last().tap()
+  await page.locator('.mobile-note-row').first().getByRole('button').last().press('Enter')
   await page.getByRole('button', { name: 'Renomear nota', exact: true }).tap()
   const input = page.getByRole('textbox', { name: 'Nome da nota' })
   await expect(input).toBeFocused()
@@ -386,7 +412,7 @@ test('rename validates, preserves text and returns focus after cancel', async ({
   await page.getByRole('button', { name: 'Fechar', exact: true }).tap()
   await expect(page.locator('.mobile-note-row').first().getByRole('button').last()).toBeFocused()
   await expect(page.locator('[data-note-id="shopping"]')).toContainText('Mercado')
-  await page.locator('.mobile-note-row').first().getByRole('button').last().tap()
+  await page.locator('.mobile-note-row').first().getByRole('button').last().press('Enter')
   await page.getByRole('button', { name: 'Renomear nota', exact: true }).tap()
   await input.fill('Descartar')
   await page.getByRole('button', { name: 'Cancelar', exact: true }).tap()
@@ -428,7 +454,7 @@ test('rename fits narrow enlarged text and desktop; controls keep touch targets'
       expect(box.width).toBeGreaterThanOrEqual(48)
       expect(box.height).toBeGreaterThanOrEqual(48)
     }
-    await page.locator('.mobile-note-row').first().getByRole('button').last().tap()
+    await page.locator('.mobile-note-row').first().getByRole('button').last().press('Enter')
     await page.getByRole('button', { name: 'Renomear nota', exact: true }).tap()
     await page
       .getByRole('textbox', { name: 'Nome da nota' })
@@ -471,7 +497,7 @@ test('swipe trashes an open, pinned search result once and undo keeps context', 
   await page.getByRole('searchbox').fill('compras')
   await page.locator('[data-note-id="shopping"]').tap()
   await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
-  await page.getByRole('button', { name: 'Ações de Compras', exact: true }).tap()
+  await page.getByRole('button', { name: 'Ações de Compras', exact: true }).press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Fixar nota', exact: true }).tap()
   await dragNote(page)
   await expect(page.locator('[data-note-id="shopping"]')).toHaveCount(0)
@@ -998,7 +1024,12 @@ test('sharing a note opens the Android chooser once and preserves the note on fa
       },
     }
   })
-  await page.locator('[data-note-id="shopping"]').locator('..').getByRole('button').last().tap()
+  await page
+    .locator('[data-note-id="shopping"]')
+    .locator('..')
+    .getByRole('button')
+    .last()
+    .press('Enter')
   await page.getByRole('button', { name: 'Compartilhar texto' }).tap()
   await expect(page.getByText('Não foi possível compartilhar. Tente novamente.')).toBeVisible()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -1015,7 +1046,12 @@ test('sharing a note opens the Android chooser once and preserves the note on fa
 })
 
 test('trash restores notes and confirms permanent deletion', async ({ page }) => {
-  await page.locator('[data-note-id="shopping"]').locator('..').getByRole('button').last().tap()
+  await page
+    .locator('[data-note-id="shopping"]')
+    .locator('..')
+    .getByRole('button')
+    .last()
+    .press('Enter')
   await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Lixeira', exact: true }).tap()
@@ -1027,7 +1063,12 @@ test('trash restores notes and confirms permanent deletion', async ({ page }) =>
   await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
   await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).tap()
-  await page.locator('[data-note-id="shopping"]').locator('..').getByRole('button').last().tap()
+  await page
+    .locator('[data-note-id="shopping"]')
+    .locator('..')
+    .getByRole('button')
+    .last()
+    .press('Enter')
   await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Lixeira', exact: true }).tap()
@@ -1061,7 +1102,12 @@ test('settings provide language, reading size, about and news', async ({ page })
 
 test('trash can be emptied after confirmation', async ({ page }) => {
   for (const id of ['shopping', 'meeting']) {
-    await page.locator(`[data-note-id="${id}"]`).locator('..').getByRole('button').last().tap()
+    await page
+      .locator(`[data-note-id="${id}"]`)
+      .locator('..')
+      .getByRole('button')
+      .last()
+      .press('Enter')
     await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
   }
   await page.getByRole('button', { name: 'Mais opções' }).tap()
@@ -1429,7 +1475,12 @@ test('note export sends UTF-8 Markdown to the document picker and cancellation p
     }
   })
   await page.reload()
-  await page.locator('[data-note-id="shopping"]').locator('..').getByRole('button').last().tap()
+  await page
+    .locator('[data-note-id="shopping"]')
+    .locator('..')
+    .getByRole('button')
+    .last()
+    .press('Enter')
   await expect(
     page.getByText('O arquivo contém o texto Markdown. As imagens não são incluídas.'),
   ).toBeVisible()

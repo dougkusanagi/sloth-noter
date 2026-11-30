@@ -290,7 +290,7 @@ a gravação local precisa ser confiável antes de sincronizar).
       Concluída no navegador em 2026-11-24: ícones das barras (6.1), arraste de folhas com proteção contra teclado aberto e rolagem interna (6.2). TalkBack, escala 1,3×/2× e matriz física permanecem na lista "Validação no aparelho (pendente)".
 - [x] **A19 — Integração Android** (7.1–7.3). P45, P47.
       Decisão 2 registrada: receber arquivos `.md` como cópia interna (preservando ADR 0001).
-      Concluída no navegador em 2026-11-24: receber texto, atalho "Nova nota" e ponte `takeOpenedFile` em `src/mobile/use-native-actions.js` para abrir `.md` como cópia interna com limite de 1.000.000 caracteres. Validação no APK registrada em "Validação no aparelho (pendente)".
+      Concluída no navegador em 2026-11-24: receber texto, atalho "Nova nota" e ponte `takeOpenedFile` em `src/mobile/use-native-actions.js`. Em 2026-11-30 a ponte nativa foi implementada (`MainActivity.kt`/`ExternalFiles.kt`) e "Abrir com" passou a editar o arquivo no local (ADR 0055).
 
 ## Fila — Parte B: ideias novas só do mobile
 

@@ -181,6 +181,7 @@
 [data-platform='mobile'] .mobile-note-row {
   display: flex;
   align-items: center;
+  position: relative;
   border-bottom: 1px solid var(--line);
 }
 [data-platform='mobile'] .mobile-note-open {
@@ -214,6 +215,36 @@
 [data-platform='mobile'] .mobile-note-preview {
   color: var(--muted);
   font-size: 0.875rem;
+}
+/* Phones: the row is all title and preview. Long press opens the note actions, which include
+   pinning; the pin icon before the title marks pinned notes. The actions button stays for
+   screen readers and keyboards and shows when it has keyboard focus. Wider screens keep both. */
+@media (max-width: 599.98px) {
+  [data-platform='mobile'] .mobile-note-row .mobile-pin {
+    display: none;
+  }
+  [data-platform='mobile'] .mobile-note-row .mobile-note-more:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+[data-platform='mobile'] .mobile-external-bar {
+  max-width: 75ch;
+  margin: 0 auto;
+  padding: 8px 16px;
+  font-size: 0.8125rem;
+}
+[data-platform='mobile'] .mobile-external-bar button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
 }
 [data-platform='mobile'] mark {
   color: var(--ink);

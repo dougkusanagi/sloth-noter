@@ -690,6 +690,18 @@ const messages = {
     'external.changed': '{name} foi alterado fora do Sloth Note.',
     'external.useDisk': 'Usar versão do arquivo',
     'external.keepMine': 'Manter a minha',
+    'external.androidChanged':
+      'O arquivo foi alterado fora do Sloth Note. Seu texto não foi gravado nele; abra o arquivo de novo ou use “Copiar para minhas notas”.',
+    'external.androidPermission':
+      'O Android não permite mais gravar neste arquivo. Abra-o de novo pelo gerenciador de arquivos ou use “Copiar para minhas notas”.',
+    'external.androidMissing': 'O arquivo não foi encontrado. Ele pode ter sido movido ou apagado.',
+    'external.androidTooLarge': 'O arquivo tem mais de 5 MB e não pode ser aberto no local.',
+    'external.androidEncoding': 'O arquivo não é um texto em UTF-8.',
+    'external.androidOpened': 'Arquivo aberto no local. As alterações são gravadas nele.',
+    'external.androidCopied':
+      'O Android só permitiu ler este arquivo. Uma cópia foi criada nas suas notas; o original não muda.',
+    'external.androidOpenFailed': 'Não foi possível abrir o arquivo. {reason}',
+    'external.androidFile': 'Arquivo aberto no local: {name}',
     'drop.ask': 'Editar o arquivo original ou importar uma cópia como nota?',
     'drop.openInPlace': 'Editar original',
     'drop.import': 'Importar cópia',
@@ -1955,6 +1967,18 @@ const messages = {
     'external.changed': '{name} was changed outside Sloth Note.',
     'external.useDisk': 'Use the file’s version',
     'external.keepMine': 'Keep mine',
+    'external.androidChanged':
+      'The file was changed outside Sloth Note. Your text was not saved to it; open the file again or use “Copy to my notes”.',
+    'external.androidPermission':
+      'Android no longer allows saving to this file. Open it again from the file manager or use “Copy to my notes”.',
+    'external.androidMissing': 'The file was not found. It may have been moved or deleted.',
+    'external.androidTooLarge': 'The file is larger than 5 MB and cannot be opened in place.',
+    'external.androidEncoding': 'The file is not UTF-8 text.',
+    'external.androidOpened': 'File opened in place. Changes are saved to it.',
+    'external.androidCopied':
+      'Android only allowed reading this file. A copy was created in your notes; the original does not change.',
+    'external.androidOpenFailed': 'Could not open the file. {reason}',
+    'external.androidFile': 'File opened in place: {name}',
     'drop.ask': 'Edit the original file or import a copy as a note?',
     'drop.openInPlace': 'Edit original',
     'drop.import': 'Import copy',

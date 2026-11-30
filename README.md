@@ -94,7 +94,7 @@ Com o SDK Android, NDK e Rust configurados conforme os [pré-requisitos do Tauri
 
 No Windows, use JDK 21 para o Gradle 8 (por exemplo, `winget install Microsoft.OpenJDK.21`). O comando detecta o SDK no local padrão e o JDK 21 da Microsoft, e usa uma cópia da biblioteca compilada quando o Windows não permite links simbólicos.
 
-As notas ficam no armazenamento interno do aplicativo. A seleção de pastas externas ainda não está disponível no Android; use a colagem nativa do teclado para a área de transferência. Esta compilação não é um pacote de publicação na Play Store.
+As notas ficam no armazenamento interno do aplicativo. Um arquivo `.md`, `.markdown` ou `.txt` aberto pelo gerenciador de arquivos ("Abrir com") é editado no próprio local, como no desktop ([ADR 0055](docs/adr/0055-abrir-com-no-local-no-android.md)). A seleção de pastas externas ainda não está disponível no Android; use a colagem nativa do teclado para a área de transferência. Esta compilação não é um pacote de publicação na Play Store.
 
 Para conferir a interface mobile no navegador, rode `bun run dev` e abra
 `http://localhost:5173/?platform=mobile`. A lista permite buscar, criar e abrir notas por toque.

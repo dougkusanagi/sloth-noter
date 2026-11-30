@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { newDocument, validateDocument } from './storage.js'
-import { newMobileNote, renameMobileNote, updateMobileNote } from './mobile/note-actions.js'
+import {
+  importMobileNote,
+  openExternalMobileNote,
+  newMobileNote,
+  renameMobileNote,
+  updateMobileNote,
+} from './mobile/note-actions.js'
 
 test('mobile creation and title edits keep a valid document and unique filenames', () => {
   const original = newDocument()
@@ -68,4 +74,41 @@ test('explicit rename rejects duplicates, invalid names and external files', () 
   assert.equal(next.notes[0].body, '# Mercado')
   document.notes[0].external = { path: '/tmp/a.md' }
   assert.equal(renameMobileNote(document, 'shopping', 'Novo').error, 'external.noRename')
+})
+
+test('an imported file keeps its heading or takes the file name as title', () => {
+  const blank = { ...newDocument(), notes: [], openIds: [], activeId: null }
+  const titled = importMobileNote(blank, 'qualquer.md', '# Receita\r\n\nBolo', 'a')
+  assert.equal(titled.notes[0].body, '# Receita\n\nBolo')
+  assert.equal(titled.notes[0].name, 'Receita.md')
+  assert.equal(titled.activeId, 'a')
+  const plain = importMobileNote(titled, '/Download/Lista de compras.markdown', 'pão', 'b')
+  assert.equal(plain.notes[0].body, '# Lista de compras\n\npão')
+  assert.equal(plain.notes[0].name, 'Lista de compras.md')
+  const unnamed = importMobileNote(plain, '', 'texto', 'c')
+  assert.equal(unnamed.notes[0].body, '# Nota\n\ntexto')
+  validateDocument(unnamed)
+})
+
+test('a file opened in place keeps its text and address, and reopening reuses the note', () => {
+  const blank = { ...newDocument(), notes: [], openIds: [], activeId: null }
+  const uri = 'content://files/document/42'
+  const opened = openExternalMobileNote(blank, { name: 'Diário.md', uri, text: 'sem título' }, 'x')
+  const note = opened.notes[0]
+  assert.equal(note.body, 'sem título')
+  assert.equal(note.name, 'Diário.md')
+  assert.deepEqual(note.external, { path: uri, seen: 'sem título', label: 'Diário.md' })
+  assert.equal(opened.activeId, 'x')
+  validateDocument(opened)
+
+  const changed = openExternalMobileNote(opened, { name: 'Diário.md', uri, text: 'novo' }, 'y')
+  assert.equal(changed.notes.length, 1)
+  assert.equal(changed.notes[0].body, 'novo')
+  assert.equal(changed.notes[0].external.seen, 'novo')
+
+  const edited = updateMobileNote(changed, 'x', 'editado aqui')
+  const kept = openExternalMobileNote(edited, { name: 'Diário.md', uri, text: 'de fora' }, 'z')
+  assert.equal(kept.notes[0].body, 'editado aqui')
+  assert.equal(kept.notes[0].external.seen, 'novo')
+  assert.equal(kept.notes[0].name, 'Diário.md')
 })

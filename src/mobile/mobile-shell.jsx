@@ -94,13 +94,7 @@ import { EditorView } from '@codemirror/view'
 import { displayName, notePreview } from '../note-title.js'
 import { compareNoteSearch, noteSearchResult } from '../note-search.js'
 import { findNote, wikiParts } from '../markdown-model.js'
-import {
-  moveToTrash,
-  nameFromHeading,
-  purgeFromTrash,
-  reconcileHeadingNames,
-  restoreFromTrash,
-} from '../notes.js'
+import { moveToTrash, purgeFromTrash, reconcileHeadingNames, restoreFromTrash } from '../notes.js'
 import {
   clearImageCache,
   importImage,
@@ -136,7 +130,13 @@ import { useSystemBars } from './use-system-bars.js'
 import { useNativeActions } from './use-native-actions.js'
 import { canShareFile, shareFile } from './share.js'
 import { useNavigation } from './use-navigation.js'
-import { newMobileNote, renameMobileNote, updateMobileNote } from './note-actions.js'
+import {
+  importMobileNote,
+  newMobileNote,
+  openExternalMobileNote,
+  renameMobileNote,
+  updateMobileNote,
+} from './note-actions.js'
 import { BlockReorder } from './block-reorder.jsx'
 import { SwipeNoteRow } from './swipe-note-row.jsx'
 import { shareAndroidText } from './share.js'
@@ -620,21 +620,46 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     openNote(created.activeId, false)
     toast(t('mobile.sharedSaved'))
   }
+  // A file opened from another app. "Open with" edits the file in place, like the desktop
+  // (ADR 0055); a shared file, or one Android only lets the app read, becomes a copy.
   function receiveOpenedFile(payload) {
     if (!payload || blocked) return
-    let body = ''
-    if (typeof payload === 'string') {
-      try {
-        const parsed = JSON.parse(payload)
-        body = typeof parsed?.text === 'string' ? parsed.text : payload
-      } catch {
-        body = payload
-      }
-    } else if (typeof payload?.text === 'string') {
-      body = payload.text
+    let opened = null
+    try {
+      opened = typeof payload === 'string' ? JSON.parse(payload) : payload
+    } catch {
+      opened = null
     }
-    if (!body || body.length > 1_000_000) return
-    receiveSharedText(body)
+    if (typeof opened?.text !== 'string') {
+      const reason = {
+        'too-large': t('external.androidTooLarge'),
+        encoding: t('external.androidEncoding'),
+        missing: t('external.androidMissing'),
+        permission: t('external.androidPermission'),
+      }[opened?.error]
+      toast.error(t('external.androidOpenFailed', { reason: reason ?? '' }).trim())
+      return
+    }
+    const inPlace = typeof opened.uri === 'string' && opened.writable === true
+    const next = inPlace
+      ? openExternalMobileNote(current.current, {
+          name: opened.name,
+          uri: opened.uri,
+          text: opened.text,
+        })
+      : importMobileNote(current.current, opened.name, opened.text)
+    commit(next)
+    openNote(next.activeId, false)
+    if (inPlace) toast.success(t('external.androidOpened'))
+    else toast(t(opened.uri ? 'external.androidCopied' : 'mobile.noteImported'))
+  }
+  /** Copies a file opened in place into the notes; the original stays where it is. */
+  function copyExternalToNotes(note) {
+    if (!note?.external || blocked) return
+    const next = importMobileNote(current.current, note.name, note.body)
+    commit(next)
+    openNote(next.activeId, false)
+    toast.success(t('mobile.noteImported'))
   }
   const pendingBusy = useRef(false)
   const [notesRoleState, setNotesRoleState] = useState(
@@ -1020,24 +1045,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     try {
       if (!/\.(md|markdown|txt)$/i.test(file.name) || file.size > 10 * 1024 * 1024)
         throw new Error('invalid file')
-      const text = new TextDecoder('utf-8', { fatal: true })
-        .decode(await file.arrayBuffer())
-        .replace(/\r\n/g, '\n')
-      const stem =
-        file.name
-          .replace(/\.(md|markdown|txt)$/i, '')
-          .replace(/[\r\n]/g, ' ')
-          .trim() || 'Nota'
-      const body = /^#\s+\S/.test(text) ? text : `# ${stem}\n\n${text}`
-      const id = crypto.randomUUID()
-      const old = current.current
-      const note = {
-        id,
-        name: nameFromHeading(body, old.notes, id) ?? 'new note.md',
-        body,
-        revision: 0,
-      }
-      commit({ ...old, notes: [note, ...old.notes], openIds: [...old.openIds, id], activeId: id })
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      commit(importMobileNote(current.current, file.name, text))
       const failure = await writer.current.whenIdle()
       dispatch({ type: 'tab', name: 'notes' })
       if (!failure) toast.success(t('mobile.noteImported'))
@@ -1607,7 +1616,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                         <Pin size={20} />
                       </button>
                       <button
-                        className="mobile-icon"
+                        className="mobile-icon mobile-note-more"
                         aria-label={t('mobile.noteActions', { name: displayName(note.name) })}
                         onClick={() =>
                           dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
@@ -1841,6 +1850,22 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                           void sync.run()
                         }}
                       />
+                    )}
+                    {active.external && (
+                      <div className="external-bar mobile-external-bar">
+                        <span className="external-path">
+                          {t('external.androidFile', {
+                            name: active.external.label ?? active.external.path,
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={blocked}
+                          onClick={() => copyExternalToNotes(active)}
+                        >
+                          {t('external.copy')}
+                        </button>
+                      </div>
                     )}
                     <NoteCoverBanner
                       body={active.body}

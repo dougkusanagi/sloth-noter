@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.70.0] — 2026-11-30
+
+No celular, "Abrir com → Sloth Note" no gerenciador de arquivos abre o `.md` direto e o edita no próprio local, como no computador. A lista de notas no celular mostra só título e resumo; fixar fica no toque longo. Veja os [detalhes da versão](changelog/0.70.0.md).
+
 ## [0.69.4] — 2026-11-27
 
 Corrigido o layout da barra lateral de navegação no celular em modo paisagem e em tablets (`>= 600px`), que sobrepunha a lista de notas e empilhava os ícones na horizontal. Veja os [detalhes da versão](changelog/0.69.4.md).

@@ -5,6 +5,7 @@ import {
   readExternalNotes,
   writeExternalNotes,
 } from './external-notes.js'
+import { androidExternalInvoke } from './mobile/android-external.js'
 
 export const READ_STATE = 'read_state'
 export const WRITE_STATE = 'write_state'
@@ -26,7 +27,7 @@ export async function desktopInvoke(
 ) {
   if (!tauriBridge(target)) return null
   const { invoke } = await loadCore()
-  return invoke
+  return androidExternalInvoke(invoke, target)
 }
 
 /**
