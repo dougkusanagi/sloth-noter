@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createClient } from '../sync/client.js'
+import { SyncError, createClient } from '../sync/client.js'
 import { createSpacesClient } from '../sync/spaces.js'
 import { runSync, previewFirstSync } from '../sync/engine.js'
 import { recoverAccount, signIn, signOut, signUp } from '../sync/account.js'
@@ -220,13 +220,31 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
         key: saved.key,
         email: saved.email ?? '',
         name: saved.name ?? '',
+        ...(saved.publicKey && saved.privateKey
+          ? { publicKey: saved.publicKey, privateKey: saved.privateKey }
+          : {}),
       }
     },
+    /** Signs in again with the password to create or recover the shared-space keys. */
+    async activateSpaceKeys(password) {
+      const saved = secrets.current
+      if (!saved?.server || !saved?.email) throw new SyncError('unauthorized')
+      const result = await signIn({ server: saved.server, email: saved.email, password })
+      if (!result.publicKey || !result.privateKey) throw new SyncError('not_found')
+      await this.connect({ server: saved.server, ...result })
+    },
     /** Connects directly using credentials decoded from a pairing QR code. */
-    async connectFromPairing({ server, token, key, email, name }) {
+    async connectFromPairing({ server, token, key, email, name, publicKey, privateKey }) {
       const keyBytes = typeof key === 'string' ? fromBase64(key) : key
       const previous = secrets.current
-      const value = { server, token, key: toBase64(keyBytes), email, name }
+      const value = {
+        server,
+        token,
+        key: toBase64(keyBytes),
+        email,
+        name,
+        ...(publicKey && typeof privateKey === 'string' ? { publicKey, privateKey } : {}),
+      }
       await writeSyncSecrets(vault.current, value)
       secrets.current = value
       retryUntil.current = 0

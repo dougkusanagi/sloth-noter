@@ -5354,6 +5354,11 @@ button.property-type-icon:hover {
   font-size: 0.85rem;
 }
 
+.spaces-activate-form {
+  display: grid;
+  gap: 8px;
+}
+
 .spaces-create-form,
 .space-invite-form {
   display: flex;

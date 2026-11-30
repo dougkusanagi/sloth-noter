@@ -313,6 +313,11 @@ const messages = {
     'spaces.error.offline': 'Sem conexão com o servidor.',
     'spaces.error.unauthorized': 'Sua sessão expirou. Entre novamente na sua conta.',
     'spaces.error.not_found': 'O servidor de sincronização ainda não oferece espaços compartilhados. Tente novamente mais tarde.',
+    'spaces.error.invalid_password': 'Senha incorreta. Confira e tente de novo.',
+    'spaces.activate.hint': 'Para criar espaços, confirme a senha da sua conta. Isso cria as chaves que protegem as notas compartilhadas.',
+    'spaces.activate.password': 'Senha da conta',
+    'spaces.activate.submit': 'Ativar espaços',
+    'spaces.activate.busy': 'Ativando…',
     'spaces.error.failed': 'Não foi possível concluir a ação. Tente novamente.',
     'sync.noVaultWeb':
       'A sincronização só está disponível no app para desktop e Android, porque a chave precisa ficar no cofre de senhas do sistema.',
@@ -1613,6 +1618,11 @@ const messages = {
     'spaces.error.offline': 'No connection to the server.',
     'spaces.error.unauthorized': 'Your session expired. Sign in again.',
     'spaces.error.not_found': 'The sync server does not offer shared spaces yet. Please try again later.',
+    'spaces.error.invalid_password': 'Wrong password. Check it and try again.',
+    'spaces.activate.hint': 'To create spaces, confirm your account password. This creates the keys that protect shared notes.',
+    'spaces.activate.password': 'Account password',
+    'spaces.activate.submit': 'Enable spaces',
+    'spaces.activate.busy': 'Enabling…',
     'spaces.error.failed': 'Could not complete the action. Please try again.',
     'sync.noVaultWeb':
       'Sync is only available in the desktop and Android apps, because the key must stay in the system password vault.',

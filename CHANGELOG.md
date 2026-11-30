@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.73.0] — 2026-11-30
+
+A tela de Espaços permite ativar os espaços compartilhados confirmando a senha da conta. O pareamento por QR passa a levar as chaves dos espaços. Veja os [detalhes da versão](changelog/0.73.0.md).
+
 ## [0.72.3] — 2026-11-30
 
 A tela de Espaços não mostra mais um erro quando você ainda não criou nenhum espaço. Veja os [detalhes da versão](changelog/0.72.3.md).
