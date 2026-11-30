@@ -19,6 +19,7 @@ const layers = new Set([
   'cover',
   'commands',
   'group',
+  'trash-item',
   'open-notes',
   'info',
   'sections',

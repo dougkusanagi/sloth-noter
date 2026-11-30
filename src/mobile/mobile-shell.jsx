@@ -73,6 +73,7 @@ import {
   GripVertical,
   Circle,
   CircleCheck,
+  RotateCcw,
   FolderInput,
   PinOff,
 } from 'lucide-react'
@@ -118,7 +119,7 @@ import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
-import { TrashLibrary } from '../components/trash-library.jsx'
+import { relativeTime } from '../components/trash-library.jsx'
 import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.js'
 import { ensureDocumentTitles } from '../title.js'
 import { GuideLibrary, guideDocument, guideTarget } from '../components/guide-library.jsx'
@@ -218,7 +219,8 @@ export function MobileShell() {
 function MobileWorkspace({ persistence, loaded, onReload }) {
   const [rename, setRename] = useState(null)
   const [renameError, setRenameError] = useState('')
-  const [purgeId, setPurgeId] = useState(null)
+  // Notes in the Trash waiting for the delete-forever confirmation.
+  const [purgeIds, setPurgeIds] = useState([])
   const [trashEmpty, setTrashEmpty] = useState(false)
   const [reviewingConflictId, setReviewingConflictId] = useState(null)
   const [backupCandidate, setBackupCandidate] = useState(null)
@@ -1027,17 +1029,81 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     })
   const looseResults = results.filter(({ note }) => !groupOf(note))
   // Ids that still exist: a sync or another action may remove a selected note.
-  const selection = (selectedIds ?? []).filter((id) => data.notes.some((note) => note.id === id))
-  const selecting = selectedIds !== null && route.name === 'notes' && !blocked
+  // The selection belongs to the list it started in: the notes or the Trash.
+  const inTrash = route.name === 'trash'
+  const trashShown = [...data.trash].sort((a, b) => b.deletedAt - a.deletedAt)
+  const selectableIds = inTrash
+    ? trashShown.map((entry) => entry.note.id)
+    : results.map(({ note }) => note.id)
+  const selection = (selectedIds ?? []).filter((id) => selectableIds.includes(id))
+  const selecting = selectedIds !== null && (route.name === 'notes' || inTrash) && !blocked
+  const selectionRoute = useRef(route.name)
   useEffect(() => {
-    if (selectedIds !== null && (route.name !== 'notes' || blocked)) setSelectedIds(null)
-  }, [route.name, blocked, selectedIds])
+    if (selectionRoute.current !== route.name || blocked) setSelectedIds(null)
+    selectionRoute.current = route.name
+  }, [route.name, blocked])
   function toggleSelected(id) {
     setSelectedIds((ids) => {
       const list = ids ?? []
       const next = list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
       return next.length ? next : null
     })
+  }
+  // Tap runs `onTap`; a long press starts the selection (or adds to it). Movement cancels.
+  function pressProps(id, onTap) {
+    return {
+      onPointerDown: (event) => {
+        if (!event.isPrimary || event.button !== 0) return
+        cancelPress()
+        suppressClick.current = false
+        const target = event.currentTarget
+        press.current = {
+          x: event.clientX,
+          y: event.clientY,
+          timer: setTimeout(() => {
+            suppressClick.current = true
+            target.focus({ preventScroll: true })
+            triggerHaptic('threshold')
+            if (selectingRef.current) toggleSelected(id)
+            else setSelectedIds([id])
+          }, 550),
+        }
+      },
+      onPointerMove: (event) => {
+        if (
+          press.current &&
+          Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10
+        )
+          cancelPress()
+      },
+      onPointerUp: cancelPress,
+      onPointerCancel: cancelPress,
+      onContextMenu: (event) => event.preventDefault(),
+      onClick: () => {
+        if (suppressClick.current) {
+          suppressClick.current = false
+          return
+        }
+        if (selectingRef.current) toggleSelected(id)
+        else onTap()
+      },
+    }
+  }
+  function restoreTrashed(ids) {
+    if (blocked || !ids.length) return
+    commit(ids.reduce((doc, id) => restoreFromTrash(doc, id), current.current))
+    setSelectedIds(null)
+    toast(
+      t(ids.length === 1 ? 'mobile.trashRestored.one' : 'mobile.trashRestored.other', {
+        count: ids.length,
+      }),
+    )
+  }
+  function askPurge(ids) {
+    if (blocked || !ids.length) return
+    setTrashEmpty(false)
+    setPurgeIds(ids)
+    dispatch({ type: 'layer', route: { name: 'dialog' } })
   }
   const allSelectionPinned =
     selection.length > 0 && selection.every((id) => data.pinnedIds?.includes(id))
@@ -1360,20 +1426,18 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             <button
               className="mobile-icon"
               aria-label={t(
-                selection.length === results.length
+                selection.length === selectableIds.length
                   ? 'mobile.selection.none'
                   : 'mobile.selection.all',
               )}
               title={t(
-                selection.length === results.length
+                selection.length === selectableIds.length
                   ? 'mobile.selection.none'
                   : 'mobile.selection.all',
               )}
-              aria-pressed={selection.length === results.length}
+              aria-pressed={selection.length === selectableIds.length}
               onClick={() =>
-                setSelectedIds(
-                  selection.length === results.length ? null : results.map(({ note }) => note.id),
-                )
+                setSelectedIds(selection.length === selectableIds.length ? null : selectableIds)
               }
             >
               <CheckCheck size={22} />
@@ -1650,51 +1714,13 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                         data-note-id={note.id}
                         className="mobile-note-open"
                         aria-pressed={selecting ? selected : undefined}
-                        onPointerDown={(event) => {
-                          if (!event.isPrimary || event.button !== 0) return
-                          cancelPress()
-                          suppressClick.current = false
-                          const target = event.currentTarget
-                          press.current = {
-                            x: event.clientX,
-                            y: event.clientY,
-                            timer: setTimeout(() => {
-                              suppressClick.current = true
-                              target.focus({ preventScroll: true })
-                              triggerHaptic('threshold')
-                              if (selecting) toggleSelected(note.id)
-                              else setSelectedIds([note.id])
-                            }, 550),
-                          }
-                        }}
-                        onPointerMove={(event) => {
-                          if (
-                            press.current &&
-                            Math.hypot(
-                              event.clientX - press.current.x,
-                              event.clientY - press.current.y,
-                            ) > 10
-                          )
-                            cancelPress()
-                        }}
-                        onPointerUp={cancelPress}
-                        onPointerCancel={cancelPress}
-                        onContextMenu={(event) => event.preventDefault()}
-                        onClick={() => {
-                          if (suppressClick.current) {
-                            suppressClick.current = false
-                            return
-                          }
-                          if (selecting) {
-                            toggleSelected(note.id)
-                            return
-                          }
+                        {...pressProps(note.id, () => {
                           openNote(note.id)
                           if (result.matches.length && query.trim()) {
                             setFindInitialQuery(query.trim())
                             setFindOpen(true)
                           }
-                        }}
+                        })}
                       >
                         <span className="mobile-note-title">
                           {selecting &&
@@ -2195,21 +2221,69 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           })()}
         {route.name === 'trash' && (
           <section className="mobile-trash" aria-label={t('trash.title')}>
-            {data.trash.length > 0 && (
+            {data.trash.length > 0 && !selecting && (
               <button className="mobile-trash-empty" disabled={blocked} onClick={emptyTrash}>
                 {t('mobile.trashEmptyAll')}
               </button>
             )}
-            <TrashLibrary
-              trash={data.trash}
-              query=""
-              onRestore={(id) => commit(restoreFromTrash(current.current, id))}
-              onPurge={(id) => {
-                setTrashEmpty(false)
-                setPurgeId(id)
-                dispatch({ type: 'layer', route: { name: 'dialog', id } })
-              }}
-            />
+            {trashShown.length ? (
+              <div className="mobile-notes mobile-trash-list">
+                {trashShown.map(({ note, deletedAt }) => {
+                  const selected = selecting && selection.includes(note.id)
+                  const preview = notePreview(note.body)
+                  return (
+                    <SwipeNoteRow
+                      key={note.id}
+                      enabled={!blocked && !layer && !selecting}
+                      onTrash={() => askPurge([note.id])}
+                      trashLabel={t('trash.purgeShort')}
+                      onPin={() => restoreTrashed([note.id])}
+                      pinLabel={t('trash.restore')}
+                      PinIcon={RotateCcw}
+                    >
+                      <div className={`mobile-note-row${selected ? ' is-selected' : ''}`}>
+                        <button
+                          data-trash-id={note.id}
+                          className="mobile-note-open"
+                          aria-pressed={selecting ? selected : undefined}
+                          aria-haspopup={selecting ? undefined : 'dialog'}
+                          {...pressProps(note.id, () =>
+                            dispatch({ type: 'layer', route: { name: 'trash-item', id: note.id } }),
+                          )}
+                        >
+                          <span className="mobile-note-title">
+                            {selecting &&
+                              (selected ? (
+                                <CircleCheck
+                                  size={18}
+                                  className="mobile-note-check"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Circle
+                                  size={18}
+                                  className="mobile-note-check"
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            {displayName(note.name)}
+                          </span>
+                          <span className="mobile-note-preview">
+                            {t('trash.deleted', { when: relativeTime(deletedAt) })}
+                            {preview && ` · ${preview}`}
+                          </span>
+                        </button>
+                      </div>
+                    </SwipeNoteRow>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="mobile-empty">
+                <Trash2 size={22} aria-hidden="true" />
+                <p>{t('trash.empty')}</p>
+              </div>
+            )}
           </section>
         )}
         {route.name === 'settings' && !route.id && (
@@ -2546,42 +2620,59 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           className="mobile-bottom mobile-selection-actions"
           aria-label={t('mobile.selection.actions')}
         >
-          <button disabled={!selection.length} onClick={pinSelection}>
-            {allSelectionPinned ? (
-              <PinOff size={22} aria-hidden="true" />
-            ) : (
-              <Pin size={22} aria-hidden="true" />
-            )}
-            <span>{t(allSelectionPinned ? 'mobile.selection.unpin' : 'mobile.selection.pin')}</span>
-          </button>
-          {groups.length > 0 && (
-            <button
-              disabled={
-                !selection.length ||
-                selection.every((id) => data.notes.find((note) => note.id === id)?.external)
-              }
-              onClick={() => dispatch({ type: 'layer', route: { name: 'group' } })}
-            >
-              <FolderInput size={22} aria-hidden="true" />
-              <span>{t('mobile.selection.group')}</span>
-            </button>
+          {inTrash ? (
+            <>
+              <button disabled={!selection.length} onClick={() => restoreTrashed(selection)}>
+                <RotateCcw size={22} aria-hidden="true" />
+                <span>{t('trash.restore')}</span>
+              </button>
+              <button disabled={!selection.length} onClick={() => askPurge(selection)}>
+                <Trash2 size={22} aria-hidden="true" />
+                <span>{t('trash.purgeShort')}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button disabled={!selection.length} onClick={pinSelection}>
+                {allSelectionPinned ? (
+                  <PinOff size={22} aria-hidden="true" />
+                ) : (
+                  <Pin size={22} aria-hidden="true" />
+                )}
+                <span>
+                  {t(allSelectionPinned ? 'mobile.selection.unpin' : 'mobile.selection.pin')}
+                </span>
+              </button>
+              {groups.length > 0 && (
+                <button
+                  disabled={
+                    !selection.length ||
+                    selection.every((id) => data.notes.find((note) => note.id === id)?.external)
+                  }
+                  onClick={() => dispatch({ type: 'layer', route: { name: 'group' } })}
+                >
+                  <FolderInput size={22} aria-hidden="true" />
+                  <span>{t('mobile.selection.group')}</span>
+                </button>
+              )}
+              <button disabled={!selection.length} onClick={trashSelection}>
+                <Trash2 size={22} aria-hidden="true" />
+                <span>{t('mobile.selection.trash')}</span>
+              </button>
+              <button
+                disabled={selection.length !== 1}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  const id = selection[0]
+                  setSelectedIds(null)
+                  dispatch({ type: 'layer', route: { name: 'sheet', id } })
+                }}
+              >
+                <MoreHorizontal size={22} aria-hidden="true" />
+                <span>{t('mobile.selection.more')}</span>
+              </button>
+            </>
           )}
-          <button disabled={!selection.length} onClick={trashSelection}>
-            <Trash2 size={22} aria-hidden="true" />
-            <span>{t('mobile.selection.trash')}</span>
-          </button>
-          <button
-            disabled={selection.length !== 1}
-            aria-haspopup="dialog"
-            onClick={() => {
-              const id = selection[0]
-              setSelectedIds(null)
-              dispatch({ type: 'layer', route: { name: 'sheet', id } })
-            }}
-          >
-            <MoreHorizontal size={22} aria-hidden="true" />
-            <span>{t('mobile.selection.more')}</span>
-          </button>
         </nav>
       ) : (
         <nav className="mobile-bottom" aria-label={t('mobile.navigation')}>
@@ -2631,15 +2722,19 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     ? t('cover.title')
                     : layer.name === 'group'
                       ? t('mobile.moveToGroup')
-                      : layer.name === 'info'
-                        ? t('mobile.info')
-                        : layer.name === 'sections'
-                          ? t('mobile.moveSection')
-                          : layer.name === 'reorder'
-                            ? t('mobile.reorder')
-                            : actionsNote
-                              ? t('mobile.noteActions', { name: displayName(actionsNote.name) })
-                              : t('mobile.more')
+                      : layer.name === 'trash-item'
+                        ? displayName(
+                            data.trash.find((item) => item.note.id === layer.id)?.note.name ?? '',
+                          )
+                        : layer.name === 'info'
+                          ? t('mobile.info')
+                          : layer.name === 'sections'
+                            ? t('mobile.moveSection')
+                            : layer.name === 'reorder'
+                              ? t('mobile.reorder')
+                              : actionsNote
+                                ? t('mobile.noteActions', { name: displayName(actionsNote.name) })
+                                : t('mobile.more')
             }
           >
             <div
@@ -2681,9 +2776,14 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                           ? selectedImage?.name || t('images.title')
                           : layer.name === 'image-insert'
                             ? t('mobile.insertInNote')
-                            : actionsNote
-                              ? displayName(actionsNote.name)
-                              : 'Sloth Note'}
+                            : layer.name === 'trash-item'
+                              ? displayName(
+                                  data.trash.find((item) => item.note.id === layer.id)?.note.name ??
+                                    '',
+                                )
+                              : actionsNote
+                                ? displayName(actionsNote.name)
+                                : 'Sloth Note'}
               </h2>
               <button className="mobile-icon" aria-label={t('dialog.close')} onClick={back}>
                 <X size={22} />
@@ -2957,6 +3057,37 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 invoke={persistence.invoke}
                 onApply={applyCover}
               />
+            ) : layer.name === 'trash-item' ? (
+              (() => {
+                const entry = data.trash.find((item) => item.note.id === layer.id)
+                if (!entry) return <p>{t('mobile.noteGone')}</p>
+                return (
+                  <>
+                    <button
+                      disabled={blocked}
+                      onClick={() => {
+                        back()
+                        restoreTrashed([entry.note.id])
+                      }}
+                    >
+                      <RotateCcw size={20} aria-hidden="true" />
+                      {t('trash.restore')}
+                    </button>
+                    <button
+                      className="danger"
+                      disabled={blocked}
+                      onClick={() => {
+                        setTrashEmpty(false)
+                        setPurgeIds([entry.note.id])
+                        dispatch({ type: 'layer', route: { name: 'dialog' }, replace: true })
+                      }}
+                    >
+                      <Trash2 size={20} aria-hidden="true" />
+                      {t('trash.purge')}
+                    </button>
+                  </>
+                )
+              })()
             ) : layer.name === 'group' && (actionsNote || selection.length) ? (
               (() => {
                 const targets = actionsNote ? [actionsNote.id] : selection
@@ -3172,16 +3303,22 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             ) : layer.name === 'dialog' && route.name === 'trash' ? (
               <>
                 <p>
-                  {t('dialog.purge', {
-                    name: data.trash.find((entry) => entry.note.id === purgeId)?.note.name ?? '',
-                  })}
+                  {purgeIds.length === 1
+                    ? t('dialog.purge', {
+                        name:
+                          data.trash.find((entry) => entry.note.id === purgeIds[0])?.note.name ??
+                          '',
+                      })
+                    : t('mobile.trashPurgeMany', { count: purgeIds.length })}
                 </p>
                 <button onClick={back}>{t('dialog.cancel')}</button>
                 <button
                   className="danger"
+                  disabled={blocked}
                   onClick={() => {
-                    commit(purgeFromTrash(current.current, purgeId))
-                    setPurgeId(null)
+                    commit(purgeIds.reduce((doc, id) => purgeFromTrash(doc, id), current.current))
+                    setPurgeIds([])
+                    setSelectedIds(null)
                     back()
                   }}
                 >

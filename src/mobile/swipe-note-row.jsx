@@ -7,7 +7,17 @@ import { triggerHaptic } from './haptics.js'
 // it moves the note to the trash, to the right it pins or unpins it.
 const THRESHOLD = 88
 
-export function SwipeNoteRow({ children, enabled, onTrash, onPin, pinned = false }) {
+// The Trash reuses it with other labels: restore to the right, delete forever to the left.
+export function SwipeNoteRow({
+  children,
+  enabled,
+  onTrash,
+  onPin,
+  pinned = false,
+  trashLabel = t('mobile.trash'),
+  pinLabel = t(pinned ? 'mobile.unpin' : 'mobile.pin'),
+  PinIcon = pinned ? PinOff : Pin,
+}) {
   const gesture = useRef(null)
   const ignoreClick = useRef(false)
   const [distance, setDistance] = useState(0)
@@ -117,11 +127,11 @@ export function SwipeNoteRow({ children, enabled, onTrash, onPin, pinned = false
     >
       <div className="mobile-swipe-hint" aria-hidden="true" hidden={distance >= 0}>
         <Trash2 size={22} />
-        <span>{t('mobile.trash')}</span>
+        <span>{trashLabel}</span>
       </div>
       <div className="mobile-swipe-hint is-pin" aria-hidden="true" hidden={distance <= 0}>
-        {pinned ? <PinOff size={22} /> : <Pin size={22} />}
-        <span>{t(pinned ? 'mobile.unpin' : 'mobile.pin')}</span>
+        <PinIcon size={22} />
+        <span>{pinLabel}</span>
       </div>
       <div className="mobile-swipe-content" style={{ transform: `translateX(${distance}px)` }}>
         {children}

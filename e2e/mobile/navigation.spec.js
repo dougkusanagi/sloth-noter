@@ -1071,43 +1071,78 @@ test('sharing a note opens the Android chooser once and preserves the note on fa
   expect(await page.evaluate(() => window.sharedTexts)).toEqual([notes[0].body, notes[0].body])
 })
 
-test('trash restores notes and confirms permanent deletion', async ({ page }) => {
-  await page
-    .locator('[data-note-id="shopping"]')
-    .locator('..')
-    .getByRole('button')
-    .last()
-    .press('Enter')
-  await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
+async function trashNotes(page, ids) {
+  for (const id of ids) {
+    await page
+      .locator(`[data-note-id="${id}"]`)
+      .locator('..')
+      .getByRole('button')
+      .last()
+      .press('Enter')
+    await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
+  }
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Lixeira', exact: true }).tap()
-  await expect(page.getByRole('article', { name: 'Compras' })).toBeVisible()
-  await page
-    .getByRole('article', { name: 'Compras' })
-    .getByRole('button', { name: 'Restaurar' })
-    .tap()
-  await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
-  await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).tap()
-  await page
-    .locator('[data-note-id="shopping"]')
-    .locator('..')
-    .getByRole('button')
-    .last()
-    .press('Enter')
-  await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
-  await page.getByRole('button', { name: 'Mais opções' }).tap()
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).tap()
-  await page
-    .getByRole('article', { name: 'Compras' })
-    .getByRole('button', { name: 'Excluir definitivamente' })
-    .tap()
+}
+
+function swipeTrash(page, id, to) {
+  const row = page.locator(`[data-trash-id="${id}"]`)
+  return row.boundingBox().then(async (box) => {
+    const y = box.y + box.height / 2
+    const point = { pointerId: 31, isPrimary: true, button: 0, clientY: y }
+    await row.dispatchEvent('pointerdown', { ...point, clientX: 200 })
+    await row.dispatchEvent('pointermove', { ...point, clientX: 200 + Math.sign(to) * 20 })
+    await row.dispatchEvent('pointermove', { ...point, clientX: 200 + to })
+    await row.dispatchEvent('pointerup', { ...point, clientX: 200 + to })
+  })
+}
+
+test('trash rows: tap opens actions, swipe restores or asks before deleting forever', async ({
+  page,
+}) => {
+  await trashNotes(page, ['shopping', 'meeting'])
+  await page.locator('[data-trash-id="shopping"]').tap()
+  const sheet = page.getByRole('dialog', { name: 'Compras' })
+  await sheet.getByRole('button', { name: 'Restaurar' }).tap()
+  await expect(page.getByText('Nota restaurada.')).toBeVisible()
+  await expect(page.locator('[data-trash-id="shopping"]')).toHaveCount(0)
+
+  await swipeTrash(page, 'meeting', -120)
+  await expect(
+    page.getByText('Excluir Reunião.md definitivamente?', { exact: false }),
+  ).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).tap()
-  await expect(page.getByRole('article', { name: 'Compras' })).toBeVisible()
-  await page
-    .getByRole('article', { name: 'Compras' })
-    .getByRole('button', { name: 'Excluir definitivamente' })
-    .tap()
+  await expect(page.locator('[data-trash-id="meeting"]')).toBeVisible()
+  await swipeTrash(page, 'meeting', -120)
+  await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).tap()
+  await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
+})
+
+test('trash selection restores and deletes several notes; rows fit narrow screens', async ({
+  page,
+}) => {
+  await trashNotes(page, ['shopping', 'meeting', 'long'])
+  for (const width of [320, 412]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(
+      await page
+        .locator('.mobile-content')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true)
+  }
+  const press = { isPrimary: true, button: 0, clientX: 50, clientY: 100 }
+  await page.locator('[data-trash-id="shopping"]').dispatchEvent('pointerdown', press)
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Esvaziar lixeira' })).toHaveCount(0)
+  await page.locator('[data-trash-id="meeting"]').tap()
+  const actions = page.getByRole('navigation', { name: 'Ações das notas selecionadas' })
+  await actions.getByRole('button', { name: 'Restaurar', exact: true }).tap()
+  await expect(page.getByText('2 notas restauradas.')).toBeVisible()
+  await expect(page.locator('.mobile-trash-list [data-trash-id]')).toHaveCount(1)
+
+  await page.locator('[data-trash-id="long"]').dispatchEvent('pointerdown', press)
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  await actions.getByRole('button', { name: 'Excluir', exact: true }).tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).tap()
   await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
 })
@@ -1127,39 +1162,15 @@ test('settings provide language, reading size, about and news', async ({ page })
 })
 
 test('trash can be emptied after confirmation', async ({ page }) => {
-  for (const id of ['shopping', 'meeting', 'long']) {
-    await page
-      .locator(`[data-note-id="${id}"]`)
-      .locator('..')
-      .getByRole('button')
-      .last()
-      .press('Enter')
-    await page.getByRole('button', { name: 'Mover para a lixeira' }).tap()
-  }
-  await page.getByRole('button', { name: 'Mais opções' }).tap()
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).tap()
-  await expect(page.locator('.trash-library-item')).toHaveCount(3)
-  // A long title is cut with an ellipsis; nothing leaves the screen, and actions keep a name.
-  for (const width of [320, 412]) {
-    await page.setViewportSize({ width, height: 844 })
-    expect(
-      await page
-        .locator('.mobile-content')
-        .evaluate((element) => element.scrollWidth <= element.clientWidth),
-    ).toBe(true)
-    for (const name of ['Restaurar', 'Excluir', 'Esvaziar lixeira']) {
-      const box = await page.getByText(name, { exact: true }).first().boundingBox()
-      expect(box.x + box.width).toBeLessThanOrEqual(width)
-    }
-  }
+  await trashNotes(page, ['shopping', 'meeting'])
+  await expect(page.locator('[data-trash-id]')).toHaveCount(2)
   await page.getByRole('button', { name: 'Esvaziar lixeira', exact: true }).tap()
-  await expect(page.getByText('Excluir definitivamente as 3 notas da lixeira?')).toBeVisible()
+  await expect(page.getByText('Excluir definitivamente as 2 notas da lixeira?')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).tap()
-  await expect(page.locator('.trash-library-item')).toHaveCount(3)
+  await expect(page.locator('[data-trash-id]')).toHaveCount(2)
   await page.getByRole('button', { name: 'Esvaziar lixeira', exact: true }).tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Esvaziar', exact: true }).tap()
   await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Esvaziar', exact: true })).toHaveCount(0)
 })
 
 test('news open a release with its offline image', async ({ page }) => {

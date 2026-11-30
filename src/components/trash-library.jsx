@@ -47,7 +47,6 @@ export function TrashLibrary({ trash, query, onRestore, onPurge }) {
                 onClick={() => onRestore(note.id)}
               >
                 <RotateCcw size={14} aria-hidden="true" />
-                <span className="trash-action-label">{t('trash.restore')}</span>
               </button>
               <button
                 className="icon-button danger"
@@ -56,7 +55,6 @@ export function TrashLibrary({ trash, query, onRestore, onPurge }) {
                 onClick={() => onPurge(note.id)}
               >
                 <Trash2 size={14} aria-hidden="true" />
-                <span className="trash-action-label">{t('trash.purgeShort')}</span>
               </button>
             </div>
           </article>

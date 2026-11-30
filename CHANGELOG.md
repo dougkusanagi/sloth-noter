@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.72.0] — 2026-11-30
+
+A Lixeira do celular segue o padrão da lista de notas: deslize para restaurar ou excluir (com confirmação), toque para ver as ações e toque e segure para selecionar várias notas. Veja os [detalhes da versão](changelog/0.72.0.md).
+
 ## [0.71.1] — 2026-11-30
 
 Corrigida a Lixeira no celular, que passava da largura da tela e escondia os botões; agora cada nota tem **Restaurar** e **Excluir** com nome. O espaço acima e abaixo de cada nota na lista ficou igual. Veja os [detalhes da versão](changelog/0.71.1.md).
