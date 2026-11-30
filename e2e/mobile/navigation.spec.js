@@ -1656,3 +1656,31 @@ async function openSearch(page) {
   if (!(await box.isVisible()))
     await page.getByRole('button', { name: 'Buscar nas notas', exact: true }).tap()
 }
+
+test('the heading ruler shows only while the note scrolls; list rows never select text', async ({
+  page,
+}) => {
+  await expect(page.locator('[data-note-id="shopping"]')).toHaveCSS('user-select', 'none')
+  const body =
+    '# Guia\n\n' +
+    ['Roteiro', 'Hotel', 'Passeios', 'Contatos']
+      .map((title) => `## ${title}\n\n${'Texto longo da seção. '.repeat(40)}\n`)
+      .join('\n')
+  await page.evaluate(
+    ({ key, body }) => {
+      const doc = JSON.parse(localStorage.getItem(key))
+      doc.notes[0] = { ...doc.notes[0], body }
+      localStorage.setItem(key, JSON.stringify(doc))
+    },
+    { key: STORAGE_KEY, body },
+  )
+  await page.reload()
+  await page.locator('[data-note-id]').first().tap()
+  const ruler = page.locator('.mobile-heading-ruler')
+  await expect(ruler.locator('.mobile-heading-ruler-tick')).toHaveCount(4)
+  await expect(ruler).toHaveCSS('opacity', '0')
+  await expect(ruler).toHaveCSS('pointer-events', 'none')
+  await page.locator('.mobile-content').evaluate((element) => element.scrollBy(0, 400))
+  await expect(ruler).toHaveCSS('opacity', '1')
+  await expect(ruler).toHaveCSS('opacity', '0', { timeout: 4000 })
+})

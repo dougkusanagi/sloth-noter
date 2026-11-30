@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.72.1] — 2026-11-30
+
+A régua de títulos do celular só aparece enquanto a nota rola e passou a incluir os títulos `##`. O toque longo na lista e na Lixeira não seleciona mais o texto. Veja os [detalhes da versão](changelog/0.72.1.md).
+
 ## [0.72.0] — 2026-11-30
 
 A Lixeira do celular segue o padrão da lista de notas: deslize para restaurar ou excluir (com confirmação), toque para ver as ações e toque e segure para selecionar várias notas. Veja os [detalhes da versão](changelog/0.72.0.md).

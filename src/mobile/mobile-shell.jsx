@@ -254,6 +254,15 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     press.current = null
   }
   useEffect(() => () => clearTimeout(press.current?.timer), [])
+  // The heading ruler shows only while the note scrolls, like Android's fast scroller.
+  const [rulerVisible, setRulerVisible] = useState(false)
+  const rulerTimer = useRef(null)
+  function showRuler() {
+    setRulerVisible(true)
+    clearTimeout(rulerTimer.current)
+    rulerTimer.current = setTimeout(() => setRulerVisible(false), 1500)
+  }
+  useEffect(() => () => clearTimeout(rulerTimer.current), [])
   // Notes selected in the list (long press starts it). null: the list is not selecting.
   const [selectedIds, setSelectedIds] = useState(null)
   const selectingRef = useRef(false)
@@ -1688,6 +1697,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         ref={content}
         onScroll={(event) => {
           cancelPress()
+          showRuler()
           dispatch({ type: 'position', position: { scroll: event.currentTarget.scrollTop } })
         }}
       >
@@ -2060,7 +2070,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       }}
                     />
                     <HeadingRuler
-                      headings={headingSections(active.body).filter((item) => item.level >= 2)}
+                      visible={rulerVisible}
+                      onUse={showRuler}
+                      headings={headingSections(active.body).filter((item) => item.level >= 1)}
                       onJump={(item) => {
                         const target = document.querySelector(`[data-source-line="${item.line}"]`)
                         target?.scrollIntoView?.({ block: 'start' })

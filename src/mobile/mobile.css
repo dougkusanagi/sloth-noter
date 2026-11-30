@@ -184,7 +184,11 @@
   position: relative;
   border-bottom: 1px solid var(--line);
 }
+/* A long press selects the note, never its text (list and Trash). */
 [data-platform='mobile'] .mobile-note-open {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2031,6 +2035,18 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   justify-content: center;
   touch-action: none;
   z-index: 15;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--medium, 200ms) ease;
+}
+[data-platform='mobile'] .mobile-heading-ruler[data-visible] {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-platform='mobile'] .mobile-heading-ruler {
+    transition: none;
+  }
 }
 [data-platform='mobile'] .mobile-heading-ruler-track {
   display: flex;
@@ -2040,7 +2056,8 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   height: 100%;
   padding: 6px 4px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  box-shadow: 0 0 0 1px var(--line);
 }
 [data-platform='mobile'] .mobile-heading-ruler-tick {
   width: 6px;
@@ -2060,7 +2077,7 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   max-width: 200px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--paper);
   border: 1px solid var(--line);
   color: var(--ink);
   font-size: 0.85rem;
