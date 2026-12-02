@@ -103,6 +103,7 @@ import { isTaskNote } from './task-note.js'
 import { Braces, FileOutput, FileText, History, ListTodo, Pencil, SmilePlus } from 'lucide-react'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
+import { useImageImport } from './hooks/use-image-import.js'
 import { applyChanges, listIndentChanges, mapPosition } from './list-indent.js'
 import { moveListItems } from './list-move.js'
 import { restoreWindowState } from './window-state.js'
@@ -244,7 +245,17 @@ function Workspace({ persistence, loaded }) {
   setTemplateProfile(sync.status.account?.name || sync.status.account?.email)
   const [commandsOpen, setCommandsOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
-  const [imageBusy, setImageBusy] = useState(false)
+  const { imageBusy, setImageBusy, importImages } = useImageImport({
+    blocked,
+    switching,
+    current,
+    commit,
+    invoke: persistence.invoke,
+    insertMarkdown,
+    onStart: () => setImportError(''),
+    onComplete: refreshImages,
+    onError: (cause) => setImportError(String(cause.message ?? cause)),
+  })
   const appUpdates = useAppUpdates(persistence.invoke, {
     beforeInstall: async () => {
       if (blocked || switching || imageBusy) throw new Error('Workspace is not ready')
@@ -1124,28 +1135,7 @@ function Workspace({ persistence, loaded }) {
     return { from: from + insert.length, to: from + insert.length }
   }
   async function addImages(files, point = insertionPoint(), noteId = active?.id) {
-    if (imageBusy || blocked || switching) return
-    setImageBusy(true)
-    setImportError('')
-    try {
-      for (const file of files) {
-        const src = await importImage(file, persistence.invoke)
-        commit({
-          ...current.current,
-          assets: [...(current.current.assets ?? []), { name: file.name, src }],
-        })
-        if (noteId) {
-          point = insertMarkdown(markdownImage(file.name, src), point, noteId)
-          const note = current.current.notes.find((note) => note.id === noteId)
-          if (!note) break
-        }
-      }
-      refreshImages()
-    } catch (cause) {
-      setImportError(String(cause.message ?? cause))
-    } finally {
-      setImageBusy(false)
-    }
+    await importImages(files, point, noteId)
   }
   async function addColumnImages(files, view, noteId) {
     if (imageBusy || blocked || switching || !view || view.state.readOnly) return

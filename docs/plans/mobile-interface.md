@@ -530,17 +530,17 @@ APKs Android: ele não contém os avanços ainda não commitados deste checkout.
 
 ## Planejado — Novidades por versão e índice Markdown
 
-Solicitado em 2026-11-06. Ainda não implementado.
+Solicitado em 2026-11-06. Implementado na consolidação da versão 0.6.0 (2026-11-09).
 
-- [ ] Manter um arquivo Markdown por versão em `changelog/X.Y.Z.md`, consolidando os fragmentos
+- [x] Manter um arquivo Markdown por versão em `changelog/X.Y.Z.md`, consolidando os fragmentos
       de `changelog/unreleased/` no lançamento, sem duplicar os textos na interface.
-- [ ] Usar `CHANGELOG.md` como índice Markdown: cada versão terá número, data, resumo curto e
+- [x] Usar `CHANGELOG.md` como índice Markdown: cada versão terá número, data, resumo curto e
       link relativo para seu arquivo completo. Preservar os registros existentes.
-- [ ] Adaptar Novidades para listar as versões pelo índice e abrir o registro selecionado,
+- [x] Adaptar Novidades para listar as versões pelo índice e abrir o registro selecionado,
       com retorno ao índice e links/imagens locais funcionando offline.
-- [ ] Identificar mudanças gerais, desktop e Android nos registros, permitindo mostrar as
+- [x] Identificar mudanças gerais, desktop e Android nos registros, permitindo mostrar as
       novidades da plataforma ativa sem manter cópias divergentes do mesmo histórico.
-- [ ] Validar leitura do índice, ordenação, navegação, ausência de registros, links e imagens
+- [x] Validar leitura do índice, ordenação, navegação, ausência de registros, links e imagens
       no desktop e no Android. Atualizar a documentação do processo ao entregar a mudança.
 
 Próximo passo deste item: conferir o carregamento atual de `CHANGELOG.md` e `changelog/*.md`,

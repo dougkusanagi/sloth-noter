@@ -82,6 +82,7 @@ import { redo, undo } from '@codemirror/commands'
 import { Toaster, toast } from 'sonner'
 import { useNotesStore } from '../hooks/use-notes-store.js'
 import { usePrefs } from '../hooks/use-prefs.js'
+import { useImageImport } from '../hooks/use-image-import.js'
 import { friendlyError } from '../errors.js'
 import { protectPendingSaves } from '../save-lifecycle.js'
 import { ReadingFind } from './reading-find.jsx'
@@ -363,7 +364,14 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     view.focus()
   }
   const [showDone, setShowDone] = useState(false)
-  const [imageBusy, setImageBusy] = useState(false)
+  const { imageBusy, setImageBusy, importImages } = useImageImport({
+    blocked,
+    current,
+    commit,
+    invoke: persistence.invoke,
+    insertMarkdown: insertImageMarkdown,
+    onError: (cause) => toast.error(t('images.importFailed', { error: friendlyError(cause) })),
+  })
   const [imagesFilter, setImagesFilter] = useState('all')
   const [selectedImage, setSelectedImage] = useState(null)
   const [pendingInsertImage, setPendingInsertImage] = useState(null)
@@ -909,23 +917,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     return { from: from + insert.length, to: from + insert.length }
   }
   async function addMobileImages(files, point) {
-    if (imageBusy || blocked || !active) return
-    const noteId = active.id
-    setImageBusy(true)
-    try {
-      for (const file of files) {
-        const src = await importImage(file, persistence.invoke)
-        commit({
-          ...current.current,
-          assets: [...(current.current.assets ?? []), { name: file.name, src }],
-        })
-        point = insertImageMarkdown(markdownImage(file.name, src), point, noteId)
-      }
-    } catch (cause) {
-      toast.error(t('images.importFailed', { error: friendlyError(cause) }))
-    } finally {
-      setImageBusy(false)
-    }
+    if (!active) return
+    await importImages(files, point, active.id)
   }
   function searchNotes(term) {
     if (content.current) content.current.scrollTop = 0

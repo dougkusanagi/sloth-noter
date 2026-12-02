@@ -1,12 +1,141 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="title desc">
   <title id="title">Sloth Note</title>
-  <desc id="desc">Preguiça marrom de olhos tranquilos sobre fundo terracota, com duas linhas de anotação.</desc>
-  <rect width="512" height="512" rx="112" fill="#A55327"/>
-  <path d="M96 251C96 167 145 110 225 103L249 80L263 104C353 105 416 160 416 251C416 331 350 371 256 371S96 331 96 251Z" fill="#663C2C"/>
-  <path d="M128 249C128 196 157 164 196 164C222 164 236 183 256 183C276 183 290 164 316 164C355 164 384 196 384 249C384 304 329 337 256 337S128 304 128 249Z" fill="#F4DBAF"/>
-  <path d="M151 226L207 252M361 226L305 252" stroke="#B17C50" stroke-width="34" stroke-linecap="round"/>
-  <path d="M170 231L192 241M342 231L320 241" stroke="#663C2C" stroke-width="12" stroke-linecap="round"/>
-  <ellipse cx="256" cy="258" rx="18" ry="13" fill="#663C2C"/>
-  <path d="M234 289Q256 306 278 289" stroke="#663C2C" stroke-width="9" stroke-linecap="round"/>
-  <path d="M184 405H328M184 437H280" stroke="#FFF7E9" stroke-width="16" stroke-linecap="round"/>
+  <desc id="desc">Preguiça marrom de olhos fechados apoiada com calma sobre uma folha de nota marfim, em fundo terracota.</desc>
+  <defs>
+    <clipPath id="sn-clip">
+      <path d="M 116 0 H 396 C 468 0 512 44 512 116 V 396 C 512 468 468 512 396 512 H 116 C 44 512 0 468 0 396 V 116 C 0 44 44 0 116 0 Z"/>
+    </clipPath>
+    <linearGradient id="sn-bg" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D4743E"/>
+      <stop offset="50%" stop-color="#AC5325"/>
+      <stop offset="100%" stop-color="#7B3514"/>
+    </linearGradient>
+    <radialGradient id="sn-glow" cx="256" cy="56" r="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD2A6" stop-opacity="0.30"/>
+      <stop offset="65%" stop-color="#FFD2A6" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#FFD2A6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sn-rim" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#280F04" stop-opacity="0.28"/>
+    </linearGradient>
+    
+    <linearGradient id="sn-fur" x1="256" y1="46" x2="256" y2="274" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5E3A29"/>
+      <stop offset="56%" stop-color="#44271A"/>
+      <stop offset="100%" stop-color="#2D180F"/>
+    </linearGradient>
+    <linearGradient id="sn-face" x1="256" y1="108" x2="256" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF8EC"/>
+      <stop offset="100%" stop-color="#F1E0C4"/>
+    </linearGradient>
+    <linearGradient id="sn-patch-l" x1="154" y1="154" x2="226" y2="198" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BA7A49"/>
+      <stop offset="100%" stop-color="#D19868"/>
+    </linearGradient>
+    <linearGradient id="sn-patch-r" x1="358" y1="154" x2="286" y2="198" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BA7A49"/>
+      <stop offset="100%" stop-color="#D19868"/>
+    </linearGradient>
+    <linearGradient id="sn-paper" x1="256" y1="234" x2="256" y2="444" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="76%" stop-color="#F8F0E2"/>
+      <stop offset="100%" stop-color="#EFE1CA"/>
+    </linearGradient>
+    <linearGradient id="sn-fold" x1="378" y1="384" x2="434" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EDE0C9"/>
+      <stop offset="100%" stop-color="#CCB492"/>
+    </linearGradient>
+    <linearGradient id="sn-paw" x1="0" y1="210" x2="0" y2="272" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5A3726"/>
+      <stop offset="100%" stop-color="#341D12"/>
+    </linearGradient>
+    <filter id="sn-shadow" x="34" y="38" width="444" height="452" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#381304" flood-opacity="0.36"/>
+    </filter>
+    <filter id="sn-chin" x="120" y="220" width="272" height="58" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="sn-paw-sh" x="92" y="206" width="328" height="92" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="7" stdDeviation="5.5" flood-color="#3A1B0C" flood-opacity="0.24"/>
+    </filter>
+    <filter id="sn-curl-sh" x="352" y="366" width="96" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="-4" dy="-3" stdDeviation="5" flood-color="#5B3A22" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#sn-clip)">
+    <rect width="512" height="512" fill="url(#sn-bg)"/>
+    <rect width="512" height="512" fill="url(#sn-glow)"/>
+    
+    <g filter="url(#sn-shadow)">
+      <!-- Sloth shoulders behind the note's top edge -->
+      <path d="M 118 266 C 118 220 144 196 184 194 H 328 C 368 196 394 220 394 266 Z" fill="#371E14"/>
+
+      <!-- Sculpted Sloth Head with signature soft hair tuft -->
+      <path d="M 124 192 C 124 134 162 88 220 79 C 211 75 206 70 212 67 C 219 64 227 65 234 68 C 226 57 224 48 238 46 C 258 44 282 56 296 78 C 352 90 388 134 388 192 C 388 244 338 274 256 274 C 174 274 124 244 124 192 Z" fill="url(#sn-fur)"/>
+
+      <!-- Soft crown highlight -->
+      <path d="M 176 111 C 198 92 224 84 252 84 C 280 84 308 92 334 111" stroke="#8A5C44" stroke-width="4.5" stroke-linecap="round" opacity="0.42"/>
+
+      <!-- Iconic Heart-Shaped Sloth Face Mask -->
+      <path d="M 256 122 C 277 102 306 99 332 113 C 358 127 368 159 364 192 C 360 232 318 254 256 254 C 194 254 152 232 148 192 C 144 159 154 127 180 113 C 206 99 235 102 256 122 Z" fill="url(#sn-face)"/>
+
+      <!-- Organic leaf-shaped caramel eye patches -->
+      <path d="M 151 174 C 156 154 176 149 200 157 C 221 164 231 178 227 190 C 222 203 200 205 178 198 C 160 192 148 185 151 174 Z" fill="url(#sn-patch-l)"/>
+      <path d="M 361 174 C 356 154 336 149 312 157 C 291 164 281 178 285 190 C 290 203 312 205 334 198 C 352 192 364 185 361 174 Z" fill="url(#sn-patch-r)"/>
+
+      <!-- Serene Closed Eyes -->
+      <path d="M 174 173 C 185 186 202 187 215 178" stroke="#341B11" stroke-width="10.5" stroke-linecap="round"/>
+      <path d="M 338 173 C 327 186 310 187 297 178" stroke="#341B11" stroke-width="10.5" stroke-linecap="round"/>
+
+      <!-- Soft Button Nose with subtle specular highlight -->
+      <ellipse cx="256" cy="193" rx="16.5" ry="11.5" fill="#341B11"/>
+      <ellipse cx="252.5" cy="189.5" rx="5.5" ry="2.6" fill="#7D523E" opacity="0.58"/>
+
+      <!-- Gentle Unhurried Smile -->
+      <path d="M 239 213 C 248 223 264 223 273 213" stroke="#341B11" stroke-width="7.8" stroke-linecap="round"/>
+
+      <!-- Main Ivory Note Page -->
+      <path d="M 108 236 H 404 C 422 236 436 250 436 268 V 380 L 374 442 H 108 C 90 442 76 428 76 410 V 268 C 76 250 90 236 108 236 Z" fill="url(#sn-paper)"/>
+
+      <!-- Soft chin occlusion shadow on top edge of note -->
+      <ellipse cx="256" cy="246" rx="88" ry="11" fill="#593522" opacity="0.16" filter="url(#sn-chin)"/>
+
+      <!-- Crisp top paper bevel highlight -->
+      <path d="M 108 238 H 404" stroke="#FFFFFF" stroke-width="2.5" opacity="0.92"/>
+
+      <!-- Soft Page Curl Fold with tactile lift shadow -->
+      <g filter="url(#sn-curl-sh)">
+        <path d="M 374 442 V 400 C 374 389 383 380 394 380 H 436 Z" fill="url(#sn-fold)"/>
+      </g>
+      <path d="M 376 440 L 385 388 L 434 381" stroke="#FFFFFF" stroke-width="1.5" opacity="0.5"/>
+
+      <!-- Editorial Markdown Note Lines -->
+      <rect x="130" y="298" width="150" height="20" rx="10" fill="#B5582A"/>
+      <rect x="130" y="338" width="220" height="15" rx="7.5" fill="#C7B49C"/>
+      <rect x="130" y="371" width="156" height="15" rx="7.5" fill="#D8C9B5"/>
+
+      <!-- Sculpted Organic Sloth Paws resting gently over top edge of note -->
+      <g filter="url(#sn-paw-sh)">
+        <!-- Left Paw -->
+        <g transform="rotate(-7 154 240)">
+          <path d="M 118 236 C 118 219 132 211 153 211 C 175 211 189 221 189 239 C 189 258 176 268 153 268 C 131 268 118 256 118 236 Z" fill="url(#sn-paw)"/>
+          <!-- Three softly tapered cream claws tucked inside paw silhouette -->
+          <rect x="129.5" y="242" width="10" height="20" rx="5" fill="#F4E3C9"/>
+          <rect x="148" y="244.5" width="10" height="20.5" rx="5" fill="#F4E3C9"/>
+          <rect x="166.5" y="242" width="10" height="20" rx="5" fill="#F4E3C9"/>
+        </g>
+
+        <!-- Right Paw -->
+        <g transform="rotate(7 358 240)">
+          <path d="M 323 239 C 323 221 337 211 359 211 C 380 211 394 219 394 236 C 394 256 381 268 359 268 C 336 268 323 258 323 239 Z" fill="url(#sn-paw)"/>
+          <rect x="335.5" y="242" width="10" height="20" rx="5" fill="#F4E3C9"/>
+          <rect x="354" y="244.5" width="10" height="20.5" rx="5" fill="#F4E3C9"/>
+          <rect x="372.5" y="242" width="10" height="20" rx="5" fill="#F4E3C9"/>
+        </g>
+      </g>
+    </g>
+    <path d="M 116 0 H 396 C 468 0 512 44 512 116 V 396 C 512 468 468 512 396 512 H 116 C 44 512 0 468 0 396 V 116 C 0 44 44 0 116 0 Z" stroke="url(#sn-rim)" stroke-width="6"/>
+  </g>
 </svg>

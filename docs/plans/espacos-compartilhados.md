@@ -49,24 +49,33 @@ leitores; esconder botões na interface não basta.
 
 ## Passos
 
-- [ ] P0 — Registrar as decisões em ADR antes do código: nome, níveis, modelo de chaves, onde as
-      notas do espaço ficam no desktop e o que acontece ao remover alguém.
-- [ ] P1 — Servidor: tabelas `spaces`, `space_members` (conta, nível, chave do espaço cifrada para
-      ela), `space_invites` e notas/imagens com `space_id` do espaço; rotas `/v1/spaces/...`;
-      checagem de nível em toda leitura e gravação; testes de contrato.
-- [ ] P2 — Par de chaves por conta: gerar no próximo login, guardar a chave pública em claro e a
-      privada cifrada; migração das contas existentes sem pedir a senha de novo além do login.
-- [ ] P3 — Convite: o dono informa o e-mail; o servidor devolve a chave pública da conta; o app do
-      dono cifra a chave do espaço para ela. A pessoa convidada aceita ou recusa no app.
-- [ ] P4 — Sincronização por espaço: um cursor por espaço no motor de sync, envelopes cifrados com
-      a chave do espaço, imagens no prefixo do espaço no R2.
-- [ ] P5 — Interface desktop e Android: seção “Espaços” na biblioteca, criar espaço, convidar,
-      lista de membros com nível, sair do espaço; notas de leitor abertas só para leitura, com
-      aviso claro.
-- [ ] P6 — Remover membro e excluir espaço: o servidor corta o acesso na hora; trocar a chave do
-      espaço e recifrar as notas depois disso.
-- [ ] P7 — Validação: E2E com duas contas (desktop ↔ Android), nível de leitor recusado no
-      servidor, remoção, conflito entre pessoas, e validação nativa nos aparelhos.
+- [x] P0 — Registrar as decisões em ADR antes do código: [ADR 0054](../adr/0054-espacos-compartilhados.md)
+      aceito em 2026-11-27 (nome, níveis, modelo ECDH P-256 + `spaceKey`, armazenamento unificado
+      com `spaceId` e rotação de chave ao remover membro).
+- [x] P1 — Servidor: migração `server/migrations/0005_shared_spaces.sql`, rotas `/v1/spaces/...` em
+      `server/spaces.js` e `server/accounts.js`, checagem de nível (`403` para leitor em gravação)
+      e testes de contrato em `server/spaces.test.js` (memória e D1).
+- [x] P2 — Par de chaves por conta: ECDH P-256 em `src/sync/crypto.js` e `src/sync/account.js`,
+      armazenamento de `public_key` e `wrapped_private_key` em `accounts` e migração transparente
+      de contas antigas via `PUT /v1/accounts/me/keys`.
+- [x] P3 — Convite: `inviteMember`, `acceptInvite`, `declineInvite` e `cancelInvite` em
+      `src/sync/spaces.js` e `server/spaces.js`, com cifra da `spaceKey` pela chave pública do
+      convidado e aceitação/recusa no app.
+- [x] P4 — Sincronização por espaço: `createSpaceSyncClient` em `src/sync/spaces.js`, cursor e
+      envelopes cifrados com `spaceKey`, blobs em `shared/<spaceId>/<sha>` e testes ponta a ponta
+      do motor em `src/sync-spaces.test.js` (editor, leitor `403`, conflito e rotação).
+- [x] P5 — Interface desktop e Android: `src/components/spaces-panel.jsx` integrado em
+      Configurações do desktop (`src/components/settings-dialog.jsx`) e do mobile
+      (`src/mobile/mobile-shell.jsx`), com criação, convite, membros, alteração de nível, sair e
+      banner de leitor. Corrigidas as opções do `Segmented` (`id`/`text`) em `spaces-panel.jsx`.
+- [x] P6 — Remover membro e excluir espaço: corte imediato no servidor, rotação da `spaceKey`
+      (`POST /v1/spaces/:id/rotate-key`) distribuída aos membros restantes e exclusão completa do
+      espaço.
+- [x] P7 — Validação no navegador e suíte local: E2E desktop ↔ mobile com duas contas em
+      `e2e/spaces.spec.js` (criar espaço, convidar, aceitar no mobile, alterar papel para leitor,
+      remover com rotação e excluir espaço), somado a `server/spaces.test.js` e
+      `src/sync-spaces.test.js`. Validação nativa em aparelhos físicos permanece pendente de
+      dispositivo/ADB.
 
 ## Tentativas que falharam
 
@@ -87,5 +96,4 @@ leitores; esconder botões na interface não basta.
 
 ## Próximo passo
 
-Decidir as dúvidas abertas com o usuário e escrever o ADR de P0. Este plano ainda não entrou na
-[fila de prioridades](prioridades.md).
+Etapas P0–P7 concluídas em código, testes de contrato/motor e E2E desktop ↔ mobile (`e2e/spaces.spec.js`). Pendente apenas validação nativa em aparelhos físicos reais (Tauri desktop + APK Android).

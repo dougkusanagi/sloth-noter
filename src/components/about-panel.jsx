@@ -29,8 +29,11 @@ export function AboutPanel() {
   const version = useAppVersion()
   return (
     <div className="about-panel">
-      <p className="about-line">Sloth Note · {t('about.version', { version })}</p>
-      <p className="about-description">{t('about.description')}</p>
+      <img className="about-icon" src="/brand/sloth-note.svg" alt="" width="52" height="52" />
+      <div className="about-meta">
+        <p className="about-line">Sloth Note · {t('about.version', { version })}</p>
+        <p className="about-description">{t('about.description')}</p>
+      </div>
     </div>
   )
 }

@@ -809,6 +809,16 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   justify-content: stretch;
   gap: 8px;
 }
+[data-platform='mobile'] .about-panel {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 2px 0;
+}
+[data-platform='mobile'] .about-panel .about-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
+}
 [data-platform='mobile'] .settings-row label {
   display: grid;
   gap: 2px;

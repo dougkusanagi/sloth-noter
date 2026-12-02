@@ -365,7 +365,7 @@ export function SpacesPanel({ sync }) {
         </div>
       )}
 
-      {!hasKeys && (
+      {!hasKeys ? (
         <form className="spaces-activate-form" onSubmit={handleActivate}>
           <p className="spaces-hint">{t('spaces.activate.hint')}</p>
           <div className="spaces-create-form">
@@ -384,23 +384,23 @@ export function SpacesPanel({ sync }) {
             </button>
           </div>
         </form>
+      ) : (
+        <form className="spaces-create-form" onSubmit={handleCreate}>
+          <input
+            type="text"
+            className="spaces-input"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder={t('spaces.newPlaceholder')}
+            maxLength={80}
+            aria-label={t('spaces.newPlaceholder')}
+          />
+          <button type="submit" className="button button-primary" disabled={creating || !newName.trim()}>
+            <Plus size={15} aria-hidden="true" />
+            <span>{t('spaces.create')}</span>
+          </button>
+        </form>
       )}
-
-      <form className="spaces-create-form" onSubmit={handleCreate}>
-        <input
-          type="text"
-          className="spaces-input"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder={t('spaces.newPlaceholder')}
-          maxLength={80}
-          aria-label={t('spaces.newPlaceholder')}
-        />
-        <button type="submit" className="button button-primary" disabled={creating || !hasKeys || !newName.trim()}>
-          <Plus size={15} aria-hidden="true" />
-          <span>{t('spaces.create')}</span>
-        </button>
-      </form>
 
       {spaces.length === 0 ? (
         <p className="spaces-empty">{t('spaces.empty')}</p>
@@ -465,8 +465,8 @@ export function SpacesPanel({ sync }) {
                                       label={t('spaces.roleLabel')}
                                       value={m.role}
                                       options={ROLE_OPTIONS.map((opt) => ({
-                                        value: opt.value,
-                                        label: t(opt.label),
+                                        id: opt.value,
+                                        text: t(opt.label),
                                       }))}
                                       onChange={(role) =>
                                         void handleRoleChange(space.id, m.accountId, role)
@@ -513,8 +513,8 @@ export function SpacesPanel({ sync }) {
                             label={t('spaces.roleLabel')}
                             value={inviteRole}
                             options={ROLE_OPTIONS.map((opt) => ({
-                              value: opt.value,
-                              label: t(opt.label),
+                              id: opt.value,
+                              text: t(opt.label),
                             }))}
                             onChange={setInviteRole}
                           />

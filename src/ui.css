@@ -3349,8 +3349,21 @@ html:has(
 }
 
 .about-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.about-panel .about-icon {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  box-shadow: var(--lift);
+}
+.about-panel .about-meta {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 .about-panel .about-line {
   margin: 0;
