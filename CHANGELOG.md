@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.74.4] — 2026-12-04
+
+Ajustada a formatação do registro de Novidades. Veja os [detalhes da versão](changelog/0.74.4.md).
+
 ## [0.74.3] — 2026-12-04
 
 A área vazia da barra superior agora permite arrastar a janela do Sloth Note no computador. Veja os [detalhes da versão](changelog/0.74.3.md).
