@@ -1186,6 +1186,8 @@ const messages = {
     'columns.placeholder': 'Comece a escrever…',
     'columns.add': 'Adicionar coluna',
     'columns.remove': 'Desfazer colunas',
+    'columns.removeOne': 'Remover coluna {number}',
+    'columns.removeOneHint': 'Remover coluna e guardar o texto na coluna vizinha',
     'columns.imageInterrupted':
       'A imagem não foi inserida porque a nota foi fechada. Abra a nota e tente novamente.',
     'columns.pasteInterrupted':
@@ -2488,6 +2490,8 @@ const messages = {
     'columns.placeholder': 'Start writing…',
     'columns.add': 'Add column',
     'columns.remove': 'Unwrap columns',
+    'columns.removeOne': 'Remove column {number}',
+    'columns.removeOneHint': 'Remove column and keep its text in the neighboring column',
     'columns.imageInterrupted':
       'The image was not inserted because the note was closed. Open the note and try again.',
     'columns.pasteInterrupted':
