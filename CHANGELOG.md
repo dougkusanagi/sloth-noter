@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.74.3] — 2026-12-04
+
+A área vazia da barra superior agora permite arrastar a janela do Sloth Note no computador. Veja os [detalhes da versão](changelog/0.74.3.md).
+
 ## [0.74.2] — 2026-12-04
 
 O editor de notas corrige um travamento no Linux ao colar textos no fim da nota, volta a recuar tarefas com Tab, melhora o Enter em listas aninhadas e respeita o espaçamento entre blocos após a descrição. Veja os [detalhes da versão](changelog/0.74.2.md).

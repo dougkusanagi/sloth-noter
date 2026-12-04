@@ -497,7 +497,7 @@ html:has(
 }
 .tabs {
   align-self: stretch;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -720,7 +720,7 @@ html:has(
   height: 10px;
 }
 .tabs + .window-drag-space {
-  flex: 0 0 48px;
+  min-width: 48px;
 }
 .window-controls {
   display: flex;
