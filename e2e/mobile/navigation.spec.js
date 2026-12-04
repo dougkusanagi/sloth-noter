@@ -96,6 +96,24 @@ test('line wrapping can be changed for one note on mobile', async ({ page }) => 
   await expect(page.locator('.markdown')).toHaveAttribute('data-no-wrap', 'true')
 })
 
+test('Shift+Enter keeps a single line break on an Android hardware keyboard', async ({ page }) => {
+  await page.locator('[data-note-id="shopping"]').tap()
+  await page.getByRole('button', { name: 'Editar', exact: true }).tap()
+  await page.locator('.cm-line', { hasText: 'Frutas para o café da manhã' }).tap()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('de sábado')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) =>
+          JSON.parse(localStorage.getItem(key)).notes.find(({ id }) => id === 'shopping').body,
+        STORAGE_KEY,
+      ),
+    )
+    .toBe('# Compras\n\nFrutas para o café da manhã\nde sábado\n\n- [ ] Comprar maçãs')
+})
+
 test('columns stay readable and editable on mobile', async ({ page }) => {
   await page.locator('[data-note-id="shopping"]').tap()
   await page.getByRole('button', { name: 'Editar', exact: true }).tap()

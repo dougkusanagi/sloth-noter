@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.74.2] — 2026-12-04
+
+O editor de notas corrige um travamento no Linux ao colar textos no fim da nota, volta a recuar tarefas com Tab, melhora o Enter em listas aninhadas e respeita o espaçamento entre blocos após a descrição. Veja os [detalhes da versão](changelog/0.74.2.md).
+
 ## [0.74.1] — 2026-12-02
 
 Novo ícone e logo vetorial unificado para desktop, Android (com ícone adaptativo e versão monocromática Material You), iOS, navegador e site, agora também exibido na tela Sobre; corrigido o seletor de nível de acesso (Editor/Leitor) na tela de Espaços. Veja os [detalhes da versão](changelog/0.74.1.md).

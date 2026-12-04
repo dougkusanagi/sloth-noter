@@ -26,7 +26,7 @@ import { blockGaps } from './block-gaps.js'
 import { blockHandle } from './block-handle.js'
 import { documentColors } from './document-colors.js'
 import { codeCopyHandler, codeFold, codeWrap, stickyCodeCopy } from './code-copy.js'
-import { continueList, indentList } from './keys.js'
+import { androidShiftEnter, breakLine, continueList, indentList } from './keys.js'
 import { addColumn, removeColumn, unwrapColumns } from '../column-drop.js'
 import { blockIconMarkup } from './block-icons.js'
 
@@ -528,9 +528,11 @@ class ColumnsWidget extends WidgetType {
             blockGaps,
             liveMarkdown,
             blockHandle,
+            androidShiftEnter,
             Prec.high(
               keymap.of([
                 { key: 'Enter', run: continueList },
+                { key: 'Shift-Enter', run: breakLine },
                 { key: 'Tab', run: (view) => indentList(view) },
                 { key: 'Shift-Tab', run: (view) => indentList(view, true) },
                 { key: 'ArrowUp', run: leaveColumn(context, -1) },

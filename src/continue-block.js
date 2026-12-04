@@ -1,4 +1,7 @@
 import { markdownTree, walk } from './markdown-model.js'
+import { TASK_PREFIX } from './tasks.js'
+
+const listMarker = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)/
 
 function paragraphBelow(text, lineEnd) {
   // When the next block touches this one, reserve a separator below the new paragraph too.
@@ -9,7 +12,7 @@ function paragraphBelow(text, lineEnd) {
 }
 
 export function continueBlock(text, position) {
-  const lineStart = text.lastIndexOf('\n', position - 1) + 1
+  const lineStart = position === 0 ? 0 : text.lastIndexOf('\n', position - 1) + 1
   const nextBreak = text.indexOf('\n', position)
   const lineEnd = nextBreak < 0 ? text.length : nextBreak
   const tree = markdownTree(text)
@@ -57,8 +60,8 @@ export function continueBlock(text, position) {
       return { from: position, to: position, insert, cursor: position + insert.length }
     }
   }
-  if (position !== lineEnd) return null
   let code = null
+  let itemStart = null
   walk(tree, (node) => {
     if (
       node.type === 'code' &&
@@ -66,6 +69,17 @@ export function continueBlock(text, position) {
       position <= node.position.end.offset
     )
       code = node
+    if (
+      node.type === 'listItem' &&
+      node.position.start.offset < lineStart &&
+      node.children.some(
+        (child) =>
+          child.type === 'paragraph' &&
+          child.position.start.offset <= lineEnd &&
+          child.position.end.offset >= lineStart,
+      )
+    )
+      itemStart = text.lastIndexOf('\n', node.position.start.offset - 1) + 1
   })
   // Enter after a closing fence starts a new paragraph below the block, like in a paragraph.
   if (
@@ -77,16 +91,33 @@ export function continueBlock(text, position) {
     return paragraphBelow(text, lineEnd)
   if (code) return null
   const line = text.slice(lineStart, lineEnd)
-  const list = line.match(/^(\s*)([-*+] |\d+[.)] )(.*)$/)
-  const quote = list ? null : line.match(/^(\s*)(> )(.*)$/)
-  const match = list ?? quote
-  if (!match) return null
-  const task = list && match[3].match(/^\[([ xX-])\]\s*(.*)$/)
-  if (!match[3].trim() || (task && !task[2].trim()))
-    return { from: lineStart, to: lineEnd, insert: '', cursor: lineStart }
-  const marker = /^\d/.test(match[2])
-    ? match[2].replace(/\d+/, (digits) => String(Number(digits) + 1))
-    : match[2]
-  const insert = `\n${match[1]}${marker}${task ? '[ ] ' : ''}`
+  const ownMarker = listMarker.exec(line)
+  const itemLine = ownMarker
+    ? line
+    : itemStart === null
+      ? ''
+      : text.slice(itemStart).split('\n', 1)[0]
+  const list = ownMarker ?? listMarker.exec(itemLine)
+  if (list) {
+    const task = TASK_PREFIX.exec(itemLine)
+    const contentStart =
+      lineStart + (ownMarker ? (task ?? list)[0].length : line.match(/^[ \t]*/)[0].length)
+    if (position < contentStart) return null
+    if (ownMarker && !text.slice(contentStart, lineEnd).trim())
+      return { from: lineStart, to: lineEnd, insert: '', cursor: lineStart }
+    const [, indent, marker, space] = list
+    const nextMarker = marker.replace(/^\d+/, (digits) => String(Number(digits) + 1))
+    const from =
+      position === lineEnd
+        ? position
+        : position - text.slice(contentStart, position).match(/[ \t]*$/)[0].length
+    const to = position + text.slice(position, lineEnd).match(/^[ \t]*/)[0].length
+    const insert = `\n${indent}${nextMarker}${space}${task ? '[ ] ' : ''}`
+    return { from, to, insert, cursor: from + insert.length }
+  }
+  const quote = position === lineEnd && line.match(/^([ \t]*> )(.*)$/)
+  if (!quote) return null
+  if (!quote[2].trim()) return { from: lineStart, to: lineEnd, insert: '', cursor: lineStart }
+  const insert = `\n${quote[1]}`
   return { from: position, to: position, insert, cursor: position + insert.length }
 }

@@ -38,21 +38,30 @@ export function listIndentChanges(text, from, to, outdent = false) {
     if (node.type === 'listItem') items.set(node.position.start.line - 1, node)
   })
   const lines = text.split('\n')
-  const continuationLines = new Set()
-  for (const item of items.values())
-    for (let line = item.position.start.line; line < item.position.end.line; line++)
-      continuationLines.add(line)
+  const continuationOwners = new Map()
+  for (const [index, item] of items) {
+    for (const child of item.children) {
+      if (child.type !== 'paragraph') continue
+      for (
+        let line = Math.max(index + 1, child.position.start.line - 1);
+        line < child.position.end.line;
+        line++
+      )
+        continuationOwners.set(line, index)
+    }
+  }
   const isList = (index) =>
     LIST_LINE.test(lines[index]) && !code.some(([start, end]) => index >= start && index <= end)
-  const touched = []
+  const touched = new Set()
   for (let index = first; index <= last; index++) {
     const quoted =
       outdent &&
       /^[ \t]*>/.test(lines[index]) &&
       !code.some(([start, end]) => index >= start && index <= end)
-    if (isList(index) || quoted) touched.push(index)
+    if (isList(index) || quoted) touched.add(index)
+    else if (continuationOwners.has(index)) touched.add(continuationOwners.get(index))
   }
-  if (!touched.length) return null
+  if (!touched.size) return null
 
   // Indentation after the edit, so a moved block keeps its shape.
   const indents = lines.map((line) => width(line.match(/^[ \t]*/)[0]))
@@ -61,7 +70,7 @@ export function listIndentChanges(text, from, to, outdent = false) {
     for (let above = index - 1; above >= 0; above--) {
       if (!lines[above].trim()) continue
       if (!isList(above)) {
-        if (/^[ \t]/.test(lines[above])) continue
+        if (/^[ \t]/.test(lines[above]) || continuationOwners.has(above)) continue
         return false
       }
       if (indents[above] === indent) return true
@@ -71,7 +80,7 @@ export function listIndentChanges(text, from, to, outdent = false) {
   }
   const changes = []
   const moved = new Set()
-  for (const index of touched) {
+  for (const index of [...touched].sort((a, b) => a - b)) {
     if (moved.has(index)) continue
     const space = lines[index].match(/^[ \t]*/)[0]
     const moveChildren = () => {
@@ -113,7 +122,7 @@ export function listIndentChanges(text, from, to, outdent = false) {
     for (let above = index - 1; above >= 0; above--) {
       if (!lines[above].trim()) continue
       if (isList(above)) parent = indents[above]
-      else if (!/^[ \t]/.test(lines[above]) && !(first === last && continuationLines.has(above)))
+      else if (!/^[ \t]/.test(lines[above]) && !(first === last && continuationOwners.has(above)))
         break
       if (parent !== null) break
     }

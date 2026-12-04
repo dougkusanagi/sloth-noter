@@ -48,6 +48,46 @@ test('nesting depends on the list structure, not on how many spaces the source u
   expect(await left(bullets.nth(1))).toBeGreaterThan(await left(bullets.nth(0)))
 })
 
+test('Tab indents the task at the cursor, including on its continuation line', async ({ page }) => {
+  const source =
+    '# Tarefas\n\n- [ ] Preparar a sala\n- [ ] Separar material\n  para a oficina\n\nFim'
+  await box(page).fill(source)
+  await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  const editor = page.locator('.cm-content')
+  await editor.locator('.cm-line', { hasText: /^para a oficina$/ }).click()
+  await page.keyboard.press('Tab')
+  await expect(editor).toBeFocused()
+  await expect(editor.locator('.cm-task-checkbox').nth(1)).toHaveAttribute('tabindex', '-1')
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await expect(box(page)).toHaveValue(
+    source.replace('- [ ] Separar material\n  para', '    - [ ] Separar material\n      para'),
+  )
+  await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  await editor.locator('.cm-line', { hasText: /^para a oficina$/ }).click()
+  await page.keyboard.press('Shift+Tab')
+  await expect(editor).toBeFocused()
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await expect(box(page)).toHaveValue(source)
+})
+
+test('Enter splits a numbered item inside a task and keeps the new item nested', async ({
+  page,
+}) => {
+  const source =
+    '# Tarefas\n\n- [ ] Preparar a sala\n    1. Separar papel e canetas\n- [ ] Conferir'
+  await box(page).fill(source)
+  await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  await page.locator('.cm-line', { hasText: 'Separar papel' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Control+ArrowLeft')
+  await page.keyboard.press('Control+ArrowLeft')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.cm-md-ordered').nth(1)).toHaveText('2. e canetas')
+  await page.keyboard.type('lápis ')
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await expect(box(page)).toHaveValue(source.replace(' e canetas', '\n    2. lápis e canetas'))
+})
+
 test('a paragraph continuing a list item lines up with the item text', async ({ page }) => {
   await box(page).fill('# L\n\n- item\n  continuação\n\nfim')
   await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })

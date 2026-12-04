@@ -56,6 +56,8 @@ import { blockHandle, openBlockMenu } from './editor/block-handle.js'
 import { SHORTCUT_ACTIONS, shortcutKeys } from './shortcut-registry.js'
 import { OPEN_INSERT_EVENT } from './editor/block-actions.js'
 import {
+  androidShiftEnter,
+  breakLine,
   continueList,
   historyKeys,
   indentList,
@@ -73,6 +75,7 @@ import { flushSync } from 'react-dom'
 import { Annotation, Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { defaultKeymap, history } from '@codemirror/commands'
 import { EditorView, keymap, drawSelection } from '@codemirror/view'
+import { webkitTailGuard } from './editor/webkit-tail.js'
 import { activeFormats, formatSelection, selectionInCode } from './format-selection.js'
 import { blockEdit } from './insert-block.js'
 import { fencedPasteInEmptyBlock } from './fenced-paste.js'
@@ -498,16 +501,20 @@ export function VisualEditor({
               emptyNote: true,
             }
           }
-          const subtitle = view.coordsAtPos(view.state.doc.line(2).from)
+          const description = view.state.doc.line(titleLine + 1)
+          const subtitle = view.coordsAtPos(description.from)
           if (!subtitle || subtitle.top < 46 || subtitle.bottom > window.innerHeight) return null
           const x = title?.left ?? subtitle.left
+          const descriptionElement = view.contentDOM.querySelector('.cm-empty-body')
+          const next = descriptionElement?.nextElementSibling
+          const boundary = next?.classList.contains('cm-block-gap') ? next : descriptionElement
           return {
-            from: view.state.doc.line(2).from,
+            from: description.from,
             x: x + 4,
             // Exactly where the next line starts, so Enter does not move the tip.
             y:
-              lineTop(view, view.state.doc.line(2)) +
-              view.lineBlockAt(view.state.doc.line(2).from).height,
+              boundary?.getBoundingClientRect().bottom ??
+              lineTop(view, description) + view.lineBlockAt(description.from).height,
             emptyNote: true,
           }
         }
@@ -698,6 +705,7 @@ export function VisualEditor({
       skipHiddenProperties,
       hiddenCover,
       taskSummaryLine,
+      androidShiftEnter,
       keymap.of([
         ...TASK_STATUSES.map((status, index) => ({
           key: 'Alt-' + (index + 1),
@@ -824,6 +832,7 @@ export function VisualEditor({
         { key: 'Backspace', run: (view) => moveTable(view, 'backspace') },
         { key: 'Delete', run: (view) => moveTable(view, 'delete') },
         { key: 'Enter', run: continueList },
+        { key: 'Shift-Enter', run: breakLine },
         { key: 'ArrowDown', run: (view) => navigateToFence(view, 1) },
         { key: 'ArrowUp', run: (view) => navigateToFence(view, -1) },
         // Ctrl+I is italic here, not "select parent syntax".
@@ -1178,6 +1187,7 @@ export function VisualEditor({
           ),
           staticDocument.of(bundled),
           mandatoryTitle,
+          webkitTailGuard,
           autoPairs,
           history(),
           drawSelection(),

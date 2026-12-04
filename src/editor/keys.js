@@ -1,5 +1,6 @@
 import { EditorSelection } from '@codemirror/state'
-import { historyKeymap, redo } from '@codemirror/commands'
+import { historyKeymap, insertNewlineKeepIndent, redo } from '@codemirror/commands'
+import { runScopeHandlers, ViewPlugin } from '@codemirror/view'
 import { wrapSelection } from '../wrap-selection.js'
 import { continueBlock } from '../continue-block.js'
 import { listIndentChanges } from '../list-indent.js'
@@ -49,16 +50,46 @@ export function wrapSelectedText(event, view) {
 }
 
 export function continueList(view) {
-  if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty) return false
+  if (
+    view.state.readOnly ||
+    view.state.selection.ranges.length !== 1 ||
+    !view.state.selection.main.empty
+  )
+    return false
   const continued = continueBlock(view.state.doc.toString(), view.state.selection.main.head)
   if (!continued) return false
   view.dispatch({
     changes: { from: continued.from, to: continued.to, insert: continued.insert },
     selection: { anchor: continued.cursor },
+    scrollIntoView: true,
     userEvent: 'lista',
   })
   return true
 }
+
+export const breakLine = (view) => !view.state.readOnly && insertNewlineKeepIndent(view)
+
+export const androidShiftEnter = ViewPlugin.define((view) => {
+  if (!/\bAndroid\b/.test(navigator.userAgent)) return {}
+  const handle = (event) => {
+    if (
+      event.target !== view.contentDOM ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      view.composing ||
+      event.key !== 'Enter' ||
+      !event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return
+    // CodeMirror's delayed Android Enter drops modifiers. Route the hardware key first.
+    if (runScopeHandlers(view, event, 'editor')) event.preventDefault()
+  }
+  view.contentDOM.addEventListener('keydown', handle, true)
+  return { destroy: () => view.contentDOM.removeEventListener('keydown', handle, true) }
+})
 
 export function navigateToFence(view, direction) {
   if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty) return false

@@ -150,6 +150,52 @@ test('Shift+Enter acrescenta uma linha ao mesmo parágrafo', async ({ page }) =>
   await expect(page.locator('textarea')).toHaveValue('# T\n\naaa\nfg\nhh\n\nggggg\n')
 })
 
+test('Shift+Enter entre parênteses insere uma única quebra', async ({ page }) => {
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await page.locator('textarea').fill('# Nota\n\nConferir ()\n- [ ] Enviar convites')
+  await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  await page.locator('.cm-line', { hasText: 'Conferir' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('horário')
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await expect(page.locator('textarea')).toHaveValue(
+    '# Nota\n\nConferir (\nhorário)\n- [ ] Enviar convites',
+  )
+})
+
+test('a descrição fica junto ao título e os blocos seguintes mantêm o espaço padrão', async ({
+  page,
+}) => {
+  for (const description of ['', '\n', 'Planejamento da oficina']) {
+    await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+    await page
+      .locator('textarea')
+      .fill(
+        `# Nota\n${description}\n- [ ] Separar material\n- [ ] Enviar convites\n> Confirmar o horário\n\nFim`,
+      )
+    await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+    const gaps = page.locator('.cm-block-gap')
+    const standard = (await gaps.last().boundingBox()).height
+    expect((await gaps.nth(-2).boundingBox()).height).toBeCloseTo(standard, 0)
+    const firstTask = await box(page, 'Separar material')
+    const secondTask = await box(page, 'Enviar convites')
+    expect(secondTask.y - firstTask.y - firstTask.height).toBeLessThan(standard)
+    const descriptionGap = await page
+      .locator('.cm-content > .cm-line')
+      .nth(1)
+      .evaluate((line) => {
+        const next = line.nextElementSibling
+        return next.classList.contains('cm-block-gap')
+          ? next.getBoundingClientRect().height
+          : parseFloat(getComputedStyle(line).paddingBottom) -
+              parseFloat(getComputedStyle(next).paddingBottom)
+      })
+    expect(descriptionGap).toBeCloseTo(standard, 0)
+  }
+})
+
 // Regression: right below a heading, Enter at the start of the text only added the separator,
 // drawn as the gap, so the new empty line could not take the cursor.
 test('Enter no início do texto logo abaixo de um título cria uma linha vazia com cursor', async ({

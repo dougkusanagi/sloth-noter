@@ -550,12 +550,16 @@ textarea:focus-visible {
   opacity: 0.55;
   font-style: italic;
 }
+.visual-editor .cm-empty-body:not(:has(+ .cm-block-gap)) {
+  --gap-after: var(--block-gap);
+}
 .visual-editor .cm-empty-body-after {
   position: absolute;
   top: 100%;
   left: 0;
   color: var(--muted);
   opacity: 0.55;
+  padding-bottom: var(--block-gap);
   font: var(--editor-size)/1.62 var(--serif);
   font-weight: 400;
   font-style: italic;
@@ -657,6 +661,15 @@ textarea:focus-visible {
   font-size: 1.6em;
   font-weight: 650;
   letter-spacing: -0.02em;
+}
+.cm-webkit-tail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: pre;
+  opacity: 0;
+  pointer-events: none;
 }
 .visual-editor .cm-md-h2 {
   --md-prefix-width: 1.53em;
@@ -3403,6 +3416,8 @@ body.cm-section-dragging * {
   color: var(--muted);
   font: 0.75em var(--font-sans, sans-serif);
   white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
 }
 
 .cm-task-move-hint[data-empty] {
