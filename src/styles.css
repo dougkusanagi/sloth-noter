@@ -851,6 +851,18 @@ textarea:focus-visible {
     height: 44px;
   }
 }
+.cm-column-editor:has(> .cm-column-controls) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.cm-columns-controls.cm-column-controls {
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .visual-editor .cm-column-editor .cm-editor {
   min-height: 32px;
   height: auto;

@@ -1,4 +1,4 @@
-import { columnBlocks, columnsTemplate } from './columns.js'
+import { columnBlocks, columnRemoval, columnsTemplate } from './columns.js'
 
 // Edits on the note's whole text for the column layout: a block dropped beside another makes
 // columns, a block moved out of a column leaves no empty column behind, and a layout with one
@@ -122,17 +122,8 @@ export function moveAcross(text, source, at) {
 /** The text after removing the column `index` of the block at `from`; one left ends the layout. */
 export function removeColumn(text, from, index) {
   const block = columnBlocks(text).find((item) => item.from === from)
-  const column = block?.columns[index]
-  if (!column) return null
-  if (block.columns.length <= 2) {
-    const kept = block.columns
-      .filter((_, number) => number !== index)
-      .map((item) => item.text)
-      .concat(column.text.trim() ? [column.text] : [])
-      .filter((value) => value.trim())
-    return apply(text, [{ from: block.from, to: block.to, insert: kept.join('\n\n') }])
-  }
-  return apply(text, [{ from: column.from - COLUMN_HEAD.length, to: column.to + 2, insert: '' }])
+  const edit = block && columnRemoval(block, index)
+  return edit ? apply(text, [edit]) : null
 }
 
 /** The text with an empty column added to the block at `from`, at `index` (default: the end). */

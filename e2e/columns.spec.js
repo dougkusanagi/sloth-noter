@@ -1,6 +1,34 @@
 import { test, expect } from '@playwright/test'
 import { STORAGE_KEY } from '../src/storage.js'
 
+import { columnsTemplate } from '../src/columns.js'
+
+test('removing a filled column keeps its content, transfers focus and supports undo', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await page
+    .locator('textarea')
+    .fill(
+      `# Planejamento\n\n${columnsTemplate(['Pesquisa', 'Confirmar orçamento', 'Próximos passos'])}`,
+    )
+  await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  const first = page.getByRole('textbox', { name: 'Coluna 1', exact: true })
+  const second = page.getByRole('textbox', { name: 'Coluna 2', exact: true })
+  await second.click()
+  await page.getByRole('button', { name: 'Remover coluna 2', exact: true }).click()
+  await expect(first).toContainText('Pesquisa')
+  await expect(first).toContainText('Confirmar orçamento')
+  await expect(first).toBeFocused()
+  await expect(second).toHaveText('Próximos passos')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(second).toHaveText('Confirmar orçamento')
+  await expect(page.getByRole('textbox', { name: 'Coluna 3', exact: true })).toHaveText(
+    'Próximos passos',
+  )
+})
+
 test('columns can be edited without losing text or the cursor', async ({ page }) => {
   await page.goto('/')
   if (process.env.CAPTURE_UI) {
