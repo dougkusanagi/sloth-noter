@@ -38,6 +38,7 @@ import {
   FileInput,
   FileOutput,
   FilePlus,
+  Plus,
   FileText,
   Folder,
   Info,
@@ -1516,15 +1517,6 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 <button
                   className="mobile-icon"
                   disabled={blocked}
-                  aria-label={t('menu.newNote')}
-                  title={t('menu.newNote')}
-                  onClick={() => createNote()}
-                >
-                  <FilePlus size={22} />
-                </button>
-                <button
-                  className="mobile-icon"
-                  disabled={blocked}
                   aria-label={t('library.newFolder')}
                   title={t('library.newFolder')}
                   onClick={openNewFolder}
@@ -2639,9 +2631,25 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         </div>
       )}
       {active && (
-        <footer className="mobile-save" role="status">
+        <footer
+          className="mobile-save"
+          role="status"
+          data-idle={!error && !blocked && !saving ? '' : undefined}
+        >
           {error || blocked ? t('mobile.notSaved') : saving ? t('save.saving') : t('mobile.saved')}
         </footer>
+      )}
+      {root && route.name === 'notes' && !selecting && !editing && (
+        <button
+          type="button"
+          className="mobile-fab"
+          disabled={blocked}
+          aria-label={t('menu.newNote')}
+          title={t('menu.newNote')}
+          onClick={() => createNote()}
+        >
+          <Plus size={24} aria-hidden="true" />
+        </button>
       )}
       {selecting ? (
         <nav
@@ -2715,7 +2723,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 dispatch({ type: 'tab', name })
               }}
             >
-              <Icon size={22} aria-hidden="true" />
+              <span className="mobile-bottom-icon">
+                <Icon size={20} aria-hidden="true" />
+              </span>
+              <span className="mobile-bottom-label">{t(label)}</span>
             </button>
           ))}
           <button
@@ -2724,7 +2735,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             aria-expanded={Boolean(layer?.name === 'sheet' && !layer.id)}
             onClick={() => dispatch({ type: 'layer', route: { name: 'sheet' } })}
           >
-            <Menu size={22} aria-hidden="true" />
+            <span className="mobile-bottom-icon">
+              <Menu size={20} aria-hidden="true" />
+            </span>
+            <span className="mobile-bottom-label">{t('mobile.more').split(' ')[0]}</span>
           </button>
         </nav>
       )}

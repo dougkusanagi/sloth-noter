@@ -3549,6 +3549,52 @@ html:has(
   justify-content: space-between;
   gap: 10px 12px;
 }
+.board-toolbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+.board-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--control);
+  box-shadow: 0 0 0 1px var(--edge);
+  color: var(--muted);
+  cursor: pointer;
+}
+.board-filter-toggle[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--control));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+.board-compact-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--edge-strong, var(--edge));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 0.875rem var(--ui);
+  cursor: pointer;
+}
+.board-compact-add:active {
+  background: var(--hover);
+  color: var(--ink);
+}
 .board-filters,
 .board-actions {
   display: flex;

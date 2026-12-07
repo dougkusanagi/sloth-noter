@@ -30,6 +30,7 @@ import {
   ListChecks,
   Plus,
   Search,
+  SlidersHorizontal,
   Undo2,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -343,6 +344,7 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
   const [query, setQuery] = useState('')
   const [onlyDue, setOnlyDue] = useState(false)
   const [hideDone, setHideDone] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const quickInputRef = useRef(null)
   const bodyRef = useRef(body)
   bodyRef.current = body
@@ -593,9 +595,9 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
       aria-label={t('board.label')}
     >
       <div className="board-toolbar">
-        <div className="board-filters">
+        <div className="board-toolbar-main">
           <label className="board-filter-search">
-            <Search size={13} aria-hidden="true" />
+            <Search size={14} aria-hidden="true" />
             <input
               type="search"
               value={query}
@@ -604,43 +606,78 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <button
-            type="button"
-            className="board-filter-chip"
-            aria-pressed={onlyDue}
-            onClick={() => setOnlyDue((v) => !v)}
-          >
-            <CalendarClock size={13} aria-hidden="true" />
-            {t('board.filterDue')}
-          </button>
-          <button
-            type="button"
-            className="board-filter-chip"
-            aria-pressed={hideDone}
-            onClick={() => setHideDone((v) => !v)}
-          >
-            <EyeOff size={13} aria-hidden="true" />
-            {t('board.filterHideDone')}
-          </button>
-        </div>
-        <div className="board-actions">
-          {!readOnly && isVirtual && (
-            <button type="button" className="board-undo" onClick={materialize}>
-              <Columns3 size={14} aria-hidden="true" />
-              {t('board.materialize')}
+          {compact && (
+            <button
+              type="button"
+              className="board-filter-toggle"
+              aria-label={t('board.filterDue')}
+              aria-expanded={filtersOpen || onlyDue || hideDone}
+              aria-pressed={onlyDue || hideDone}
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
             </button>
           )}
-          {!readOnly && (
-            <button type="button" className="board-undo" onClick={archive}>
-              <Archive size={14} aria-hidden="true" />
-              {t('board.archive')}
+          <div className="board-actions">
+            {!readOnly && isVirtual && (
+              <button
+                type="button"
+                className="board-undo"
+                aria-label={t('board.materialize')}
+                title={t('board.materialize')}
+                onClick={materialize}
+              >
+                <Columns3 size={15} aria-hidden="true" />
+                {!compact && t('board.materialize')}
+              </button>
+            )}
+            {!readOnly && (
+              <button
+                type="button"
+                className="board-undo"
+                aria-label={t('board.archive')}
+                title={t('board.archive')}
+                onClick={archive}
+              >
+                <Archive size={15} aria-hidden="true" />
+                {!compact && t('board.archive')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="board-undo"
+              aria-label={t('board.undo')}
+              title={t('board.undo')}
+              disabled={!history.length}
+              onClick={undo}
+            >
+              <Undo2 size={15} aria-hidden="true" />
+              {!compact && t('board.undo')}
             </button>
-          )}
-          <button type="button" className="board-undo" disabled={!history.length} onClick={undo}>
-            <Undo2 size={14} aria-hidden="true" />
-            {t('board.undo')}
-          </button>
+          </div>
         </div>
+        {(!compact || filtersOpen || onlyDue || hideDone) && (
+          <div className="board-filters">
+            <button
+              type="button"
+              className="board-filter-chip"
+              aria-pressed={onlyDue}
+              onClick={() => setOnlyDue((v) => !v)}
+            >
+              <CalendarClock size={13} aria-hidden="true" />
+              {t('board.filterDue')}
+            </button>
+            <button
+              type="button"
+              className="board-filter-chip"
+              aria-pressed={hideDone}
+              onClick={() => setHideDone((v) => !v)}
+            >
+              <EyeOff size={13} aria-hidden="true" />
+              {t('board.filterHideDone')}
+            </button>
+          </div>
+        )}
       </div>
 
       {isVirtual && <p className="board-virtual-hint">{t('board.virtualHint')}</p>}
@@ -739,75 +776,94 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
                 >
                   {(handleProps) => (
                     <>
-                      <header className="board-column-header">
-                        {handleProps && (
-                          <button type="button" className="board-col-handle" {...handleProps}>
-                            <GripVertical size={13} aria-hidden="true" />
-                          </button>
-                        )}
-                        {isDoneCol && !compact && (
-                          <button
-                            type="button"
-                            className="board-collapse-btn"
-                            aria-label={
-                              isCollapsed ? t('board.expandDone') : t('board.collapseDone')
-                            }
-                            onClick={() => setDoneCollapsed((v) => !v)}
-                          >
-                            {isCollapsed ? (
-                              <ChevronRight size={14} aria-hidden="true" />
-                            ) : (
-                              <ChevronDown size={14} aria-hidden="true" />
-                            )}
-                          </button>
-                        )}
-                        {renamingCol === column.title ? (
-                          <input
-                            className="board-col-rename"
-                            autoFocus
-                            value={renameText}
-                            aria-label={t('board.renameColumn')}
-                            onChange={(event) => setRenameText(event.target.value)}
-                            onBlur={() => saveRenameColumn(column.title)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') {
-                                event.preventDefault()
-                                saveRenameColumn(column.title)
-                              } else if (event.key === 'Escape') {
-                                event.preventDefault()
-                                setRenamingCol(null)
+                      {!compact ? (
+                        <header className="board-column-header">
+                          {handleProps && (
+                            <button type="button" className="board-col-handle" {...handleProps}>
+                              <GripVertical size={13} aria-hidden="true" />
+                            </button>
+                          )}
+                          {isDoneCol && (
+                            <button
+                              type="button"
+                              className="board-collapse-btn"
+                              aria-label={
+                                isCollapsed ? t('board.expandDone') : t('board.collapseDone')
                               }
-                            }}
-                          />
-                        ) : (
-                          <span
-                            className="board-column-title"
-                            onDoubleClick={() => {
-                              if (readOnly || column.virtual || !column.title) return
-                              setRenamingCol(column.title)
-                              setRenameText(column.title)
-                            }}
-                          >
-                            {name}
-                          </span>
-                        )}
-                        <span className="count">{column.cards.length}</span>
-                        {!readOnly && (
+                              onClick={() => setDoneCollapsed((v) => !v)}
+                            >
+                              {isCollapsed ? (
+                                <ChevronRight size={14} aria-hidden="true" />
+                              ) : (
+                                <ChevronDown size={14} aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
+                          {renamingCol === column.title ? (
+                            <input
+                              className="board-col-rename"
+                              autoFocus
+                              value={renameText}
+                              aria-label={t('board.renameColumn')}
+                              onChange={(event) => setRenameText(event.target.value)}
+                              onBlur={() => saveRenameColumn(column.title)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault()
+                                  saveRenameColumn(column.title)
+                                } else if (event.key === 'Escape') {
+                                  event.preventDefault()
+                                  setRenamingCol(null)
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span
+                              className="board-column-title"
+                              onDoubleClick={() => {
+                                if (readOnly || column.virtual || !column.title) return
+                                setRenamingCol(column.title)
+                                setRenameText(column.title)
+                              }}
+                            >
+                              {name}
+                            </span>
+                          )}
+                          <span className="count">{column.cards.length}</span>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              className="board-add"
+                              aria-label={t('board.addIn', { column: name })}
+                              title={t('board.add')}
+                              onClick={() => {
+                                setAdding(column.title)
+                                setQuickText('')
+                                requestAnimationFrame(() => quickInputRef.current?.focus())
+                              }}
+                            >
+                              <Plus size={14} aria-hidden="true" />
+                            </button>
+                          )}
+                        </header>
+                      ) : (
+                        !readOnly &&
+                        adding !== column.title && (
                           <button
                             type="button"
-                            className="board-add"
+                            className="board-compact-add"
                             aria-label={t('board.addIn', { column: name })}
-                            title={t('board.add')}
                             onClick={() => {
                               setAdding(column.title)
                               setQuickText('')
                               requestAnimationFrame(() => quickInputRef.current?.focus())
                             }}
                           >
-                            <Plus size={14} aria-hidden="true" />
+                            <Plus size={16} aria-hidden="true" />
+                            <span>{t('board.newTask')}</span>
                           </button>
-                        )}
-                      </header>
+                        )
+                      )}
 
                       {!isCollapsed && (
                         <>
