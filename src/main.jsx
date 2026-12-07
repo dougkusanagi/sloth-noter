@@ -69,6 +69,7 @@ import { blockEdit } from './insert-block.js'
 import { searchNote, replacementText } from './find.js'
 import { setSearchHighlights, revealSearchMatch } from './editor/search.js'
 import { headingFileName, moveToTrash, uniqueName } from './notes.js'
+import { notePath } from './note-path.js'
 import { VAULT_DISCONNECT, connectVault } from './persistence-vault.js'
 import { VisualEditor } from './visual-editor.jsx'
 import { useSync } from './hooks/use-sync.js'
@@ -399,6 +400,19 @@ function Workspace({ persistence, loaded }) {
     visualRef,
     setSidebarSection,
   })
+  async function copyNotePath(id) {
+    const note = current.current.notes.find((item) => item.id === id)
+    const vaultPath =
+      persistence.kind === 'vault' ? (persistence.vault?.path ?? persistence.label ?? null) : null
+    const target = notePath(note, { vaultPath, groups: current.current.groups })
+    if (!target) return
+    try {
+      await navigator.clipboard.writeText(target)
+      toast.success(t('toast.pathCopied'))
+    } catch {
+      toast.error(t('toast.pathCopyFailed'))
+    }
+  }
   const { tabStrip, tabContextMenu } = useTabs({
     data,
     current,
@@ -412,6 +426,7 @@ function Workspace({ persistence, loaded }) {
     },
     keep: keepNote,
     rename: renameNote,
+    copyPath: copyNotePath,
     close: closeTab,
     trash: deleteNote,
     complete: completeNote,
@@ -2629,6 +2644,7 @@ function Workspace({ persistence, loaded }) {
                     onCreateNote={(group) => createNote(undefined, undefined, group)}
                     onCreateGroup={createGroup}
                     onRenameNote={renameNote}
+                    onCopyPathNote={copyNotePath}
                     onTrashNote={deleteNote}
                     onCompleteNote={completeNote}
                     onMoveGroup={moveNoteGroup}
