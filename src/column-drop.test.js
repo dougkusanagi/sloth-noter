@@ -65,6 +65,13 @@ test('removing a column keeps the others; the last two end the layout', () => {
   assert.equal(unwrapColumns(text, from), '# Nota\n\nA\n\nC')
 })
 
+test('removing a filled column appends its Markdown to the neighboring column', () => {
+  const text = columnsTemplate(['A', '- [ ] B', 'C'])
+  assert.equal(removeColumn(text, 0, 1), columnsTemplate(['A\n\n- [ ] B', 'C']))
+  assert.equal(removeColumn(text, 0, 0), columnsTemplate(['- [ ] B\n\nA', 'C']))
+  assert.equal(removeColumn(columnsTemplate(['A', 'B']), 0, 1), 'A\n\nB')
+})
+
 test('a list item moved away leaves its siblings apart from the layout', () => {
   const text = `# Nota\n\n${columnsTemplate(['A', 'B'])}\n\n- um\n- dois`
   assert.equal(

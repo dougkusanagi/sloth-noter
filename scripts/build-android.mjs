@@ -65,7 +65,15 @@ const tauriArgs = ['tauri', 'android', 'build', '--target', 'aarch64', '--apk', 
 if (isDebug) tauriArgs.push('--debug')
 const result = await run('bun', tauriArgs)
 if (result.code === 0) {
-  const apkDir = path.join(android, 'app', 'build', 'outputs', 'apk', 'universal', isDebug ? 'debug' : 'release')
+  const apkDir = path.join(
+    android,
+    'app',
+    'build',
+    'outputs',
+    'apk',
+    'universal',
+    isDebug ? 'debug' : 'release',
+  )
   const candidates = isDebug
     ? ['app-universal-debug.apk']
     : ['app-universal-release.apk', 'app-universal-release-unsigned.apk']

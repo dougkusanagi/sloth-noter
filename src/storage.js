@@ -138,6 +138,8 @@ export function validateDocument(value) {
     throw new Error('Invalid open notes order preference')
   if (prefs?.taskDates !== undefined && typeof prefs.taskDates !== 'boolean')
     throw new Error('Invalid task dates preference')
+  if (prefs?.moveCompletedTasks !== undefined && typeof prefs.moveCompletedTasks !== 'boolean')
+    throw new Error('Invalid move completed tasks preference')
   if (prefs?.wrapLines !== undefined && typeof prefs.wrapLines !== 'boolean')
     throw new Error('Invalid line wrapping preference')
   if (prefs?.boardGrouped !== undefined && typeof prefs.boardGrouped !== 'boolean')

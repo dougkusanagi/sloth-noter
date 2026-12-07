@@ -4,7 +4,9 @@ import { accordionBlocks } from '../accordion.js'
 import { moveListItems } from '../list-move.js'
 import { platform } from '../platform.js'
 import { sheetField } from './sheet.js'
-import { isolateHistory } from '@codemirror/commands'
+import { isolateHistory, undo } from '@codemirror/commands'
+import { toast } from 'sonner'
+import { applyTaskStatusChange } from '../task-note.js'
 import { markdownTree, walk, imageReferences } from '../markdown-model.js'
 import {
   isTableFlagsLine,
@@ -30,7 +32,6 @@ import {
   sectionTaskChanges,
   TASK_PREFIX,
   taskSettings,
-  taskStatusChanges,
 } from '../tasks.js'
 import { Facet } from '@codemirror/state'
 import { progressBadge } from '../progress-badge.js'
@@ -271,6 +272,32 @@ class TaskMoveHint extends WidgetType {
   }
 }
 
+export function dispatchTaskStatus(view, mark, status) {
+  const text = view.state.doc.toString()
+  const result = applyTaskStatusChange(text, mark, status, {
+    moveCompleted: taskSettings.moveCompleted,
+    language: currentLanguage(),
+  })
+  if (result.body === text) return false
+  view.dispatch({
+    changes: documentChanges(text, result.body),
+    annotations: isolateHistory.of('full'),
+    userEvent: 'tarefa',
+  })
+  if (result.moved) {
+    const label = result.targetSection
+      ? t('task.movedToSection', { section: result.targetSection })
+      : t('task.movedBack')
+    toast(label, {
+      action: {
+        label: t('toolbar.undo'),
+        onClick: () => undo(view),
+      },
+    })
+  }
+  return true
+}
+
 class TaskWidget extends WidgetType {
   constructor(checked, at, partial, automatic, status, archived, readOnly) {
     super()
@@ -317,8 +344,7 @@ class TaskWidget extends WidgetType {
                   view.dispatch({ changes: documentChanges(text, next), userEvent: 'tarefa' })
               },
         onSelect: (status) => {
-          const changes = taskStatusChanges(view.state.doc.toString(), mark, status, taskSettings)
-          if (changes.length) view.dispatch({ changes, userEvent: 'tarefa' })
+          dispatchTaskStatus(view, mark, status)
         },
       })
     }
@@ -329,15 +355,7 @@ class TaskWidget extends WidgetType {
     })
     onLongPress(input, openMenu)
     input.addEventListener('change', () =>
-      view.dispatch({
-        changes: taskStatusChanges(
-          view.state.doc.toString(),
-          Number(input.dataset.mark),
-          input.checked ? 'done' : 'todo',
-          taskSettings,
-        ),
-        userEvent: 'tarefa',
-      }),
+      dispatchTaskStatus(view, Number(input.dataset.mark), input.checked ? 'done' : 'todo'),
     )
     return input
   }

@@ -1,7 +1,21 @@
 import { createPortal } from 'react-dom'
 import { shortcutKeys } from '../shortcut-registry.js'
 import { useEffect, useRef, useState } from 'react'
-import { Pin, Plus, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Columns2,
+  Copy,
+  FileText,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { moveTab, togglePinnedTab } from '../tabs.js'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
@@ -23,6 +37,7 @@ export function useTabs({
   open,
   keep,
   rename,
+  copyPath,
   close,
   trash,
   complete,
@@ -110,6 +125,7 @@ export function useTabs({
     if (action === 'open') open(menu.id)
     if (action === 'split') split(menu.id)
     if (action === 'rename') rename(menu.id)
+    if (action === 'copyPath') copyPath?.(menu.id)
     if (action === 'pin') {
       keep(menu.id)
       commit(togglePinnedTab(current.current, menu.id))
@@ -312,6 +328,7 @@ export function useTabs({
         }}
       >
         <button ref={tabMenuFirst} type="button" role="menuitem" onClick={() => runTabMenu('open')}>
+          <FileText size={15} aria-hidden="true" />
           <span>{t('tabs.open')}</span>
         </button>
         <button
@@ -320,12 +337,25 @@ export function useTabs({
           disabled={tabMenu.id === data.activeId}
           onClick={() => runTabMenu('split')}
         >
+          <Columns2 size={15} aria-hidden="true" />
           <span>{t('tabs.openAlongside')}</span>
         </button>
         <button type="button" role="menuitem" onClick={() => runTabMenu('rename')}>
+          <Pencil size={15} aria-hidden="true" />
           <span>{t('tabs.rename')}</span>
         </button>
+        {copyPath && (
+          <button type="button" role="menuitem" onClick={() => runTabMenu('copyPath')}>
+            <Copy size={15} aria-hidden="true" />
+            <span>{t('tabs.copyPath')}</span>
+          </button>
+        )}
         <button type="button" role="menuitem" onClick={() => runTabMenu('pin')}>
+          {data.pinnedIds?.includes(tabMenu.id) ? (
+            <PinOff size={15} aria-hidden="true" />
+          ) : (
+            <Pin size={15} aria-hidden="true" />
+          )}
           <span>{t(data.pinnedIds?.includes(tabMenu.id) ? 'tabs.unpin' : 'tabs.pin')}</span>
         </button>
         <button
@@ -334,6 +364,7 @@ export function useTabs({
           disabled={moveTab(data, tabMenu.id, data.openIds.indexOf(tabMenu.id) - 1) === data}
           onClick={() => runTabMenu('left')}
         >
+          <ArrowLeft size={15} aria-hidden="true" />
           <span>{t('tabs.moveLeft')}</span>
         </button>
         <button
@@ -342,6 +373,7 @@ export function useTabs({
           disabled={moveTab(data, tabMenu.id, data.openIds.indexOf(tabMenu.id) + 1) === data}
           onClick={() => runTabMenu('right')}
         >
+          <ArrowRight size={15} aria-hidden="true" />
           <span>{t('tabs.moveRight')}</span>
         </button>
         <button
@@ -350,6 +382,7 @@ export function useTabs({
           disabled={data.pinnedIds?.includes(tabMenu.id)}
           onClick={() => runTabMenu('close')}
         >
+          <X size={15} aria-hidden="true" />
           <span>{t('tabs.close')}</span>
           <Shortcut keys={shortcutKeys('closeTab')} />
         </button>
@@ -363,11 +396,17 @@ export function useTabs({
               role="menuitem"
               onClick={() => runTabMenu(note.completedAt ? 'reopen' : 'complete')}
             >
+              {note.completedAt ? (
+                <RotateCcw size={15} aria-hidden="true" />
+              ) : (
+                <CheckCircle2 size={15} aria-hidden="true" />
+              )}
               <span>{t(note.completedAt ? 'completed.reopen' : 'completed.complete')}</span>
             </button>
           )
         })()}
         <button type="button" role="menuitem" onClick={() => runTabMenu('trash')}>
+          <Trash2 size={15} aria-hidden="true" />
           <span>{t('tabs.trash')}</span>
         </button>
       </div>,

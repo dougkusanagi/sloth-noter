@@ -8,11 +8,11 @@ const CURSOR = '{{cursor}}'
  */
 const templates = {
   board: {
-    // A task note (ADR 0033), opened in Board mode once applied: each section is a column.
+    // A task note (ADR 0056), opened in Board mode once applied: each section is a column.
     mode: 'board',
     'pt-BR': {
       label: 'Tarefas',
-      description: 'Nota de tarefas com quadro: Fazer, Fazendo, Esperando e Feito.',
+      description: 'Nota de tarefas com quadro: Fazer, Fazendo, Esperando e Concluído.',
       body: [
         '# {{title}}',
         '',
@@ -23,7 +23,7 @@ const templates = {
         '',
         '## Esperando',
         '',
-        '## Feito',
+        '## Concluído',
         '',
       ],
     },

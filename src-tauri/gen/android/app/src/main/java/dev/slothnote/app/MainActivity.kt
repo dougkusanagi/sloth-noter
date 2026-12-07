@@ -151,6 +151,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(ShareBridge(), "SlothShare")
     webView.addJavascriptInterface(SystemBridge(), "SlothSystem")
     webView.addJavascriptInterface(SecretsBridge(applicationContext), "SlothSecrets")
+    webView.addJavascriptInterface(AndroidUpdaterBridge(this, webView), "SlothUpdater")
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

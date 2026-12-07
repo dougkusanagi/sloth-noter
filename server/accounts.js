@@ -247,7 +247,8 @@ export function createServer({
           const entry = pairings.get(approveMatch[1])
           if (!entry) return fail(404, 'not_found')
           const body = await request.json().catch(() => null)
-          if (!body?.encrypted || typeof body.encrypted !== 'object') return fail(400, 'bad_request')
+          if (!body?.encrypted || typeof body.encrypted !== 'object')
+            return fail(400, 'bad_request')
           entry.encrypted = body.encrypted
           return json(200, { ok: true })
         }

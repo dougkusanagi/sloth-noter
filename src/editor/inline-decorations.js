@@ -39,17 +39,14 @@ class InlineImageWidget extends WidgetType {
     img.addEventListener('error', showFallback, { once: true })
     button.append(img)
 
-    resolveImage(this.src).then(
-      (url) => {
-        if (url) {
-          resolvedSrc = url
-          img.src = url
-        } else {
-          showFallback()
-        }
-      },
-      showFallback,
-    )
+    resolveImage(this.src).then((url) => {
+      if (url) {
+        resolvedSrc = url
+        img.src = url
+      } else {
+        showFallback()
+      }
+    }, showFallback)
 
     button.addEventListener('mousedown', (event) => {
       event.preventDefault()

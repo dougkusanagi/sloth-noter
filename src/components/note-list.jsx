@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ChevronRight,
+  Copy,
   FilePlus,
   FileText,
   Folder,
@@ -64,6 +65,7 @@ export function NoteList({
   onCreateNote,
   onCreateGroup,
   onRenameNote,
+  onCopyPathNote,
   onTrashNote,
   onCompleteNote,
 }) {
@@ -280,6 +282,7 @@ export function NoteList({
       items.push(
         null,
         [Pencil, t('library.rename'), () => onRenameNote(target.id)],
+        ...(onCopyPathNote ? [[Copy, t('library.copyPath'), () => onCopyPathNote(target.id)]] : []),
         ...(noteTasks(notes.find((note) => note.id === target.id)?.body ?? '').length
           ? [[CheckCircle2, t('completed.complete'), () => onCompleteNote(target.id)]]
           : []),

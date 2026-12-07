@@ -76,6 +76,7 @@ export const blockIconMarkup = {
     '<circle cx="5" cy="10" r="1" fill="currentColor" /><circle cx="10" cy="10" r="1" fill="currentColor" /><circle cx="15" cy="10" r="1" fill="currentColor" />',
   ),
   add: svg('<rect x="3.5" y="3.5" width="13" height="13" rx="2" /><path d="M10 7v6M7 10h6" />'),
+  removeColumn: svg('<rect x="3.5" y="3.5" width="13" height="13" rx="2" /><path d="M7 10h6" />'),
   indent: svg('<path d="M9 5h8M9 10h8M9 15h8M3 7.5 5.5 10 3 12.5" />'),
   columns: svg('<rect x="3" y="4" width="14" height="12" rx="1.5" /><path d="M10 4v12" />'),
   // Two columns turning into two rows.

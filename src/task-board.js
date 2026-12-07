@@ -49,7 +49,12 @@ export function parseBoard(body) {
     for (let k = i + 1; k <= last; k++) {
       const child = TASK_LINE.exec(lines[k])
       if (child && !fenced[k])
-        children.push({ text: TASK_TEXT.exec(lines[k])[1], status: taskStatus(child[2]) })
+        children.push({
+          mark: offsets[k] + lines[k].indexOf('[') + 1,
+          line: k,
+          text: TASK_TEXT.exec(lines[k])[1],
+          status: taskStatus(child[2]),
+        })
     }
     lane.cards.push({
       mark: offsets[i] + lines[i].indexOf('[') + 1,
@@ -64,7 +69,7 @@ export function parseBoard(body) {
   // The implicit lane (tasks before any H2) only shows up when it has cards or is the only one.
   const all = lanes.filter((lane) => lane.heading >= 0 || lane.cards.length)
   if (!all.length) all.push(lanes[0])
-  return { lanes: all }
+  return { lanes: all, hasSections: lanes.some((lane) => lane.heading >= 0) }
 }
 
 /** Index where a block added to `laneTitle` goes: after its last non-blank line. */
@@ -108,8 +113,8 @@ function place(lines, laneTitle, block) {
 const finish = (lines, endsWithNewline) => tidy(lines).join('\n') + (endsWithNewline ? '\n' : '')
 
 /** Sets the status of a card (the status of its first line; subtasks keep theirs). */
-export function setCardStatus(body, mark, status) {
-  return applyStatus(body, mark, status)
+export function setCardStatus(body, mark, status, options) {
+  return applyStatus(body, mark, status, options)
 }
 
 /** Moves a card, with its subtasks and indented lines, to the end of another lane. */

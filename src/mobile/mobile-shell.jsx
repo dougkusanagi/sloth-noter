@@ -38,6 +38,7 @@ import {
   FileInput,
   FileOutput,
   FilePlus,
+  Plus,
   FileText,
   Folder,
   Info,
@@ -121,12 +122,13 @@ import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
+import { AndroidUpdateRow } from './android-update-row.jsx'
 import { relativeTime } from '../components/trash-library.jsx'
 import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.js'
 import { ensureDocumentTitles } from '../title.js'
 import { GuideLibrary, guideDocument, guideTarget } from '../components/guide-library.jsx'
 import { LANGUAGES, currentLanguage, t } from '../i18n.js'
-import { isTaskNote, makeTaskNote } from '../task-note.js'
+import { hasTasks, materializeBoardColumns } from '../task-note.js'
 import { setOwnTemplates, setTemplateProfile } from '../templates.js'
 import { PropertiesDock } from '../components/properties-panel.jsx'
 import { frontmatterEnd } from '../frontmatter.js'
@@ -274,6 +276,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   const { data, current, commit, writer, saving, error, blocked } = store
   const { prefs, updatePrefs: savePrefs } = usePrefs({ data, current, commit })
   taskSettings.dates = prefs.taskDates !== false
+  taskSettings.moveCompleted = prefs.moveCompletedTasks !== false
   setOwnTemplates(data.notes, prefs.templateNotes, t('templates.own'))
   const sync = useSync({
     current,
@@ -1515,15 +1518,6 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 <button
                   className="mobile-icon"
                   disabled={blocked}
-                  aria-label={t('menu.newNote')}
-                  title={t('menu.newNote')}
-                  onClick={() => createNote()}
-                >
-                  <FilePlus size={22} />
-                </button>
-                <button
-                  className="mobile-icon"
-                  disabled={blocked}
                   aria-label={t('library.newFolder')}
                   title={t('library.newFolder')}
                   onClick={openNewFolder}
@@ -1614,7 +1608,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 {sourceMode ? <FileText size={22} /> : <Code2 size={22} />}
               </button>
             )}
-            {active && !editing && (boardView || isTaskNote(active.body)) && (
+            {active && !editing && (boardView || hasTasks(active.body)) && (
               <button
                 className="mobile-icon"
                 aria-label={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
@@ -1923,7 +1917,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     if (mode !== 'board') return
                     // The task template marks the note as a task note (ADR 0033).
                     const note = current.current.notes.find((item) => item.id === active.id)
-                    const next = note && makeTaskNote(note.body, { language: currentLanguage() })
+                    const next =
+                      note && materializeBoardColumns(note.body, { language: currentLanguage() })
                     if (next && next !== note.body) updateBody(next)
                     setBoardView(active.id, true)
                   }}
@@ -2542,6 +2537,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'settings' && route.id === 'about' && (
           <section className="mobile-settings" aria-label={t('settings.about')}>
             <div className="settings-card">
+              <AndroidUpdateRow />
               <button
                 className="settings-row settings-action"
                 onClick={() => dispatch({ type: 'push', route: { name: 'changelog' } })}
@@ -2637,9 +2633,25 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         </div>
       )}
       {active && (
-        <footer className="mobile-save" role="status">
+        <footer
+          className="mobile-save"
+          role="status"
+          data-idle={!error && !blocked && !saving ? '' : undefined}
+        >
           {error || blocked ? t('mobile.notSaved') : saving ? t('save.saving') : t('mobile.saved')}
         </footer>
+      )}
+      {root && route.name === 'notes' && !selecting && !editing && (
+        <button
+          type="button"
+          className="mobile-fab"
+          disabled={blocked}
+          aria-label={t('menu.newNote')}
+          title={t('menu.newNote')}
+          onClick={() => createNote()}
+        >
+          <Plus size={24} aria-hidden="true" />
+        </button>
       )}
       {selecting ? (
         <nav
@@ -2713,7 +2725,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 dispatch({ type: 'tab', name })
               }}
             >
-              <Icon size={22} aria-hidden="true" />
+              <span className="mobile-bottom-icon">
+                <Icon size={20} aria-hidden="true" />
+              </span>
+              <span className="mobile-bottom-label">{t(label)}</span>
             </button>
           ))}
           <button
@@ -2722,7 +2737,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             aria-expanded={Boolean(layer?.name === 'sheet' && !layer.id)}
             onClick={() => dispatch({ type: 'layer', route: { name: 'sheet' } })}
           >
-            <Menu size={22} aria-hidden="true" />
+            <span className="mobile-bottom-icon">
+              <Menu size={20} aria-hidden="true" />
+            </span>
+            <span className="mobile-bottom-label">{t('mobile.more').split(' ')[0]}</span>
           </button>
         </nav>
       )}

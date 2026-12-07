@@ -126,20 +126,24 @@ export function addColumnEdit(text, pos) {
 
 export function removeColumnEdit(text, pos) {
   const found = columnBlockAt(text, pos)
-  if (!found) return null
-  const values = found.block.columns.map((col) => col.text)
-  const removed = values.splice(found.colIndex, 1)[0]
+  return found ? columnRemoval(found.block, found.colIndex) : null
+}
+
+export function columnRemoval(block, index) {
+  if (!block.columns[index]) return null
+  const values = block.columns.map((col) => col.text)
+  const [removed] = values.splice(index, 1)
   if (removed.trim()) {
-    const target = Math.max(0, found.colIndex - 1)
+    const target = Math.max(0, index - 1)
     values[target] = values[target].trim() ? `${values[target]}\n\n${removed}` : removed
   }
   const insert = values.length < 2 ? values.join('\n\n') : columnsTemplate(values)
   return {
-    from: found.block.from,
-    to: found.block.to,
+    from: block.from,
+    to: block.to,
     insert,
-    selectionFrom: found.block.from,
-    selectionTo: found.block.from,
+    selectionFrom: block.from,
+    selectionTo: block.from,
   }
 }
 

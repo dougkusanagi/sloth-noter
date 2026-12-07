@@ -117,14 +117,19 @@ export function formatOcrAsTable(rawText) {
  * Formats raw OCR text into Markdown according to `mode` (`'auto' | 'text' | 'list' | 'table'`).
  */
 export function formatOcrToMarkdown(rawText, mode = 'auto') {
-  const clean = String(rawText ?? '').replaceAll('\r\n', '\n').trim()
+  const clean = String(rawText ?? '')
+    .replaceAll('\r\n', '\n')
+    .trim()
   if (!clean) return ''
   if (mode === 'text') return clean
   if (mode === 'list') return formatOcrAsList(clean)
   if (mode === 'table') return formatOcrAsTable(clean)
 
   // Auto-detect table when at least 2 lines have >= 2 columns separated by tab, pipe, or 2+ spaces.
-  const lines = clean.split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = clean
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
   if (lines.length >= 2) {
     const colCounts = lines.map((l) => splitTableColumns(l).length)
     if (colCounts.every((c) => c >= 2)) {

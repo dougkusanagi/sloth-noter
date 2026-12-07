@@ -1,6 +1,34 @@
 import { test, expect } from '@playwright/test'
 import { STORAGE_KEY } from '../src/storage.js'
 
+import { columnsTemplate } from '../src/columns.js'
+
+test('removing a filled column keeps its content, transfers focus and supports undo', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await page
+    .locator('textarea')
+    .fill(
+      `# Planejamento\n\n${columnsTemplate(['Pesquisa', 'Confirmar orçamento', 'Próximos passos'])}`,
+    )
+  await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  const first = page.getByRole('textbox', { name: 'Coluna 1', exact: true })
+  const second = page.getByRole('textbox', { name: 'Coluna 2', exact: true })
+  await second.click()
+  await page.getByRole('button', { name: 'Remover coluna 2', exact: true }).click()
+  await expect(first).toContainText('Pesquisa')
+  await expect(first).toContainText('Confirmar orçamento')
+  await expect(first).toBeFocused()
+  await expect(second).toHaveText('Próximos passos')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(second).toHaveText('Confirmar orçamento')
+  await expect(page.getByRole('textbox', { name: 'Coluna 3', exact: true })).toHaveText(
+    'Próximos passos',
+  )
+})
+
 test('columns can be edited without losing text or the cursor', async ({ page }) => {
   await page.goto('/')
   if (process.env.CAPTURE_UI) {
@@ -458,15 +486,21 @@ test('code blocks in side-by-side columns keep their copy buttons inside their o
   )
   const columns = page.locator('.cm-column-editor')
   await expect(columns).toHaveCount(2)
-  const leftCopy = columns.nth(0).locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
-  const rightCopy = columns.nth(1).locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
+  const leftCopy = columns
+    .nth(0)
+    .locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
+  const rightCopy = columns
+    .nth(1)
+    .locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
   await expect(leftCopy).toHaveCount(1)
   await expect(rightCopy).toHaveCount(1)
   await expect(leftCopy).toBeVisible()
   await expect(rightCopy).toBeVisible()
   // Parent editor must not render duplicate copy buttons for code blocks inside columns.
   await expect(
-    page.locator('.visual-editor > .cm-editor > .code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)'),
+    page.locator(
+      '.visual-editor > .cm-editor > .code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)',
+    ),
   ).toHaveCount(0)
 
   const leftColBox = await columns.nth(0).boundingBox()
@@ -476,5 +510,7 @@ test('code blocks in side-by-side columns keep their copy buttons inside their o
   expect(leftBtnBox.x).toBeGreaterThanOrEqual(leftColBox.x)
   expect(leftBtnBox.x + leftBtnBox.width).toBeLessThanOrEqual(leftColBox.x + leftColBox.width + 2)
   expect(rightBtnBox.x).toBeGreaterThanOrEqual(rightColBox.x)
-  expect(rightBtnBox.x + rightBtnBox.width).toBeLessThanOrEqual(rightColBox.x + rightColBox.width + 2)
+  expect(rightBtnBox.x + rightBtnBox.width).toBeLessThanOrEqual(
+    rightColBox.x + rightColBox.width + 2,
+  )
 })

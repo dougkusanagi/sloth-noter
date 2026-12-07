@@ -69,7 +69,7 @@ test('templateInsertEdit drops the title line, separates blocks and places the c
   assert.equal(templateInsertEdit(text, 0, 0, 'nope'), null)
   const board = templateInsertEdit(text, 6, 6, 'board', 'pt-BR', now)
   assert.ok(board.insert.startsWith('\n\n## Fazer\n- [ ] '))
-  assert.match(board.insert, /## Fazendo\n\n## Esperando\n\n## Feito\n/)
+  assert.match(board.insert, /## Fazendo\n\n## Esperando\n\n## Concluído\n/)
 })
 
 test('renderTemplate fills the profile name and leaves it empty without one', () => {

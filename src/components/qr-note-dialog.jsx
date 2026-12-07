@@ -71,7 +71,12 @@ export function QrNoteDialog({ note, onClose }) {
             <QrCode size={18} aria-hidden="true" />
             <h3>{t('qr.title')}</h3>
           </div>
-          <button type="button" className="qr-dialog-close" aria-label={t('dialog.close')} onClick={onClose}>
+          <button
+            type="button"
+            className="qr-dialog-close"
+            aria-label={t('dialog.close')}
+            onClick={onClose}
+          >
             <X size={18} aria-hidden="true" />
           </button>
         </div>

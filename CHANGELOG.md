@@ -2,6 +2,38 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.80.0] — 2026-12-07
+
+O aplicativo Android agora conta com atualização integrada direto em Configurações → Sobre, verificando novas versões no GitHub Releases, baixando com checagem de integridade SHA-256 e abrindo o instalador do sistema sem depender da Play Store. Veja os [detalhes da versão](changelog/0.80.0.md).
+
+## [0.79.0] — 2026-12-07
+
+A interface mobile foi redesenhada: barra de navegação inferior com rótulos visíveis, botão flutuante para nova nota, cartões elevados na lista de notas e na aba Tarefas, Quadro compacto em uma única linha de controles, remoção da faixa redundante "Salvo" e correção visual das Configurações. Veja os [detalhes da versão](changelog/0.79.0.md).
+
+## [0.78.0] — 2026-12-07
+
+O Quadro agora permite reordenar, adicionar e renomear colunas `##` diretamente e desfazer com `Ctrl+Z`; o modo Padrão ganhou filtros rápidos de tarefas, e a auto-movimentação de tarefas concluídas passou a valer também no modo Leitura e no widget Android. Veja os [detalhes da versão](changelog/0.78.0.md).
+
+## [0.77.0] — 2026-12-07
+
+O modo Quadro agora funciona em qualquer nota com tarefas sem exigir `tipo: tarefas`, traz arraste fluido com suporte a teclado e toque, filtros rápidos, subtarefas expansíveis e opção para mover tarefas concluídas automaticamente para `## Concluído`. Veja os [detalhes da versão](changelog/0.77.0.md).
+
+## [0.76.2] — 2026-12-07
+
+Atualizados os planos de engenharia com a medição dos modelos de IA local, ideias de áudio/texto e o plano de reformulação de tarefas e Quadro. Veja os [detalhes da versão](changelog/0.76.2.md).
+
+## [0.76.1] — 2026-12-07
+
+Corrigido o salto do card de modelos iniciais ao pressionar Enter depois de digitar o título de uma nova nota. Veja os [detalhes da versão](changelog/0.76.1.md).
+
+## [0.76.0] — 2026-12-07
+
+Agora é possível copiar o caminho de uma nota pelo menu de contexto (clique direito) da aba ou da lista de notas na barra lateral, e os botões do menu de contexto da aba exibem ícones. Veja os [detalhes da versão](changelog/0.76.0.md).
+
+## [0.75.0] — 2026-12-04
+
+No editor, é possível remover uma coluna e manter seu texto na coluna vizinha. Veja os [detalhes da versão](changelog/0.75.0.md).
+
 ## [0.74.4] — 2026-12-04
 
 Ajustada a formatação do registro de Novidades. Veja os [detalhes da versão](changelog/0.74.4.md).
