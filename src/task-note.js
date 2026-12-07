@@ -1,9 +1,17 @@
-import { propertyMap, writeProperty } from './frontmatter.js'
-import { dropCard, moveTasksToLane, parseBoard } from './task-board.js'
-import { headingsOf, isBlank } from './task-archive.js'
+import { propertyMap } from './frontmatter.js'
+import {
+  BOARD_COLUMNS,
+  columnOf,
+  dropCard,
+  moveCardToLane,
+  moveTasksToLane,
+  parseBoard,
+  setCardStatus,
+} from './task-board.js'
+import { archiveRange, headingsOf, isBlank, tidy, trimBlank } from './task-archive.js'
 import { isArchiveTitle } from './tasks.js'
 
-// A task note (ADR 0033): its H2 sections are the board columns.
+// Legacy marker (ADR 0033, superseded): kept only for backwards compatibility.
 const KINDS = { tipo: 'tarefas', type: 'tasks' }
 
 const plain = (text) =>
@@ -13,7 +21,10 @@ const plain = (text) =>
     .trim()
     .toLowerCase()
 
-/** Whether the note is marked `tipo: tarefas` (or `type: tasks`). */
+/**
+ * Whether the note has the legacy `tipo: tarefas` (or `type: tasks`) property.
+ * Kept for backwards compatibility; tasks and the Board work on any note without it.
+ */
 export function isTaskNote(body) {
   const properties = propertyMap(body)
   return Object.entries(KINDS).some(
@@ -47,12 +58,14 @@ export function columnStatus(title) {
 }
 
 export const DEFAULT_COLUMNS = {
-  'pt-BR': ['Fazer', 'Fazendo', 'Esperando', 'Feito'],
+  'pt-BR': ['Fazer', 'Fazendo', 'Esperando', 'Concluído'],
   en: ['To do', 'Doing', 'Waiting', 'Done'],
 }
 
-const isoDate = (date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+const DONE_SECTION_TITLE = {
+  'pt-BR': 'Concluído',
+  en: 'Done',
+}
 
 /** H2 sections that are columns (the archive is not one). */
 const columnHeadings = (body) =>
@@ -60,37 +73,89 @@ const columnHeadings = (body) =>
     (heading) => heading && heading.level === 2 && !isArchiveTitle(heading.title),
   )
 
-/**
- * Marks the note as a task note: `tipo: tarefas` and `criada: <today>` (kept when present), and
- * the default columns at the end when the note has no H2 section. Returns null when the
- * properties block cannot be edited safely.
- */
-export function makeTaskNote(body, { now = new Date(), language = 'pt-BR' } = {}) {
-  let next = isTaskNote(body) ? body : writeProperty(body, 'tipo', 'tarefas')
-  if (next === null) return null
-  if (!propertyMap(next).has('criada')) next = writeProperty(next, 'criada', isoDate(now)) ?? next
-  if (!columnHeadings(next).length) {
-    const lines = next.replace(/\n+$/, '').split('\n')
-    const columns = DEFAULT_COLUMNS[language] ?? DEFAULT_COLUMNS['pt-BR']
-    const added = columns.flatMap((title) => ['', `## ${title}`])
-    next = [...lines, ...(lines.length && isBlank(lines.at(-1)) ? added.slice(1) : added), ''].join(
-      '\n',
-    )
-  }
-  return next
+/** Whether the note has at least one task outside code blocks and outside the archive. */
+export function hasTasks(body) {
+  return parseBoard(body).lanes.some((lane) => lane.cards.length > 0)
 }
 
-/** The board columns of a task note: the H2 sections, with their cards. */
-export function boardColumns(body) {
-  return parseBoard(body).lanes.map((lane) => ({ ...lane, status: columnStatus(lane.title) }))
+/**
+ * Materializes the default H2 sections (`## Fazer`, `## Fazendo`, `## Esperando`, `## Concluído`)
+ * in a note that has no H2 sections yet, distributing any existing loose tasks into the section
+ * matching their status. Does not write `tipo: tarefas`.
+ */
+export function materializeBoardColumns(body, { language = 'pt-BR' } = {}) {
+  if (columnHeadings(body).length) return body
+  const columns = DEFAULT_COLUMNS[language] ?? DEFAULT_COLUMNS['pt-BR']
+  const parsed = parseBoard(body)
+  const looseCards = parsed.lanes.flatMap((lane) => lane.cards)
+  const lines = body.split('\n')
+  const archive = archiveRange(lines, headingsOf(lines))
+
+  // Extract loose task blocks grouped by status column, preserving their order and subtasks.
+  const buckets = new Map(BOARD_COLUMNS.map((status) => [status, []]))
+  const removed = new Set()
+  for (const card of looseCards) {
+    const bucket = buckets.get(columnOf(card.status)) ?? buckets.get('todo')
+    bucket.push(...trimBlank(lines.slice(card.line, card.last + 1)))
+    for (let i = card.line; i <= card.last; i++) removed.add(i)
+  }
+
+  const limit = archive ? archive.start : lines.length
+  const head = lines.slice(0, limit).filter((_, i) => !removed.has(i))
+  while (head.length && isBlank(head.at(-1))) head.pop()
+  const tail = archive ? lines.slice(archive.start) : []
+
+  const sectionLines = []
+  BOARD_COLUMNS.forEach((status, index) => {
+    const title = columns[index]
+    const items = buckets.get(status)
+    sectionLines.push('', `## ${title}`)
+    if (items.length) sectionLines.push('', ...items)
+  })
+
+  const out = [...head, ...sectionLines, ...(tail.length ? ['', ...tail] : [])]
+  return tidy(out).join('\n') + '\n'
+}
+
+/**
+ * Backwards-compatible alias for materializing board sections without writing `tipo: tarefas`.
+ */
+export function makeTaskNote(body, { language = 'pt-BR' } = {}) {
+  return materializeBoardColumns(body, { language })
+}
+
+/**
+ * The board columns of any note:
+ * - When the note has H2 sections, each H2 section (except Archive) is a column.
+ * - When the note has no H2 sections, returns virtual columns grouped by status
+ *   (`Fazer`, `Fazendo`, `Esperando`, `Concluído`).
+ */
+export function boardColumns(body, { language = 'pt-BR' } = {}) {
+  const { lanes, hasSections } = parseBoard(body)
+  if (hasSections) {
+    return lanes.map((lane) => ({ ...lane, status: columnStatus(lane.title), virtual: false }))
+  }
+  const titles = DEFAULT_COLUMNS[language] ?? DEFAULT_COLUMNS['pt-BR']
+  const allCards = lanes.flatMap((lane) => lane.cards)
+  return BOARD_COLUMNS.map((status, index) => ({
+    title: titles[index],
+    heading: -1,
+    status,
+    virtual: true,
+    cards: allCards.filter((card) => columnOf(card.status) === status),
+  }))
 }
 
 /**
  * Moves a card to a column (an H2 title; '' for the tasks before any section), before the card
- * `before` or at the end. A column with a known name also sets the card's status.
+ * `before` or at the end. In virtual mode (no H2 sections), updates status and reorders in place.
+ * A column with a known name also sets the card's status.
  */
-export function moveCardToColumn(body, mark, column, before = null) {
+export function moveCardToColumn(body, mark, column, before = null, { virtual = false } = {}) {
   const status = columnStatus(column) ?? undefined
+  if (virtual) {
+    return dropCard(body, mark, { status, before })
+  }
   return dropCard(body, mark, { status, laneTitle: column, before })
 }
 
@@ -98,26 +163,121 @@ export function moveCardToColumn(body, mark, column, before = null) {
 export const sectionTitles = (body) => columnHeadings(body).map((heading) => heading.title)
 
 /**
- * Moves the tasks on lines `from`..`to` to the end of section `title`. In a task note, a section
- * with a known name also sets their status.
+ * Moves the tasks on lines `from`..`to` to the end of section `title`. A section with a known
+ * status name also updates their status, regardless of frontmatter.
  */
 export function moveTasksToSection(body, from, to, title) {
-  const status = isTaskNote(body) ? (columnStatus(title) ?? undefined) : undefined
+  const status = columnStatus(title) ?? undefined
   return moveTasksToLane(body, from, to, title, status)
 }
 
+/** Appends a new H2 section before `## Arquivo` (or at the end of the note). */
+function appendSection(body, title) {
+  const lines = body.split('\n')
+  const headings = headingsOf(lines)
+  const archive = archiveRange(lines, headings)
+  const limit = archive ? archive.start : lines.length
+  const head = lines.slice(0, limit)
+  while (head.length && isBlank(head.at(-1))) head.pop()
+  const tail = archive ? lines.slice(archive.start) : []
+  const out = [...head, '', `## ${title}`, ...(tail.length ? ['', ...tail] : [])]
+  return tidy(out).join('\n') + (body.endsWith('\n') || !body.trim() ? '\n' : '')
+}
+
 /**
- * What the summary under the title of a task note shows: the creation date (the `criada`
- * property), the last change and the task count of each column. Null for other notes.
+ * Applies a task status change and, for top-level tasks, keeps status and H2 sections in sync:
+ * - When `moveCompleted` is enabled and the task becomes `done`/`canceled`, moves it (with its
+ *   indented subtasks/lines) to the done section (`## Concluído` / `## Feito` / `## Done`),
+ *   creating `## Concluído` (or `## Done`) at the end if missing.
+ * - When `moveCompleted` is enabled and a task inside a done section is reopened (`todo`/`doing`/
+ *   `waiting`), moves it back to the matching status section or the first open section (or before
+ *   the done section if no open section exists).
+ * - When the note has an H2 section matching a non-done status (`todo`/`doing`/`waiting`), moves
+ *   the task to that section.
+ * Subtasks only update their own status and stay under their parent task.
  */
-export function taskSummary(body, modifiedAt) {
-  if (!isTaskNote(body)) return null
+export function applyTaskStatusChange(
+  body,
+  mark,
+  nextStatus,
+  { moveCompleted = true, language = 'pt-BR' } = {},
+) {
+  const parsed = parseBoard(body)
+  let currentLane = null
+  let card = null
+  for (const lane of parsed.lanes) {
+    const found = lane.cards.find((item) => item.mark === mark)
+    if (found) {
+      currentLane = lane
+      card = found
+      break
+    }
+  }
+
+  const updated = setCardStatus(body, mark, nextStatus)
+  if (updated === body) return { body, moved: false, targetSection: null }
+  // Subtask or unrecognized mark: status updated in place without moving.
+  if (!card) return { body: updated, moved: false, targetSection: null }
+
+  // Find the updated mark (line stays the same after status change).
+  const updatedCard = parseBoard(updated)
+    .lanes.flatMap((lane) => lane.cards)
+    .find((item) => item.line === card.line)
+  if (!updatedCard) return { body: updated, moved: false, targetSection: null }
+
+  const sections = columnHeadings(updated)
+  const currentStatus = columnStatus(currentLane.title)
+  const nextColumn = columnOf(nextStatus)
+
+  // Case 1: Task completed or canceled with auto-move enabled.
+  if (nextColumn === 'done' && moveCompleted) {
+    if (currentStatus === 'done') return { body: updated, moved: false, targetSection: null }
+    const existingDone = sections.find((h) => columnStatus(h.title) === 'done')
+    let targetTitle = existingDone?.title
+    let base = updated
+    if (!targetTitle) {
+      targetTitle = DONE_SECTION_TITLE[language] ?? DONE_SECTION_TITLE['pt-BR']
+      base = appendSection(updated, targetTitle)
+    }
+    const movedBody = moveCardToLane(base, updatedCard.mark, targetTitle)
+    return { body: movedBody, moved: movedBody !== updated, targetSection: targetTitle }
+  }
+
+  // Case 2: Task reopened from a done section with auto-move enabled.
+  if (currentStatus === 'done' && nextColumn !== 'done' && moveCompleted) {
+    const matching = sections.find((h) => columnStatus(h.title) === nextColumn)
+    const firstOpen = sections.find((h) => columnStatus(h.title) !== 'done')
+    const targetTitle = matching?.title ?? firstOpen?.title ?? ''
+    const movedBody = moveCardToLane(updated, updatedCard.mark, targetTitle)
+    return { body: movedBody, moved: movedBody !== updated, targetSection: targetTitle || null }
+  }
+
+  // Case 3: Bidirectional sync for non-done statuses when the note has a matching H2 section.
+  if (nextColumn !== 'done' && sections.length > 0) {
+    const matching = sections.find((h) => columnStatus(h.title) === nextColumn)
+    if (matching && matching.title !== currentLane.title) {
+      const movedBody = moveCardToLane(updated, updatedCard.mark, matching.title)
+      return { body: movedBody, moved: movedBody !== updated, targetSection: matching.title }
+    }
+  }
+
+  return { body: updated, moved: false, targetSection: null }
+}
+
+/**
+ * What the summary under the title of a note with tasks shows: the optional creation date
+ * (the `criada` property), the last change and the task count of each column.
+ * Null for notes without tasks.
+ */
+export function taskSummary(body, modifiedAt, { language = 'pt-BR' } = {}) {
+  if (!hasTasks(body)) return null
   const created = /^(\d{4})-(\d{2})-(\d{2})$/.exec(propertyMap(body).get('criada')?.value ?? '')
+  const columns = boardColumns(body, { language })
   return {
     created: created ? new Date(+created[1], +created[2] - 1, +created[3]) : null,
     modified: Number.isFinite(modifiedAt) ? new Date(modifiedAt) : null,
-    columns: boardColumns(body)
-      .filter((column) => column.title)
+    columns: columns
+      .filter((column) => column.title && (!column.virtual || column.cards.length > 0))
       .map((column) => ({ title: column.title, count: column.cards.length })),
   }
 }

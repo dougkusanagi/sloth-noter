@@ -6,6 +6,7 @@
 ## Contexto
 
 Para entrar em uma conta de sincronização existente em outro dispositivo, o usuário precisava digitar e-mail, senha e/ou chave de recuperação manualmente. O usuário solicitou pareamento por QR Code em ambos os sentidos:
+
 1. **Desktop → Celular**: o dispositivo logado exibe um QR Code para o celular ler e entrar automaticamente na mesma conta.
 2. **Celular → Desktop (estilo WhatsApp Web)**: o desktop deslogado exibe um QR Code temporário, o celular logado lê esse QR e autoriza o login automático no desktop.
 

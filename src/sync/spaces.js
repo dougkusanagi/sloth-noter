@@ -5,7 +5,12 @@ import { generateKeyBytes, unwrapSpaceKey, wrapSpaceKey } from './crypto.js'
 
 const TIMEOUT = 30_000
 
-async function apiRequest(server, token, path, { method = 'GET', body, headers = {}, fetch = globalThis.fetch } = {}) {
+async function apiRequest(
+  server,
+  token,
+  path,
+  { method = 'GET', body, headers = {}, fetch = globalThis.fetch } = {},
+) {
   const root = serverRoot(server)
   let response
   try {
@@ -21,11 +26,7 @@ async function apiRequest(server, token, path, { method = 'GET', body, headers =
         ...headers,
       },
       body:
-        body === undefined
-          ? undefined
-          : body instanceof Uint8Array
-            ? body
-            : JSON.stringify(body),
+        body === undefined ? undefined : body instanceof Uint8Array ? body : JSON.stringify(body),
     })
   } catch {
     throw new SyncError('offline')

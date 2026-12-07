@@ -22,6 +22,13 @@ export function EditorToggleSettings({ prefs, onChange, variant = 'desktop' }) {
       checked: prefs.taskDates !== false,
       onChange: (taskDates) => onChange({ taskDates }),
     },
+    {
+      id: `${prefix}-move-completed-tasks`,
+      title: t('settings.moveCompletedTasks'),
+      hint: t('settings.moveCompletedTasksHint'),
+      checked: prefs.moveCompletedTasks !== false,
+      onChange: (moveCompletedTasks) => onChange({ moveCompletedTasks }),
+    },
   ]
 
   if (variant === 'mobile') {

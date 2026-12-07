@@ -126,7 +126,7 @@ import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.j
 import { ensureDocumentTitles } from '../title.js'
 import { GuideLibrary, guideDocument, guideTarget } from '../components/guide-library.jsx'
 import { LANGUAGES, currentLanguage, t } from '../i18n.js'
-import { isTaskNote, makeTaskNote } from '../task-note.js'
+import { hasTasks, materializeBoardColumns } from '../task-note.js'
 import { setOwnTemplates, setTemplateProfile } from '../templates.js'
 import { PropertiesDock } from '../components/properties-panel.jsx'
 import { frontmatterEnd } from '../frontmatter.js'
@@ -274,6 +274,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   const { data, current, commit, writer, saving, error, blocked } = store
   const { prefs, updatePrefs: savePrefs } = usePrefs({ data, current, commit })
   taskSettings.dates = prefs.taskDates !== false
+  taskSettings.moveCompleted = prefs.moveCompletedTasks !== false
   setOwnTemplates(data.notes, prefs.templateNotes, t('templates.own'))
   const sync = useSync({
     current,
@@ -1614,7 +1615,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 {sourceMode ? <FileText size={22} /> : <Code2 size={22} />}
               </button>
             )}
-            {active && !editing && (boardView || isTaskNote(active.body)) && (
+            {active && !editing && (boardView || hasTasks(active.body)) && (
               <button
                 className="mobile-icon"
                 aria-label={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
@@ -1923,7 +1924,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     if (mode !== 'board') return
                     // The task template marks the note as a task note (ADR 0033).
                     const note = current.current.notes.find((item) => item.id === active.id)
-                    const next = note && makeTaskNote(note.body, { language: currentLanguage() })
+                    const next =
+                      note && materializeBoardColumns(note.body, { language: currentLanguage() })
                     if (next && next !== note.body) updateBody(next)
                     setBoardView(active.id, true)
                   }}

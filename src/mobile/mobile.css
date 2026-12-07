@@ -1775,6 +1775,27 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 [data-platform='mobile'] .task-board[data-compact] .board-column-header > span {
   display: none;
 }
+[data-platform='mobile'] .board-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+[data-platform='mobile'] .board-filters,
+[data-platform='mobile'] .board-actions {
+  width: 100%;
+}
+[data-platform='mobile'] .board-filter-search {
+  flex: 1 1 100%;
+  min-height: 44px;
+}
+[data-platform='mobile'] .board-filter-search input {
+  width: 100%;
+}
+[data-platform='mobile'] .board-filter-chip,
+[data-platform='mobile'] .board-undo {
+  min-height: 44px;
+  padding: 8px 12px;
+}
 
 [data-platform='mobile'] .mobile-template-list {
   grid-template-columns: minmax(0, 1fr);

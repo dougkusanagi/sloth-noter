@@ -25,9 +25,10 @@ import { clipboardAction } from './clipboard-actions.js'
 import { ImageInsert } from './components/image-insert.jsx'
 import { ensureTitle, mandatoryTitle, navigateTitle, skipHiddenProperties } from './title.js'
 import { inlineSyntax } from './live-markdown.js'
-import { TASK_STATUSES, taskSettings, taskStatusChanges } from './tasks.js'
+import { TASK_STATUSES } from './tasks.js'
 import {
   activeNoteId,
+  dispatchTaskStatus,
   emptyBodyLine,
   emptyNoteBody,
   liveMarkdown,
@@ -727,8 +728,7 @@ export function VisualEditor({
             const line = view.state.doc.lineAt(view.state.selection.main.head)
             if (!/^\s*(?:[-*+]|\d+[.)])\s+\[/.test(line.text)) return false
             const mark = line.from + line.text.indexOf('[') + 1
-            const changes = taskStatusChanges(view.state.doc.toString(), mark, status, taskSettings)
-            if (changes.length) view.dispatch({ changes, userEvent: 'tarefa' })
+            dispatchTaskStatus(view, mark, status)
             return true
           },
         })),

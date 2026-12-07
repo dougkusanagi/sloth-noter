@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.77.0] — 2026-12-07
+
+O modo Quadro agora funciona em qualquer nota com tarefas sem exigir `tipo: tarefas`, traz arraste fluido com suporte a teclado e toque, filtros rápidos, subtarefas expansíveis e opção para mover tarefas concluídas automaticamente para `## Concluído`. Veja os [detalhes da versão](changelog/0.77.0.md).
+
 ## [0.76.2] — 2026-12-07
 
 Atualizados os planos de engenharia com a medição dos modelos de IA local, ideias de áudio/texto e o plano de reformulação de tarefas e Quadro. Veja os [detalhes da versão](changelog/0.76.2.md).

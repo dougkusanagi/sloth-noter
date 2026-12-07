@@ -486,15 +486,21 @@ test('code blocks in side-by-side columns keep their copy buttons inside their o
   )
   const columns = page.locator('.cm-column-editor')
   await expect(columns).toHaveCount(2)
-  const leftCopy = columns.nth(0).locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
-  const rightCopy = columns.nth(1).locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
+  const leftCopy = columns
+    .nth(0)
+    .locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
+  const rightCopy = columns
+    .nth(1)
+    .locator('.code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)')
   await expect(leftCopy).toHaveCount(1)
   await expect(rightCopy).toHaveCount(1)
   await expect(leftCopy).toBeVisible()
   await expect(rightCopy).toBeVisible()
   // Parent editor must not render duplicate copy buttons for code blocks inside columns.
   await expect(
-    page.locator('.visual-editor > .cm-editor > .code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)'),
+    page.locator(
+      '.visual-editor > .cm-editor > .code-copy-layer .copy-code:not(.code-editor-wrap):not(.code-editor-fold)',
+    ),
   ).toHaveCount(0)
 
   const leftColBox = await columns.nth(0).boundingBox()
@@ -504,5 +510,7 @@ test('code blocks in side-by-side columns keep their copy buttons inside their o
   expect(leftBtnBox.x).toBeGreaterThanOrEqual(leftColBox.x)
   expect(leftBtnBox.x + leftBtnBox.width).toBeLessThanOrEqual(leftColBox.x + leftColBox.width + 2)
   expect(rightBtnBox.x).toBeGreaterThanOrEqual(rightColBox.x)
-  expect(rightBtnBox.x + rightBtnBox.width).toBeLessThanOrEqual(rightColBox.x + rightColBox.width + 2)
+  expect(rightBtnBox.x + rightBtnBox.width).toBeLessThanOrEqual(
+    rightColBox.x + rightColBox.width + 2,
+  )
 })

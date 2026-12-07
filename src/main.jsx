@@ -100,8 +100,7 @@ import { PropertiesDock } from './components/properties-panel.jsx'
 import { NoteCoverBanner } from './components/note-cover-banner.jsx'
 import { NoteHeader } from './components/note-header.jsx'
 import { setNoteIcon } from './note-icon.js'
-import { isTaskNote } from './task-note.js'
-import { Braces, FileOutput, FileText, History, ListTodo, Pencil, SmilePlus } from 'lucide-react'
+import { Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
 import { useImageImport } from './hooks/use-image-import.js'
@@ -362,6 +361,7 @@ function Workspace({ persistence, loaded }) {
       ? prefs.wrapLinesByNote[active.id]
       : prefs.wrapLines !== false
   taskSettings.dates = prefs.taskDates !== false
+  taskSettings.moveCompleted = prefs.moveCompletedTasks !== false
   function updatePrefs(change) {
     savePrefs('wrapLines' in change ? { ...change, wrapLinesByNote: {} } : change)
   }
@@ -2336,16 +2336,6 @@ function Workspace({ persistence, loaded }) {
           opensPanel: true,
           run: () => setNotePanel('icon'),
         },
-        ...(isTaskNote(active.body)
-          ? []
-          : [
-              {
-                id: 'taskNote',
-                label: t('noteHeader.taskNote'),
-                icon: ListTodo,
-                run: markTaskNote,
-              },
-            ]),
         ...(frontmatterEnd(active.body)
           ? []
           : [

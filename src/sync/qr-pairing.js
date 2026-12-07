@@ -119,7 +119,11 @@ export async function createEphemeralPairingKeyPair(subtle = crypto.subtle) {
  * Encrypts sync credentials for the requester's ephemeral public key using ECDH + AES-256-GCM.
  * The server only relays this opaque ciphertext and never sees the user's sync key.
  */
-export async function encryptPairingForRequester(requesterPubJwk, credentials, subtle = crypto.subtle) {
+export async function encryptPairingForRequester(
+  requesterPubJwk,
+  credentials,
+  subtle = crypto.subtle,
+) {
   const requesterPub = await subtle.importKey(
     'jwk',
     requesterPubJwk,
@@ -139,7 +143,9 @@ export async function encryptPairingForRequester(requesterPubJwk, credentials, s
   )
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const plaintext = encoder.encode(JSON.stringify(credentials))
-  const ciphertext = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, plaintext))
+  const ciphertext = new Uint8Array(
+    await subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, plaintext),
+  )
   const epk = await subtle.exportKey('jwk', senderPair.publicKey)
   return {
     epk,

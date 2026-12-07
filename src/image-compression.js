@@ -49,7 +49,11 @@ export async function compressImageBlob(blob, presetId = DEFAULT_IMAGE_COMPRESSI
   let bitmap = null
   try {
     bitmap = await createImageBitmap(blob)
-    const { width, height } = targetImageDimensions(bitmap.width, bitmap.height, preset.maxDimension)
+    const { width, height } = targetImageDimensions(
+      bitmap.width,
+      bitmap.height,
+      preset.maxDimension,
+    )
     const canvas = new OffscreenCanvas(width, height)
     const ctx = canvas.getContext('2d')
     if (!ctx) return { blob, compressed: false, savedBytes: 0 }

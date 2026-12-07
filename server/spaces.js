@@ -190,12 +190,7 @@ export async function routeSpaces({
     const body = await readJson(request)
     const email = normalizeEmail(body?.email)
     const role = body?.role
-    if (
-      !body ||
-      !email ||
-      !ROLES.has(role) ||
-      !validWrapped(body.wrappedSpaceKey)
-    )
+    if (!body || !email || !ROLES.has(role) || !validWrapped(body.wrappedSpaceKey))
       return fail(400, 'bad_request')
     const target = await directory.findAccount(email)
     if (!target) return fail(404, 'account_not_found')
@@ -487,9 +482,7 @@ export function d1Spaces(db) {
     },
     async rotateSpaceKey(spaceId, wrappedKeysByAccountId) {
       const statements = [
-        db
-          .prepare('UPDATE spaces SET key_version = key_version + 1 WHERE id = ?')
-          .bind(spaceId),
+        db.prepare('UPDATE spaces SET key_version = key_version + 1 WHERE id = ?').bind(spaceId),
       ]
       for (const [accId, wrapped] of Object.entries(wrappedKeysByAccountId)) {
         statements.push(

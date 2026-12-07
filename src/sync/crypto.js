@@ -187,11 +187,9 @@ export async function recoveryProof(noteKey) {
 
 // Shared spaces asymmetric keys (ADR 0054): ECDH P-256 via Web Crypto.
 export async function generateAccountKeyPair() {
-  const pair = await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveBits'],
-  )
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+    'deriveBits',
+  ])
   const publicKeyJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', pair.publicKey))
   const privateKeyPkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey))
   return { publicKeyJwk, privateKeyPkcs8 }
@@ -216,11 +214,9 @@ export async function wrapSpaceKey(spaceKeyBytes, recipientPublicKeyJwk) {
     false,
     [],
   )
-  const ephemeral = await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveBits'],
-  )
+  const ephemeral = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+    'deriveBits',
+  ])
   const shared = new Uint8Array(
     await crypto.subtle.deriveBits(
       { name: 'ECDH', public: recipientPub },

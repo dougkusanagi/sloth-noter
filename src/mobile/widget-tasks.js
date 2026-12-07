@@ -67,7 +67,8 @@ export function parsePendingWidgetToggles(raw) {
     if (!item || typeof item !== 'object') continue
     if (typeof item.id !== 'string' || !item.id.trim()) continue
     if (typeof item.noteId !== 'string' || !item.noteId.trim()) continue
-    const targetStatus = item.targetStatus === 'done' ? 'done' : item.targetStatus === 'todo' ? 'todo' : null
+    const targetStatus =
+      item.targetStatus === 'done' ? 'done' : item.targetStatus === 'todo' ? 'todo' : null
     if (!targetStatus) continue
     const line = Number.isInteger(item.line) && item.line > 0 ? item.line : null
     const text = typeof item.text === 'string' ? item.text.trim() : ''
@@ -102,7 +103,9 @@ export function applyWidgetToggles(document, rawToggles, options = taskSettings)
       (task) => !task.archived && task.status !== 'canceled',
     )
     const match =
-      tasks.find((task) => task.line === toggle.line && (!toggle.text || task.text === toggle.text)) ??
+      tasks.find(
+        (task) => task.line === toggle.line && (!toggle.text || task.text === toggle.text),
+      ) ??
       (toggle.text ? tasks.find((task) => task.text === toggle.text) : null) ??
       tasks.find((task) => task.line === toggle.line)
 

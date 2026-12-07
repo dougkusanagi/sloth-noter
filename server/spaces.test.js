@@ -11,7 +11,8 @@ after(() => miniflare.dispose())
 
 const authKey = (seed) => seed.repeat(43).slice(0, 43)
 const wrapped = (seed) => `${seed}_wrapped_key_payload_value_1234567890_abcdef`
-const pubKey = (seed) => `{"kty":"EC","crv":"P-256","x":"${seed}_x_1234567890","y":"${seed}_y_1234567890"}`
+const pubKey = (seed) =>
+  `{"kty":"EC","crv":"P-256","x":"${seed}_x_1234567890","y":"${seed}_y_1234567890"}`
 
 async function req(handler, method, path, { token, body, headers = {} } = {}) {
   const init = {

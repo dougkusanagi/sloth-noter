@@ -78,7 +78,7 @@ export function setTaskStatus(body, mark, status) {
 }
 
 /** App-wide choice, set from the preferences: write `✅`/`❌` dates when a task is closed. */
-export const taskSettings = { dates: true }
+export const taskSettings = { dates: true, moveCompleted: true }
 
 /** Flips the task whose box sits at `mark` between "todo" and "done". */
 export function toggleTask(body, mark) {

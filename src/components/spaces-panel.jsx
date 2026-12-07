@@ -75,7 +75,9 @@ export function SpacesPanel({ sync }) {
       await refresh()
     } catch (err) {
       setError(
-        err?.code === 'invalid_login' ? t('spaces.error.invalid_password') : errorMessage(err?.code),
+        err?.code === 'invalid_login'
+          ? t('spaces.error.invalid_password')
+          : errorMessage(err?.code),
       )
     } finally {
       setActivating(false)
@@ -378,7 +380,11 @@ export function SpacesPanel({ sync }) {
               aria-label={t('spaces.activate.password')}
               autoComplete="current-password"
             />
-            <button type="submit" className="button button-primary" disabled={activating || !password}>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={activating || !password}
+            >
               <Check size={15} aria-hidden="true" />
               <span>{activating ? t('spaces.activate.busy') : t('spaces.activate.submit')}</span>
             </button>
@@ -395,7 +401,11 @@ export function SpacesPanel({ sync }) {
             maxLength={80}
             aria-label={t('spaces.newPlaceholder')}
           />
-          <button type="submit" className="button button-primary" disabled={creating || !newName.trim()}>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={creating || !newName.trim()}
+          >
             <Plus size={15} aria-hidden="true" />
             <span>{t('spaces.create')}</span>
           </button>
@@ -419,7 +429,10 @@ export function SpacesPanel({ sync }) {
                         {roleLabel(space.role)}
                       </span>
                       <span>
-                        {space.memberCount} {space.memberCount === 1 ? t('spaces.memberSingular') : t('spaces.memberPlural')}
+                        {space.memberCount}{' '}
+                        {space.memberCount === 1
+                          ? t('spaces.memberSingular')
+                          : t('spaces.memberPlural')}
                       </span>
                     </span>
                   </div>
