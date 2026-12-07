@@ -184,6 +184,84 @@ function appendSection(body, title) {
   return tidy(out).join('\n') + (body.endsWith('\n') || !body.trim() ? '\n' : '')
 }
 
+/** Adds a new H2 column before `## Arquivo` (or at the end). Ignores empty or duplicate titles. */
+export function addBoardColumn(body, title) {
+  const clean = String(title ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!clean || isArchiveTitle(clean)) return body
+  if (columnHeadings(body).some((h) => plain(h.title) === plain(clean))) return body
+  return appendSection(body, clean)
+}
+
+/** Renames an existing H2 column heading in place. Ignores empty, unchanged or duplicate titles. */
+export function renameBoardColumn(body, oldTitle, newTitle) {
+  const clean = String(newTitle ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!oldTitle || !clean || isArchiveTitle(clean)) return body
+  if (plain(oldTitle) !== plain(clean)) {
+    if (columnHeadings(body).some((h) => plain(h.title) === plain(clean))) return body
+  } else if (oldTitle === clean) {
+    return body
+  }
+  const lines = body.split('\n')
+  const headings = headingsOf(lines)
+  const archive = archiveRange(lines, headings)
+  const limit = archive ? archive.start : lines.length
+  const index = headings.findIndex(
+    (h, i) => h && h.level === 2 && h.title === oldTitle && i < limit,
+  )
+  if (index < 0) return body
+  lines[index] = `## ${clean}`
+  return lines.join('\n')
+}
+
+/**
+ * Reorders H2 columns by moving the entire section `fromTitle` to the position of `toTitle`,
+ * preserving any preamble before the first H2 and keeping `## Arquivo` at the end.
+ */
+export function reorderBoardColumns(body, fromTitle, toTitle) {
+  if (!fromTitle || !toTitle || fromTitle === toTitle) return body
+  const lines = body.split('\n')
+  const headings = headingsOf(lines)
+  const archive = archiveRange(lines, headings)
+  const limit = archive ? archive.start : lines.length
+
+  const sectionStarts = []
+  for (let i = 0; i < limit; i++) {
+    if (headings[i]?.level === 2 && !isArchiveTitle(headings[i].title)) {
+      sectionStarts.push({ title: headings[i].title, start: i })
+    }
+  }
+  if (sectionStarts.length < 2) return body
+  const fromIdx = sectionStarts.findIndex((s) => s.title === fromTitle)
+  const toIdx = sectionStarts.findIndex((s) => s.title === toTitle)
+  if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return body
+
+  const sections = sectionStarts.map((s, idx) => {
+    const end = idx + 1 < sectionStarts.length ? sectionStarts[idx + 1].start : limit
+    return { title: s.title, lines: trimBlank(lines.slice(s.start, end)) }
+  })
+
+  const [moved] = sections.splice(fromIdx, 1)
+  sections.splice(toIdx, 0, moved)
+
+  const preamble = trimBlank(lines.slice(0, sectionStarts[0].start))
+  const tail = archive ? trimBlank(lines.slice(archive.start)) : []
+
+  const out = [...preamble]
+  for (const section of sections) {
+    if (out.length) out.push('')
+    out.push(...section.lines)
+  }
+  if (tail.length) {
+    if (out.length) out.push('')
+    out.push(...tail)
+  }
+  return tidy(out).join('\n') + (body.endsWith('\n') ? '\n' : '')
+}
+
 /**
  * Applies a task status change and, for top-level tasks, keeps status and H2 sections in sync:
  * - When `moveCompleted` is enabled and the task becomes `done`/`canceled`, moves it (with its
@@ -200,7 +278,7 @@ export function applyTaskStatusChange(
   body,
   mark,
   nextStatus,
-  { moveCompleted = true, language = 'pt-BR' } = {},
+  { moveCompleted = true, language = 'pt-BR', dates, date } = {},
 ) {
   const parsed = parseBoard(body)
   let currentLane = null
@@ -214,7 +292,8 @@ export function applyTaskStatusChange(
     }
   }
 
-  const updated = setCardStatus(body, mark, nextStatus)
+  const statusOptions = dates !== undefined || date !== undefined ? { dates, date } : undefined
+  const updated = setCardStatus(body, mark, nextStatus, statusOptions)
   if (updated === body) return { body, moved: false, targetSection: null }
   // Subtask or unrecognized mark: status updated in place without moving.
   if (!card) return { body: updated, moved: false, targetSection: null }

@@ -404,7 +404,19 @@ test('pinned tasks widget snapshot and toggles follow tasks.js rules (B5)', () =
   )
   assert.equal(applied.changedCount, 2)
   assert.deepEqual(applied.ackIds, ['t1', 't2'])
-  assert.equal(applied.document.notes[0].body, '# Compras\nLinha extra\n- [x] Pão\n- [ ] Leite\n')
+  assert.equal(
+    applied.document.notes[0].body,
+    '# Compras\nLinha extra\n- [ ] Leite\n\n## Concluído\n\n- [x] Pão\n',
+  )
+  const stay = applyWidgetToggles(
+    shiftedDoc,
+    [
+      { id: 't1', noteId: 'n3', line: 2, text: 'Pão', targetStatus: 'done' },
+      { id: 't2', noteId: 'n3', line: 4, text: 'Leite', targetStatus: 'todo' },
+    ],
+    { dates: false, moveCompleted: false },
+  )
+  assert.equal(stay.document.notes[0].body, '# Compras\nLinha extra\n- [x] Pão\n- [ ] Leite\n')
 })
 
 test('stylus handwriting detection keeps pen strokes free from editor swipes (B6)', () => {

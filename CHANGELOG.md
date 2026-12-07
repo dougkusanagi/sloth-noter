@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.78.0] — 2026-12-07
+
+O Quadro agora permite reordenar, adicionar e renomear colunas `##` diretamente e desfazer com `Ctrl+Z`; o modo Padrão ganhou filtros rápidos de tarefas, e a auto-movimentação de tarefas concluídas passou a valer também no modo Leitura e no widget Android. Veja os [detalhes da versão](changelog/0.78.0.md).
+
 ## [0.77.0] — 2026-12-07
 
 O modo Quadro agora funciona em qualquer nota com tarefas sem exigir `tipo: tarefas`, traz arraste fluido com suporte a teclado e toque, filtros rápidos, subtarefas expansíveis e opção para mover tarefas concluídas automaticamente para `## Concluído`. Veja os [detalhes da versão](changelog/0.77.0.md).

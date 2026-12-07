@@ -40,14 +40,7 @@ export function EditorToggleSettings({ prefs, onChange, variant = 'desktop' }) {
               {item.title}
               <small>{item.hint}</small>
             </label>
-            <input
-              id={item.id}
-              type="checkbox"
-              role="switch"
-              className="switch"
-              checked={item.checked}
-              onChange={(event) => item.onChange(event.target.checked)}
-            />
+            <Switch id={item.id} checked={item.checked} onChange={item.onChange} />
           </div>
         ))}
       </>

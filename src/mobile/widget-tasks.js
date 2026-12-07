@@ -1,4 +1,5 @@
-import { applyStatus, noteTasks, taskSettings } from '../tasks.js'
+import { noteTasks, taskSettings } from '../tasks.js'
+import { applyTaskStatusChange } from '../task-note.js'
 import { displayName } from '../note-title.js'
 import { updateMobileNote } from './note-actions.js'
 
@@ -114,7 +115,17 @@ export function applyWidgetToggles(document, rawToggles, options = taskSettings)
       continue
     }
 
-    const updatedBody = applyStatus(note.body ?? '', match.mark, toggle.targetStatus, options)
+    const { body: updatedBody } = applyTaskStatusChange(
+      note.body ?? '',
+      match.mark,
+      toggle.targetStatus,
+      {
+        moveCompleted: options?.moveCompleted ?? taskSettings.moveCompleted,
+        dates: options?.dates,
+        date: options?.date,
+        language: options?.language,
+      },
+    )
     if (updatedBody !== note.body) {
       nextDoc = updateMobileNote(nextDoc, note.id, updatedBody)
       changedCount += 1

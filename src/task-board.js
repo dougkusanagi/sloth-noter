@@ -113,8 +113,8 @@ function place(lines, laneTitle, block) {
 const finish = (lines, endsWithNewline) => tidy(lines).join('\n') + (endsWithNewline ? '\n' : '')
 
 /** Sets the status of a card (the status of its first line; subtasks keep theirs). */
-export function setCardStatus(body, mark, status) {
-  return applyStatus(body, mark, status)
+export function setCardStatus(body, mark, status, options) {
+  return applyStatus(body, mark, status, options)
 }
 
 /** Moves a card, with its subtasks and indented lines, to the end of another lane. */

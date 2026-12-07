@@ -71,7 +71,8 @@ import { currentLanguage, t } from './i18n.js'
 import { documentChanges } from './search-scope.js'
 import { openTaskMenu } from './editor/task-menu.js'
 import { taskSummaryLine } from './editor/task-summary.js'
-import { moveTasksToSection, sectionTitles } from './task-note.js'
+import { EMPTY_TASK_FILTER, setTaskFilter, taskFilterField } from './editor/task-filter.js'
+import { hasTasks, moveTasksToSection, sectionTitles } from './task-note.js'
 import { flushSync } from 'react-dom'
 import { Annotation, Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { defaultKeymap, history } from '@codemirror/commands'
@@ -82,7 +83,10 @@ import { blockEdit } from './insert-block.js'
 import { fencedPasteInEmptyBlock } from './fenced-paste.js'
 import { markdownTree, walk } from './markdown-model.js'
 import {
+  CalendarClock,
   CodeXml,
+  EyeOff,
+  Search,
   ImagePlus,
   Heading2,
   List,
@@ -720,6 +724,7 @@ export function VisualEditor({
       skipHiddenProperties,
       hiddenCover,
       taskSummaryLine,
+      taskFilterField,
       androidShiftEnter,
       keymap.of([
         ...TASK_STATUSES.map((status, index) => ({
@@ -1465,6 +1470,19 @@ export function VisualEditor({
     })
   }, [notes, noteId, hideProperties])
 
+  const [taskFilter, setTaskFilterState] = useState(EMPTY_TASK_FILTER)
+  const noteHasTasks = !sourceMode && hasTasks(body)
+
+  useEffect(() => {
+    setTaskFilterState(EMPTY_TASK_FILTER)
+  }, [noteId])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || sourceMode) return
+    view.dispatch({ effects: setTaskFilter.of(taskFilter) })
+  }, [taskFilter, sourceMode])
+
   const filteredGroups = filterBlockGroups(blockQuery)
   return (
     <div
@@ -1472,6 +1490,44 @@ export function VisualEditor({
       data-wrap-page={wrapPage}
       ref={host}
     >
+      {noteHasTasks && (
+        <div
+          className="editor-task-filters"
+          role="region"
+          aria-label={t('tasks.filterPlaceholder')}
+        >
+          <label className="board-filter-search">
+            <Search size={13} aria-hidden="true" />
+            <input
+              type="search"
+              value={taskFilter.query}
+              placeholder={t('tasks.filterPlaceholder')}
+              aria-label={t('tasks.filterPlaceholder')}
+              onChange={(event) =>
+                setTaskFilterState((prev) => ({ ...prev, query: event.target.value }))
+              }
+            />
+          </label>
+          <button
+            type="button"
+            className="board-filter-chip"
+            aria-pressed={taskFilter.onlyDue}
+            onClick={() => setTaskFilterState((prev) => ({ ...prev, onlyDue: !prev.onlyDue }))}
+          >
+            <CalendarClock size={13} aria-hidden="true" />
+            {t('board.filterDue')}
+          </button>
+          <button
+            type="button"
+            className="board-filter-chip"
+            aria-pressed={taskFilter.hideDone}
+            onClick={() => setTaskFilterState((prev) => ({ ...prev, hideDone: !prev.hideDone }))}
+          >
+            <EyeOff size={13} aria-hidden="true" />
+            {t('board.filterHideDone')}
+          </button>
+        </div>
+      )}
       {outline && !sourceMode && (
         // The dock sticks below the header, so the outline stays in view while the note scrolls.
         <div className="document-outline-dock">

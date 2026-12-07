@@ -70,7 +70,9 @@ test('a opção Data ao fechar tarefas vale no Quadro e na Leitura do celular', 
 
   await page.getByRole('button', { name: 'Mais opções' }).click()
   await page.getByRole('button', { name: 'Configurações' }).click()
+  await page.getByRole('button', { name: /Editor/ }).click()
   await page.getByRole('switch', { name: /Data ao fechar tarefas/ }).uncheck()
+  await page.getByRole('button', { name: 'Voltar' }).click()
   await page.getByRole('button', { name: 'Voltar' }).click()
   await page.getByRole('button', { name: 'Fechar' }).click()
 

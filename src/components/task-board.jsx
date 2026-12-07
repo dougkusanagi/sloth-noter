@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -7,12 +7,12 @@ import {
   TouchSensor,
   closestCorners,
   pointerWithin,
-  useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
 import {
   SortableContext,
+  horizontalListSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -26,6 +26,7 @@ import {
   Columns3,
   Ellipsis,
   EyeOff,
+  GripVertical,
   ListChecks,
   Plus,
   Search,
@@ -34,10 +35,13 @@ import {
 import { toast } from 'sonner'
 import { addBoardTask, setCardStatus, setCardText } from '../task-board.js'
 import {
+  addBoardColumn,
   applyTaskStatusChange,
   boardColumns,
   materializeBoardColumns,
   moveCardToColumn,
+  renameBoardColumn,
+  reorderBoardColumns,
 } from '../task-note.js'
 import { archiveClosedTasks } from '../task-archive.js'
 import { openTaskMenu } from '../editor/task-menu.js'
@@ -281,16 +285,35 @@ function SortableCard({
   )
 }
 
-function DroppableColumn({ column, children }) {
-  const { setNodeRef, isOver } = useDroppable({ id: colId(column.title) })
+function SortableColumn({ column, compact, readOnly, children }) {
+  const canDrag = !compact && !readOnly && !column.virtual && Boolean(column.title)
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } =
+    useSortable({
+      id: colId(column.title),
+      disabled: !canDrag,
+    })
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    transition,
+  }
+  const handleProps = canDrag
+    ? {
+        ...attributes,
+        ...listeners,
+        'aria-label': t('board.dragColumn', { column: column.title }),
+      }
+    : null
+
   return (
     <div
       ref={setNodeRef}
+      style={style}
       className="board-column"
       data-column={column.status ?? undefined}
       data-over={isOver || undefined}
+      data-dragged={isDragging || undefined}
     >
-      {children}
+      {children(handleProps)}
     </div>
   )
 }
@@ -307,7 +330,11 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
   const [history, setHistory] = useState([])
   const [adding, setAdding] = useState(null)
   const [quickText, setQuickText] = useState('')
-  const [activeMark, setActiveMark] = useState(null)
+  const [addingCol, setAddingCol] = useState(false)
+  const [newColName, setNewColName] = useState('')
+  const [renamingCol, setRenamingCol] = useState(null)
+  const [renameText, setRenameText] = useState('')
+  const [activeId, setActiveId] = useState(null)
   const [editing, setEditing] = useState(null)
   const [notice, setNotice] = useState('')
   const [expandedCards, setExpandedCards] = useState(() => new Set())
@@ -353,15 +380,23 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
 
   const current = Math.min(tab, Math.max(0, columns.length - 1))
   const visible = compact ? columns.slice(current, current + 1) : columns
+  const columnIds = useMemo(() => visible.map((c) => colId(c.title)), [visible])
 
   const activeCard = useMemo(() => {
-    if (activeMark === null) return null
+    if (!activeId || !String(activeId).startsWith('card:')) return null
+    const mark = Number(String(activeId).slice(5))
     for (const col of rawColumns) {
-      const found = col.cards.find((c) => c.mark === activeMark)
+      const found = col.cards.find((c) => c.mark === mark)
       if (found) return { card: found, column: col }
     }
     return null
-  }, [activeMark, rawColumns])
+  }, [activeId, rawColumns])
+
+  const activeColumn = useMemo(() => {
+    if (!activeId || !String(activeId).startsWith('col:')) return null
+    const title = String(activeId).slice(4)
+    return rawColumns.find((c) => c.title === title) ?? null
+  }, [activeId, rawColumns])
 
   function apply(next) {
     if (next === bodyRef.current) return
@@ -370,7 +405,7 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
     onChange(next)
   }
 
-  function undo() {
+  const undo = useCallback(() => {
     setHistory((previous) => {
       const last = previous.at(-1)
       if (last === undefined) return previous
@@ -378,7 +413,32 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
       onChange(last)
       return previous.slice(0, -1)
     })
-  }
+  }, [onChange])
+
+  // Keyboard Ctrl+Z / Cmd+Z undo while viewing the Board (outside text inputs).
+  useEffect(() => {
+    if (readOnly) return
+    const onKeyDown = (event) => {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.shiftKey ||
+        event.altKey ||
+        event.key.toLowerCase() !== 'z'
+      )
+        return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      )
+        return
+      if (!history.length) return
+      event.preventDefault()
+      undo()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [history.length, readOnly, undo])
 
   function materialize() {
     apply(materializeBoardColumns(bodyRef.current, { language }))
@@ -429,6 +489,21 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
       apply(setCardText(bodyRef.current, card.mark, text))
   }
 
+  function submitNewColumn(event) {
+    event.preventDefault()
+    const clean = newColName.trim()
+    if (!clean) return
+    apply(addBoardColumn(bodyRef.current, clean))
+    setNewColName('')
+    setAddingCol(false)
+  }
+
+  function saveRenameColumn(oldTitle) {
+    const clean = renameText.trim()
+    setRenamingCol(null)
+    if (clean && clean !== oldTitle) apply(renameBoardColumn(bodyRef.current, oldTitle, clean))
+  }
+
   function openMenu(card, column, x, y, opener) {
     openTaskMenu({
       x,
@@ -459,18 +534,33 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
   }
 
   function handleDragStart(event) {
-    const id = String(event.active.id)
-    if (id.startsWith('card:')) setActiveMark(Number(id.slice(5)))
+    setActiveId(String(event.active.id))
   }
 
   function handleDragEnd(event) {
     const { active, over } = event
-    setActiveMark(null)
+    setActiveId(null)
     if (!over || active.id === over.id) return
-    const activeId = String(active.id)
+    const fromId = String(active.id)
     const overId = String(over.id)
-    if (!activeId.startsWith('card:')) return
-    const mark = Number(activeId.slice(5))
+
+    if (fromId.startsWith('col:')) {
+      const fromTitle = fromId.slice(4)
+      let toTitle = null
+      if (overId.startsWith('col:')) {
+        toTitle = overId.slice(4)
+      } else if (overId.startsWith('card:')) {
+        const overMark = Number(overId.slice(5))
+        toTitle = rawColumns.find((c) => c.cards.some((card) => card.mark === overMark))?.title
+      }
+      if (toTitle && toTitle !== fromTitle) {
+        apply(reorderBoardColumns(bodyRef.current, fromTitle, toTitle))
+      }
+      return
+    }
+
+    if (!fromId.startsWith('card:')) return
+    const mark = Number(fromId.slice(5))
 
     if (overId.startsWith('col:')) {
       const title = overId.slice(4)
@@ -499,7 +589,7 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
     <section
       className="task-board"
       data-compact={compact || undefined}
-      data-dragging={activeMark !== null ? '' : undefined}
+      data-dragging={activeId !== null ? '' : undefined}
       aria-label={t('board.label')}
     >
       <div className="board-toolbar">
@@ -582,8 +672,13 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
       <DndContext
         sensors={sensors}
         collisionDetection={(args) => {
+          const draggingColumn = String(args.active.id).startsWith('col:')
           const hits = pointerWithin(args)
           if (hits.length) {
+            if (draggingColumn) {
+              const colHit = hits.find((h) => String(h.id).startsWith('col:'))
+              return colHit ? [colHit] : hits
+            }
             const cardHit = hits.find((h) => String(h.id).startsWith('card:'))
             return cardHit ? [cardHit] : hits
           }
@@ -591,7 +686,7 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
         }}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveMark(null)}
+        onDragCancel={() => setActiveId(null)}
       >
         <div
           className="board-columns"
@@ -624,140 +719,230 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
             }
           }}
         >
-          {visible.map((column) => {
-            const isDoneCol = column.status === 'done'
-            const isCollapsed = isDoneCol && doneCollapsed && !compact
-            const limitedCards =
-              isDoneCol && !showAllDone && column.cards.length > DONE_PREVIEW_LIMIT
-                ? column.cards.slice(-DONE_PREVIEW_LIMIT)
-                : column.cards
-            const name = column.title || t('board.noSection')
-            const itemIds = limitedCards.map((c) => cardId(c.mark))
+          <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
+            {visible.map((column) => {
+              const isDoneCol = column.status === 'done'
+              const isCollapsed = isDoneCol && doneCollapsed && !compact
+              const limitedCards =
+                isDoneCol && !showAllDone && column.cards.length > DONE_PREVIEW_LIMIT
+                  ? column.cards.slice(-DONE_PREVIEW_LIMIT)
+                  : column.cards
+              const name = column.title || t('board.noSection')
+              const itemIds = limitedCards.map((c) => cardId(c.mark))
 
-            return (
-              <DroppableColumn key={`${column.heading}:${column.title}`} column={column}>
-                <header className="board-column-header">
-                  {isDoneCol && !compact && (
-                    <button
-                      type="button"
-                      className="board-collapse-btn"
-                      aria-label={isCollapsed ? t('board.expandDone') : t('board.collapseDone')}
-                      onClick={() => setDoneCollapsed((v) => !v)}
-                    >
-                      {isCollapsed ? (
-                        <ChevronRight size={14} aria-hidden="true" />
-                      ) : (
-                        <ChevronDown size={14} aria-hidden="true" />
-                      )}
-                    </button>
-                  )}
-                  <span className="board-column-title">{name}</span>
-                  <span className="count">{column.cards.length}</span>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      className="board-add"
-                      aria-label={t('board.addIn', { column: name })}
-                      title={t('board.add')}
-                      onClick={() => {
-                        setAdding(column.title)
-                        setQuickText('')
-                        requestAnimationFrame(() => quickInputRef.current?.focus())
-                      }}
-                    >
-                      <Plus size={14} aria-hidden="true" />
-                    </button>
-                  )}
-                </header>
-
-                {!isCollapsed && (
-                  <>
-                    {adding === column.title && (
-                      <form
-                        className="board-add-form"
-                        onSubmit={(event) => submitQuickAdd(event, column)}
-                      >
-                        <input
-                          ref={quickInputRef}
-                          name="task"
-                          autoFocus
-                          value={quickText}
-                          onChange={(event) => setQuickText(event.target.value)}
-                          aria-label={t('board.newTask')}
-                          placeholder={t('board.quickAddPlaceholder')}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') {
-                              setAdding(null)
-                              setQuickText('')
+              return (
+                <SortableColumn
+                  key={`${column.heading}:${column.title}`}
+                  column={column}
+                  compact={compact}
+                  readOnly={readOnly}
+                >
+                  {(handleProps) => (
+                    <>
+                      <header className="board-column-header">
+                        {handleProps && (
+                          <button type="button" className="board-col-handle" {...handleProps}>
+                            <GripVertical size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                        {isDoneCol && !compact && (
+                          <button
+                            type="button"
+                            className="board-collapse-btn"
+                            aria-label={
+                              isCollapsed ? t('board.expandDone') : t('board.collapseDone')
                             }
-                          }}
-                        />
-                        <button type="submit">{t('board.save')}</button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdding(null)
-                            setQuickText('')
-                          }}
-                        >
-                          {t('board.cancel')}
-                        </button>
-                      </form>
-                    )}
-
-                    <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
-                      <ul className="board-cards">
-                        {limitedCards.map((card) => (
-                          <SortableCard
-                            key={card.mark}
-                            card={card}
-                            column={column}
-                            columns={columns}
-                            current={current}
-                            compact={compact}
-                            readOnly={readOnly}
-                            editing={editing === card.mark}
-                            expanded={expandedCards.has(card.mark)}
-                            onToggleExpand={() =>
-                              setExpandedCards((prev) => {
-                                const next = new Set(prev)
-                                if (next.has(card.mark)) next.delete(card.mark)
-                                else next.add(card.mark)
-                                return next
-                              })
-                            }
-                            onToggleSubtask={toggleSubtask}
-                            onStartEdit={() => setEditing(card.mark)}
-                            onSaveEdit={(text) => saveText(card, text)}
-                            onCancelEdit={() => setEditing(null)}
-                            onOpenMenu={openMenu}
-                            onSwipeMove={(mark, targetCol, nextIndex) => {
-                              moveCard(mark, targetCol, null)
-                              setTab(nextIndex)
+                            onClick={() => setDoneCollapsed((v) => !v)}
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight size={14} aria-hidden="true" />
+                            ) : (
+                              <ChevronDown size={14} aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+                        {renamingCol === column.title ? (
+                          <input
+                            className="board-col-rename"
+                            autoFocus
+                            value={renameText}
+                            aria-label={t('board.renameColumn')}
+                            onChange={(event) => setRenameText(event.target.value)}
+                            onBlur={() => saveRenameColumn(column.title)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault()
+                                saveRenameColumn(column.title)
+                              } else if (event.key === 'Escape') {
+                                event.preventDefault()
+                                setRenamingCol(null)
+                              }
                             }}
                           />
-                        ))}
-                      </ul>
-                    </SortableContext>
+                        ) : (
+                          <span
+                            className="board-column-title"
+                            onDoubleClick={() => {
+                              if (readOnly || column.virtual || !column.title) return
+                              setRenamingCol(column.title)
+                              setRenameText(column.title)
+                            }}
+                          >
+                            {name}
+                          </span>
+                        )}
+                        <span className="count">{column.cards.length}</span>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="board-add"
+                            aria-label={t('board.addIn', { column: name })}
+                            title={t('board.add')}
+                            onClick={() => {
+                              setAdding(column.title)
+                              setQuickText('')
+                              requestAnimationFrame(() => quickInputRef.current?.focus())
+                            }}
+                          >
+                            <Plus size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </header>
 
-                    {isDoneCol && !showAllDone && column.cards.length > DONE_PREVIEW_LIMIT && (
-                      <button
-                        type="button"
-                        className="board-show-all"
-                        onClick={() => setShowAllDone(true)}
-                      >
-                        {t('board.showAllDone', { count: column.cards.length })}
-                      </button>
-                    )}
+                      {!isCollapsed && (
+                        <>
+                          {adding === column.title && (
+                            <form
+                              className="board-add-form"
+                              onSubmit={(event) => submitQuickAdd(event, column)}
+                            >
+                              <input
+                                ref={quickInputRef}
+                                name="task"
+                                autoFocus
+                                value={quickText}
+                                onChange={(event) => setQuickText(event.target.value)}
+                                aria-label={t('board.newTask')}
+                                placeholder={t('board.quickAddPlaceholder')}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Escape') {
+                                    setAdding(null)
+                                    setQuickText('')
+                                  }
+                                }}
+                              />
+                              <button type="submit">{t('board.save')}</button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdding(null)
+                                  setQuickText('')
+                                }}
+                              >
+                                {t('board.cancel')}
+                              </button>
+                            </form>
+                          )}
 
-                    {!column.cards.length && adding !== column.title && (
-                      <p className="board-none">{t('board.noCards')}</p>
-                    )}
-                  </>
-                )}
-              </DroppableColumn>
-            )
-          })}
+                          <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+                            <ul className="board-cards">
+                              {limitedCards.map((card) => (
+                                <SortableCard
+                                  key={card.mark}
+                                  card={card}
+                                  column={column}
+                                  columns={columns}
+                                  current={current}
+                                  compact={compact}
+                                  readOnly={readOnly}
+                                  editing={editing === card.mark}
+                                  expanded={expandedCards.has(card.mark)}
+                                  onToggleExpand={() =>
+                                    setExpandedCards((prev) => {
+                                      const next = new Set(prev)
+                                      if (next.has(card.mark)) next.delete(card.mark)
+                                      else next.add(card.mark)
+                                      return next
+                                    })
+                                  }
+                                  onToggleSubtask={toggleSubtask}
+                                  onStartEdit={() => setEditing(card.mark)}
+                                  onSaveEdit={(text) => saveText(card, text)}
+                                  onCancelEdit={() => setEditing(null)}
+                                  onOpenMenu={openMenu}
+                                  onSwipeMove={(mark, targetCol, nextIndex) => {
+                                    moveCard(mark, targetCol, null)
+                                    setTab(nextIndex)
+                                  }}
+                                />
+                              ))}
+                            </ul>
+                          </SortableContext>
+
+                          {isDoneCol &&
+                            !showAllDone &&
+                            column.cards.length > DONE_PREVIEW_LIMIT && (
+                              <button
+                                type="button"
+                                className="board-show-all"
+                                onClick={() => setShowAllDone(true)}
+                              >
+                                {t('board.showAllDone', { count: column.cards.length })}
+                              </button>
+                            )}
+
+                          {!column.cards.length && adding !== column.title && (
+                            <p className="board-none">{t('board.noCards')}</p>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                </SortableColumn>
+              )
+            })}
+          </SortableContext>
+
+          {!compact && !readOnly && !isVirtual && (
+            <div className="board-new-column">
+              {addingCol ? (
+                <form className="board-add-form" onSubmit={submitNewColumn}>
+                  <input
+                    autoFocus
+                    value={newColName}
+                    onChange={(event) => setNewColName(event.target.value)}
+                    aria-label={t('board.addColumn')}
+                    placeholder={t('board.addColumnPlaceholder')}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        setAddingCol(false)
+                        setNewColName('')
+                      }
+                    }}
+                  />
+                  <button type="submit">{t('board.save')}</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingCol(false)
+                      setNewColName('')
+                    }}
+                  >
+                    {t('board.cancel')}
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className="board-add-col-btn"
+                  onClick={() => setAddingCol(true)}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  {t('board.addColumn')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <DragOverlay>
@@ -770,6 +955,13 @@ export function TaskBoard({ body, onChange, compact = false, readOnly = false })
                 readOnly
                 expanded={false}
               />
+            </div>
+          ) : activeColumn ? (
+            <div className="board-column board-column-overlay">
+              <header className="board-column-header">
+                <span className="board-column-title">{activeColumn.title}</span>
+                <span className="count">{activeColumn.cards.length}</span>
+              </header>
             </div>
           ) : null}
         </DragOverlay>

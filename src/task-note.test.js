@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { taskSettings } from './tasks.js'
 import {
+  addBoardColumn,
   applyTaskStatusChange,
   boardColumns,
   columnStatus,
@@ -11,6 +12,8 @@ import {
   materializeBoardColumns,
   moveCardToColumn,
   moveTasksToSection,
+  renameBoardColumn,
+  reorderBoardColumns,
   sectionTitles,
   taskSummary,
 } from './task-note.js'
@@ -219,4 +222,20 @@ test('taskSummary works for any note with tasks and returns null for notes witho
     { title: 'Fazer', count: 1 },
     { title: 'Concluído', count: 1 },
   ])
+})
+
+test('addBoardColumn, renameBoardColumn and reorderBoardColumns edit H2 sections safely', () => {
+  const added = addBoardColumn(NOTE, 'Revisão final')
+  assert.match(added, /## Feito\n- \[x\] Login\n\n## Revisão final\n\n## Arquivo\n/)
+  assert.equal(addBoardColumn(NOTE, 'Fazer'), NOTE)
+  assert.equal(addBoardColumn(NOTE, 'Arquivo'), NOTE)
+
+  const renamed = renameBoardColumn(NOTE, 'Revisão', 'QA')
+  assert.match(renamed, /## QA\n\n## Feito/)
+  assert.equal(renameBoardColumn(NOTE, 'Revisão', 'Fazer'), NOTE)
+
+  const reordered = reorderBoardColumns(NOTE, 'Feito', 'Fazer')
+  assert.deepEqual(sectionTitles(reordered), ['Feito', 'Fazer', 'Revisão'])
+  assert.match(reordered, /## Feito\n- \[x\] Login\n\n## Fazer\n- \[ \] Tela/)
+  assert.match(reordered, /## Arquivo\n- \[x\] Velha\n$/)
 })
