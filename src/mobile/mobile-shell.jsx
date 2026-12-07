@@ -122,6 +122,7 @@ import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
+import { AndroidUpdateRow } from './android-update-row.jsx'
 import { relativeTime } from '../components/trash-library.jsx'
 import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.js'
 import { ensureDocumentTitles } from '../title.js'
@@ -2536,6 +2537,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'settings' && route.id === 'about' && (
           <section className="mobile-settings" aria-label={t('settings.about')}>
             <div className="settings-card">
+              <AndroidUpdateRow />
               <button
                 className="settings-row settings-action"
                 onClick={() => dispatch({ type: 'push', route: { name: 'changelog' } })}

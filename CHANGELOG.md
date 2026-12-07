@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.80.0] — 2026-12-07
+
+O aplicativo Android agora conta com atualização integrada direto em Configurações → Sobre, verificando novas versões no GitHub Releases, baixando com checagem de integridade SHA-256 e abrindo o instalador do sistema sem depender da Play Store. Veja os [detalhes da versão](changelog/0.80.0.md).
+
 ## [0.79.0] — 2026-12-07
 
 A interface mobile foi redesenhada: barra de navegação inferior com rótulos visíveis, botão flutuante para nova nota, cartões elevados na lista de notas e na aba Tarefas, Quadro compacto em uma única linha de controles, remoção da faixa redundante "Salvo" e correção visual das Configurações. Veja os [detalhes da versão](changelog/0.79.0.md).
