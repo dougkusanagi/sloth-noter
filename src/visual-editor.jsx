@@ -393,6 +393,28 @@ export function VisualEditor({
     turnBlocksInto(view, selectedBlocks(view), kind)
   }
 
+  // The rendered Y where the "/" tip sits on an empty note (1 line or 2+ empty lines),
+  // so pressing Enter after the title keeps both the tip and the starter templates in place.
+  function emptyNoteTipTop(view, titleLine) {
+    const doc = view.state.doc
+    if (doc.lines === titleLine) {
+      const title = view.coordsAtPos(doc.line(titleLine).from)
+      if (!title) return null
+      const subtitleRect = view.dom.querySelector('.cm-empty-body-after')?.getBoundingClientRect()
+      return subtitleRect
+        ? subtitleRect.bottom
+        : title.top + view.lineBlockAt(doc.line(titleLine).from).height + 28
+    }
+    const description = doc.line(titleLine + 1)
+    const descriptionElement = view.contentDOM.querySelector('.cm-empty-body')
+    const next = descriptionElement?.nextElementSibling
+    const boundary = next?.classList.contains('cm-block-gap') ? next : descriptionElement
+    return (
+      boundary?.getBoundingClientRect().bottom ??
+      lineTop(view, description) + view.lineBlockAt(description.from).height
+    )
+  }
+
   // On a note with only its title, the templates are offered below the "/" tip.
   function positionStarters(view) {
     view.requestMeasure({
@@ -408,13 +430,13 @@ export function VisualEditor({
           return null
         const titleLine = titleLineNumber(doc)
         const title = view.coordsAtPos(doc.line(titleLine).from)
-        const last = view.coordsAtPos(doc.line(Math.min(doc.lines, titleLine + 1)).from)
-        if (!title || !last || title.top < 0 || title.top > window.innerHeight) return null
+        const tipTop = emptyNoteTipTop(view, titleLine)
+        if (!title || tipTop === null || title.top < 0 || title.top > window.innerHeight)
+          return null
         const content = view.contentDOM.getBoundingClientRect()
-        const lastBlock = view.lineBlockAt(doc.line(Math.min(doc.lines, titleLine + 1)).from)
         return {
           x: title.left,
-          y: last.top + lastBlock.height + 72,
+          y: tipTop + 44,
           width: Math.max(0, content.right - title.left),
         }
       },
@@ -486,14 +508,10 @@ export function VisualEditor({
         const titleLine = titleLineNumber(view.state.doc)
         if (line.number <= titleLine + 1 && line.number >= titleLine && emptyNoteBody(view.state)) {
           const title = view.coordsAtPos(view.state.doc.line(titleLine).from)
+          const y = emptyNoteTipTop(view, titleLine)
           if (view.state.doc.lines === titleLine) {
-            if (!title || title.top < 46 || title.bottom > window.innerHeight) return null
-            const subtitleRect = view.dom
-              .querySelector('.cm-empty-body-after')
-              ?.getBoundingClientRect()
-            const y = subtitleRect
-              ? subtitleRect.bottom
-              : title.top + view.lineBlockAt(view.state.doc.line(titleLine).from).height + 28
+            if (!title || y === null || title.top < 46 || title.bottom > window.innerHeight)
+              return null
             return {
               from: view.state.doc.line(titleLine).to,
               x: title.left + 4,
@@ -503,18 +521,14 @@ export function VisualEditor({
           }
           const description = view.state.doc.line(titleLine + 1)
           const subtitle = view.coordsAtPos(description.from)
-          if (!subtitle || subtitle.top < 46 || subtitle.bottom > window.innerHeight) return null
+          if (!subtitle || y === null || subtitle.top < 46 || subtitle.bottom > window.innerHeight)
+            return null
           const x = title?.left ?? subtitle.left
-          const descriptionElement = view.contentDOM.querySelector('.cm-empty-body')
-          const next = descriptionElement?.nextElementSibling
-          const boundary = next?.classList.contains('cm-block-gap') ? next : descriptionElement
           return {
             from: description.from,
             x: x + 4,
             // Exactly where the next line starts, so Enter does not move the tip.
-            y:
-              boundary?.getBoundingClientRect().bottom ??
-              lineTop(view, description) + view.lineBlockAt(description.from).height,
+            y,
             emptyNote: true,
           }
         }

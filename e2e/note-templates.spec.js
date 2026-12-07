@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { newDocument, STORAGE_KEY } from '../src/storage.js'
 
 const palette = (page) => page.getByRole('dialog', { name: 'Paleta de comandos' })
 
@@ -139,4 +140,33 @@ test('the Tasks template creates a task note open in Board mode', async ({ page 
     'Esperando',
     'Feito',
   ])
+})
+
+test('pressing Enter after typing the title does not jump the starter templates card', async ({
+  page,
+}) => {
+  const doc = {
+    ...newDocument(),
+    notes: [{ id: 'n1', name: 'new note.md', body: '# ', revision: 0 }],
+    openIds: ['n1'],
+    activeId: 'n1',
+  }
+  await page.addInitScript(
+    ({ key, doc }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(doc))
+    },
+    { key: STORAGE_KEY, doc },
+  )
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  const starters = page.getByRole('group', { name: 'Modelos para começar a nota' })
+  await expect(starters).toBeVisible()
+  await page.locator('.cm-line').first().click()
+  await page.keyboard.type('Testando')
+  await page.waitForTimeout(100)
+  const before = await starters.boundingBox()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(100)
+  const after = await starters.boundingBox()
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(4)
 })

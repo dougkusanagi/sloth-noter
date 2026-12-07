@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.76.1] — 2026-12-07
+
+Corrigido o salto do card de modelos iniciais ao pressionar Enter depois de digitar o título de uma nova nota. Veja os [detalhes da versão](changelog/0.76.1.md).
+
 ## [0.76.0] — 2026-12-07
 
 Agora é possível copiar o caminho de uma nota pelo menu de contexto (clique direito) da aba ou da lista de notas na barra lateral, e os botões do menu de contexto da aba exibem ícones. Veja os [detalhes da versão](changelog/0.76.0.md).
