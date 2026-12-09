@@ -33,6 +33,8 @@ class MainActivity : TauriActivity() {
   private var pendingAction: String? = null
   private var pendingText: String? = null
   private var pendingOpenNoteId: String? = null
+  // JSON {name, text} or {name, error} of a file opened from another app; taken once by the page.
+  @Volatile private var pendingOpenedFile: String? = null
   private var webView: WebView? = null
   private var backEnabled = true
   private var backCallback: OnBackPressedCallback? = null
@@ -149,6 +151,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(ShareBridge(), "SlothShare")
     webView.addJavascriptInterface(SystemBridge(), "SlothSystem")
     webView.addJavascriptInterface(SecretsBridge(applicationContext), "SlothSecrets")
+    webView.addJavascriptInterface(AndroidUpdaterBridge(this, webView), "SlothUpdater")
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -239,6 +242,34 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun ackPendingNotes(idsJson: String?): Boolean =
       PendingNotesStore.ackJson(applicationContext, idsJson)
+
+    @JavascriptInterface
+    fun takeOpenedFile(): String {
+      val opened = pendingOpenedFile ?: ""
+      pendingOpenedFile = null
+      return opened
+    }
+
+    // Files opened in place ("Open with"). Each call answers JSON {ok, text?, error?}; only
+    // files registered when the user opened them are reachable. Runs on the bridge thread.
+    @JavascriptInterface
+    fun externalRead(uri: String?): String = ExternalFiles.answer {
+      ExternalFiles.read(contentResolver, ExternalFiles.registered(applicationContext, uri))
+    }
+
+    @JavascriptInterface
+    fun externalWrite(uri: String?, contents: String?, expected: String?): String =
+      ExternalFiles.answer {
+        val target = ExternalFiles.registered(applicationContext, uri)
+        ExternalFiles.write(contentResolver, target, contents ?: "", expected ?: "")
+        null
+      }
+
+    @JavascriptInterface
+    fun externalRelease(uri: String?): String = ExternalFiles.answer {
+      ExternalFiles.release(applicationContext, uri)
+      null
+    }
 
     @JavascriptInterface
     fun takeOpenNoteId(): String {
@@ -379,6 +410,15 @@ class MainActivity : TauriActivity() {
   }
 
   private fun readAction(intent: Intent?) {
+    val fileUri = openedFileUri(intent)
+    if (fileUri != null && intent != null) {
+      // "Open with" edits the file in place, like the desktop; a shared file becomes a copy.
+      val inPlace = intent.action == Intent.ACTION_VIEW
+      val writable = inPlace && (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
+      intent.action = Intent.ACTION_MAIN
+      readOpenedFile(fileUri, inPlace, writable)
+      return
+    }
     if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/plain") == true) {
       val shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
       if (!shared.isNullOrBlank()) pendingText = shared
@@ -393,6 +433,57 @@ class MainActivity : TauriActivity() {
       if (!id.isNullOrBlank()) pendingOpenNoteId = id
       intent.action = Intent.ACTION_MAIN
     }
+  }
+
+  // The file of an "Open with" (VIEW) or a file share (SEND with a stream). Shared plain text
+  // without a file keeps going through EXTRA_TEXT.
+  @Suppress("DEPRECATION")
+  private fun openedFileUri(intent: Intent?): android.net.Uri? {
+    if (intent == null) return null
+    return when (intent.action) {
+      Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
+      Intent.ACTION_SEND ->
+        if (!intent.getCharSequenceExtra(Intent.EXTRA_TEXT).isNullOrBlank()) null
+        else intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+      Intent.ACTION_SEND_MULTIPLE ->
+        intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM)?.firstOrNull()
+      else -> null
+    }
+  }
+
+  // Reads the file off the UI thread (a provider can be slow), then tells the page. A file
+  // opened in place is registered, so the page can later read and write only that file.
+  private fun readOpenedFile(uri: android.net.Uri, inPlace: Boolean, writable: Boolean) {
+    Thread {
+      val payload = JSONObject().put("name", displayName(uri))
+      try {
+        payload.put("text", ExternalFiles.read(contentResolver, uri))
+        if (inPlace) {
+          ExternalFiles.keepAccess(contentResolver, uri)
+          ExternalFiles.register(applicationContext, uri)
+          payload.put("uri", uri.toString())
+          payload.put("writable", writable || ExternalFiles.canWrite(this@MainActivity, uri))
+        }
+      } catch (error: Exception) {
+        payload.put("error", ExternalFiles.code(error))
+      }
+      pendingOpenedFile = payload.toString()
+      runOnUiThread { webView?.evaluateJavascript("window.__nativeAction?.()", null) }
+    }.start()
+  }
+
+  private fun displayName(uri: android.net.Uri): String {
+    try {
+      contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor ->
+          if (cursor.moveToFirst()) {
+            val name = cursor.getString(0)
+            if (!name.isNullOrBlank()) return name
+          }
+        }
+    } catch (_: Exception) {
+    }
+    return uri.lastPathSegment?.substringAfterLast('/') ?: ""
   }
 
   // Opens the system share sheet with plain text. Returns false when it cannot be opened.

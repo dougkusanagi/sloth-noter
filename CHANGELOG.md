@@ -2,13 +2,121 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
-## [0.70.1] — 2026-12-09
+## [0.84.1] — 2026-12-09
 
-**Verificar atualizações** abre a seção de atualizações da Microsoft Store quando o Sloth Note foi instalado pela loja. O cursor de digitação fica fixo quando a redução de movimento está ativada no sistema. Veja os [detalhes da versão](changelog/0.70.1.md).
+Na edição da Microsoft Store, **Verificar atualizações** abre a seção de atualizações da loja. O cursor fica fixo com a redução de movimento ativada. O site do Sloth Note ganhou uma demonstração interativa e uma seção para Android. Veja os [detalhes da versão](changelog/0.84.1.md).
 
-## [0.70.0] — 2026-11-29
+## [0.84.0] — 2026-12-09
 
-Redesenho completo da página do Sloth Note no GitHub Pages com demonstração interativa em abas, seletor de tema claro/escuro/sistema, comparativo com Obsidian e Notion, seção dedicada ao Android e pacote de posts com capturas reais para divulgação no X. Veja os [detalhes da versão](changelog/0.70.0.md).
+Redesenhada a página **Sobre** em Configurações, agora com descrição completa do Sloth Note, resumo dos principais recursos, atalhos para **Novidades** e **Documentação** e botão **Verificar atualizações** no desktop. A rolagem em **Novidades** também foi corrigida. Veja os [detalhes da versão](changelog/0.84.0.md).
+
+## [0.83.1] — 2026-12-09
+
+Corrigida a exibição do ícone de aba fixada na barra lateral do aplicativo desktop. Veja os [detalhes da versão](changelog/0.83.1.md).
+
+## [0.83.0] — 2026-12-09
+
+O painel **Administração** ganhou controles remotos em tempo real (pausar cadastros e ajustar atraso/polling de sincronização sem atualizar o app), estimativa de capacidade no plano Free, log de erros HTTP e latência por operação, ordenação de contas por uso, botão de exportar diagnóstico em JSON e resposta `404` para contas sem permissão. Corrigido também o scroll vertical externo da janela. Veja os [detalhes da versão](changelog/0.83.0.md).
+
+## [0.82.0] — 2026-12-09
+
+Melhorada a barra de abas: quando há mais abas do que cabem na tela, agora há botões de rolagem, rolagem pela roda do mouse, menu com busca para listar e fechar todas as abas abertas e visual refinado com separadores sutis. A área **Administração** também passou a abrir como a primeira aba fechável. Veja os [detalhes da versão](changelog/0.82.0.md).
+
+## [0.81.1] — 2026-12-09
+
+Corrigida a navegação com as setas para cima e para baixo a partir de uma linha de tarefa vazia, evitando que o cursor pule tarefas vizinhas até a descrição da nota. Veja os [detalhes da versão](changelog/0.81.1.md).
+
+## [0.81.0] — 2026-12-09
+
+Adicionada a área **Administração** em página cheia (visível apenas para contas configuradas em `ADMIN_EMAILS` no servidor), com painel de cotas do plano grátis da Cloudflare (R2, D1 e Workers), telemetria de sincronização, geração e revogação de convites beta com etiqueta e gerenciamento de sessões de contas. Veja os [detalhes da versão](changelog/0.81.0.md).
+
+## [0.80.1] — 2026-12-09
+
+Corrigido um travamento no Linux ao criar novas linhas de tarefa com Enter em notas sem acentos e impedido que o cursor seja posicionado depois da dica `Ctrl+Shift+↑/↓` de reordenação de tarefas. Veja os [detalhes da versão](changelog/0.80.1.md).
+
+## [0.80.0] — 2026-12-07
+
+O aplicativo Android agora conta com atualização integrada direto em Configurações → Sobre, verificando novas versões no GitHub Releases, baixando com checagem de integridade SHA-256 e abrindo o instalador do sistema sem depender da Play Store. Veja os [detalhes da versão](changelog/0.80.0.md).
+
+## [0.79.0] — 2026-12-07
+
+A interface mobile foi redesenhada: barra de navegação inferior com rótulos visíveis, botão flutuante para nova nota, cartões elevados na lista de notas e na aba Tarefas, Quadro compacto em uma única linha de controles, remoção da faixa redundante "Salvo" e correção visual das Configurações. Veja os [detalhes da versão](changelog/0.79.0.md).
+
+## [0.78.0] — 2026-12-07
+
+O Quadro agora permite reordenar, adicionar e renomear colunas `##` diretamente e desfazer com `Ctrl+Z`; o modo Padrão ganhou filtros rápidos de tarefas, e a auto-movimentação de tarefas concluídas passou a valer também no modo Leitura e no widget Android. Veja os [detalhes da versão](changelog/0.78.0.md).
+
+## [0.77.0] — 2026-12-07
+
+O modo Quadro agora funciona em qualquer nota com tarefas sem exigir `tipo: tarefas`, traz arraste fluido com suporte a teclado e toque, filtros rápidos, subtarefas expansíveis e opção para mover tarefas concluídas automaticamente para `## Concluído`. Veja os [detalhes da versão](changelog/0.77.0.md).
+
+## [0.76.2] — 2026-12-07
+
+Atualizados os planos de engenharia com a medição dos modelos de IA local, ideias de áudio/texto e o plano de reformulação de tarefas e Quadro. Veja os [detalhes da versão](changelog/0.76.2.md).
+
+## [0.76.1] — 2026-12-07
+
+Corrigido o salto do card de modelos iniciais ao pressionar Enter depois de digitar o título de uma nova nota. Veja os [detalhes da versão](changelog/0.76.1.md).
+
+## [0.76.0] — 2026-12-07
+
+Agora é possível copiar o caminho de uma nota pelo menu de contexto (clique direito) da aba ou da lista de notas na barra lateral, e os botões do menu de contexto da aba exibem ícones. Veja os [detalhes da versão](changelog/0.76.0.md).
+
+## [0.75.0] — 2026-12-04
+
+No editor, é possível remover uma coluna e manter seu texto na coluna vizinha. Veja os [detalhes da versão](changelog/0.75.0.md).
+
+## [0.74.4] — 2026-12-04
+
+Ajustada a formatação do registro de Novidades. Veja os [detalhes da versão](changelog/0.74.4.md).
+
+## [0.74.3] — 2026-12-04
+
+A área vazia da barra superior agora permite arrastar a janela do Sloth Note no computador. Veja os [detalhes da versão](changelog/0.74.3.md).
+
+## [0.74.2] — 2026-12-04
+
+O editor de notas corrige um travamento no Linux ao colar textos no fim da nota, volta a recuar tarefas com Tab, melhora o Enter em listas aninhadas e respeita o espaçamento entre blocos após a descrição. Veja os [detalhes da versão](changelog/0.74.2.md).
+
+## [0.74.1] — 2026-12-02
+
+Novo ícone e logo vetorial unificado para desktop, Android (com ícone adaptativo e versão monocromática Material You), iOS, navegador e site, agora também exibido na tela Sobre; corrigido o seletor de nível de acesso (Editor/Leitor) na tela de Espaços. Veja os [detalhes da versão](changelog/0.74.1.md).
+
+## [0.74.0] — 2026-11-30
+
+No celular, agora é possível criar pastas pela lista de notas e pela lista de comandos. Veja os [detalhes da versão](changelog/0.74.0.md).
+
+## [0.73.0] — 2026-11-30
+
+A tela de Espaços permite ativar os espaços compartilhados confirmando a senha da conta. O pareamento por QR passa a levar as chaves dos espaços. Veja os [detalhes da versão](changelog/0.73.0.md).
+
+## [0.72.3] — 2026-11-30
+
+A tela de Espaços não mostra mais um erro quando você ainda não criou nenhum espaço. Veja os [detalhes da versão](changelog/0.72.3.md).
+
+## [0.72.2] — 2026-11-30
+
+A barra de buscar e substituir do celular mostra os dois campos com a mesma largura e botões de ícone. Abrir uma nota pela busca da lista não abre mais a busca dentro da nota. Veja os [detalhes da versão](changelog/0.72.2.md).
+
+## [0.72.1] — 2026-11-30
+
+A régua de títulos do celular só aparece enquanto a nota rola e passou a incluir os títulos `##`. O toque longo na lista e na Lixeira não seleciona mais o texto. Veja os [detalhes da versão](changelog/0.72.1.md).
+
+## [0.72.0] — 2026-11-30
+
+A Lixeira do celular segue o padrão da lista de notas: deslize para restaurar ou excluir (com confirmação), toque para ver as ações e toque e segure para selecionar várias notas. Veja os [detalhes da versão](changelog/0.72.0.md).
+
+## [0.71.1] — 2026-11-30
+
+Corrigida a Lixeira no celular, que passava da largura da tela e escondia os botões; agora cada nota tem **Restaurar** e **Excluir** com nome. O espaço acima e abaixo de cada nota na lista ficou igual. Veja os [detalhes da versão](changelog/0.71.1.md).
+
+## [0.71.0] — 2026-11-30
+
+No celular, o toque longo numa nota inicia a seleção de várias notas, com ações em lote para fixar, mover para pasta e mover para a lixeira. Deslizar uma nota para a direita fixa ou desafixa. Veja os [detalhes da versão](changelog/0.71.0.md).
+
+## [0.70.0] — 2026-11-30
+
+No celular, "Abrir com → Sloth Note" no gerenciador de arquivos abre o `.md` direto e o edita no próprio local, como no computador. A lista de notas no celular mostra só título e resumo; fixar fica no toque longo. Veja os [detalhes da versão](changelog/0.70.0.md).
 
 ## [0.69.4] — 2026-11-27
 

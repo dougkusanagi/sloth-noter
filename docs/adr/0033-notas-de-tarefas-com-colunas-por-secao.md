@@ -1,6 +1,6 @@
 # 0033 — Notas de tarefas, com as seções como colunas do Quadro
 
-- Estado: aceito
+- Estado: substituído por [0056](0056-tarefas-sem-tipo-e-quadro-com-dnd-kit.md)
 - Data: 2026-11-23
 - Substitui: [0006](0006-modo-quadro.md)
 

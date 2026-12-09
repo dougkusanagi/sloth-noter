@@ -1,5 +1,11 @@
 import { createApi, rateLimiter, sha256Hex } from './api.js'
 import { createServer, d1Directory, keyedLimiter } from './accounts.js'
+import {
+  createCloudflareAnalytics,
+  createTelemetryTracker,
+  d1Admin,
+  parseAdminEmails,
+} from './admin-routes.js'
 import { cloudflareStore } from './cloudflare-store.js'
 import { ACCOUNT_TABLES, SHARED_SPACE_TABLES, profileStore } from './profile-store.js'
 import { d1Spaces } from './spaces.js'
@@ -8,6 +14,7 @@ import { d1Spaces } from './spaces.js'
 // guesses; they are not a hard quota.
 let limit
 let attempts
+let telemetry
 
 /**
  * Credentials from before accounts (ADR 0023): profile space keys and SYNC_TOKEN.
@@ -34,12 +41,17 @@ export default {
   async fetch(request, env) {
     limit ??= rateLimiter({ limit: Number(env.RATE_LIMIT ?? 600), windowMs: 60_000 })
     attempts ??= keyedLimiter()
+    telemetry ??= createTelemetryTracker()
     return createServer({
       directory: d1Directory(env.DB),
       storeFor: (account) => profileStore(env.DB, env.BLOBS, account, { tables: ACCOUNT_TABLES }),
       spaces: d1Spaces(env.DB),
       spaceStoreFor: (spaceId) =>
         profileStore(env.DB, env.BLOBS, spaceId, { tables: SHARED_SPACE_TABLES }),
+      adminStore: d1Admin(env.DB),
+      adminEmails: parseAdminEmails(env.ADMIN_EMAILS),
+      telemetry,
+      analytics: createCloudflareAnalytics(env),
       legacy: (req) => legacy(req, env),
       limit,
       attempts,

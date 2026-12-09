@@ -134,9 +134,10 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 .app {
-  min-height: 100dvh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--bg);
 }
 .boot {
@@ -173,18 +174,24 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   cursor: text;
 }
 .editor-panes {
   display: flex;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .editor-pane-primary {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .editor-panes.split {
   height: calc(100dvh - 120px);
@@ -279,14 +286,17 @@ textarea:focus-visible {
   --block-handle-offset: 48px;
   --block-handle-height: 26px;
   --table-column-controls-gap: 44px;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   min-width: 0;
   cursor: text;
 }
 .visual-editor .cm-editor {
+  flex: 1;
   height: 100%;
-  min-height: inherit;
+  min-height: 0;
   background: transparent;
   color: var(--text-body);
 }
@@ -550,12 +560,16 @@ textarea:focus-visible {
   opacity: 0.55;
   font-style: italic;
 }
+.visual-editor .cm-empty-body:not(:has(+ .cm-block-gap)) {
+  --gap-after: var(--block-gap);
+}
 .visual-editor .cm-empty-body-after {
   position: absolute;
   top: 100%;
   left: 0;
   color: var(--muted);
   opacity: 0.55;
+  padding-bottom: var(--block-gap);
   font: var(--editor-size)/1.62 var(--serif);
   font-weight: 400;
   font-style: italic;
@@ -657,6 +671,15 @@ textarea:focus-visible {
   font-size: 1.6em;
   font-weight: 650;
   letter-spacing: -0.02em;
+}
+.cm-webkit-tail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: pre;
+  opacity: 0;
+  pointer-events: none;
 }
 .visual-editor .cm-md-h2 {
   --md-prefix-width: 1.53em;
@@ -837,6 +860,18 @@ textarea:focus-visible {
     width: 44px;
     height: 44px;
   }
+}
+.cm-column-editor:has(> .cm-column-controls) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.cm-columns-controls.cm-column-controls {
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .visual-editor .cm-column-editor .cm-editor {
   min-height: 32px;
@@ -1172,6 +1207,8 @@ textarea:focus-visible {
 .reading {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
   padding: 28px max(44px, calc((100% - var(--content-width, 760px)) / 2)) 0;
   cursor: text;
 }
@@ -1522,6 +1559,8 @@ textarea:focus-visible {
   display: flex;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .markdown img {
   /* Same box as the live editor's image preview. */
@@ -3398,18 +3437,21 @@ body.cm-section-dragging * {
   opacity: 0.6;
 }
 
-.cm-task-move-hint {
+.cm-md-task[data-move-hint]::after {
+  content: attr(data-move-hint);
   margin-inline-start: 0.75em;
   color: var(--muted);
   font: 0.75em var(--font-sans, sans-serif);
   white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
 }
 
-.cm-task-move-hint[data-empty] {
+.cm-md-task[data-move-hint-empty]::after {
   margin-inline-start: 0;
 }
 
-.cm-editor:not(.cm-focused) .cm-task-move-hint {
+.cm-editor:not(.cm-focused) .cm-md-task[data-move-hint]::after {
   display: none;
 }
 

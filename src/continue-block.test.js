@@ -13,14 +13,27 @@ test('empty item ends a list or quote', () => {
   assert.deepEqual(continueBlock('> ', 2), { from: 0, to: 2, insert: '', cursor: 0 })
 })
 
-test('leaves middle of lines and fenced code alone', () => {
-  assert.equal(continueBlock('- item', 3), null)
+test('leaves list markers and fenced code alone', () => {
+  assert.equal(continueBlock('  - item', 3), null)
   assert.equal(continueBlock('```\n- item\n```', 10), null)
+})
+
+test('splits a nested numbered item at the cursor or on a continuation line', () => {
+  const body = '- [ ] Materiais\n    1. Separar papel e canetas\n       para a equipe'
+  const split = body.indexOf(' e canetas')
+  assert.deepEqual(continueBlock(body, split), {
+    from: split,
+    to: split + 1,
+    insert: '\n    2. ',
+    cursor: split + 8,
+  })
+  assert.equal(continueBlock(body, body.indexOf('equipe')).insert, '\n    2. ')
 })
 
 test('completed tasks continue with an unchecked task and an empty task exits the list', () => {
   const body = '  - [x] feito'
   assert.equal(continueBlock(body, body.length).insert, '\n  - [ ] ')
+  assert.equal(continueBlock('- [/] separar material', 13).insert, '\n- [ ] ')
   assert.equal(continueBlock('- [ ] ', 6).insert, '')
 })
 

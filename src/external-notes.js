@@ -8,10 +8,22 @@ export const EXTERNAL_RELEASE = 'external_release'
 /** A note whose text lives in a file the user opened from outside the notes folder. */
 export const isExternalNote = (note) => Boolean(note?.external)
 
-/** Creates the note for a file opened in place. `contents` is the text just read from it. */
-export function externalNote({ id, name, path, contents, revision = 0 }) {
-  return { id, name, body: contents, revision, external: { path, seen: contents } }
+/**
+ * Creates the note for a file opened in place. `contents` is the text just read from it.
+ * `label` names the file for people when `path` is not readable (an Android content:// address).
+ */
+export function externalNote({ id, name, path, contents, revision = 0, label }) {
+  return {
+    id,
+    name,
+    body: contents,
+    revision,
+    external: { path, seen: contents, ...(label ? { label } : {}) },
+  }
 }
+
+/** How the file of an external note is named for people. */
+export const externalLabel = (note) => note.external.label ?? note.external.path
 
 /**
  * Writes each external note whose text changed since the last text seen on disk.
@@ -47,7 +59,7 @@ export async function writeExternalNotes(
         const error = new Error(
           t('external.writeFailed', {
             name: note.name,
-            path: note.external.path,
+            path: externalLabel(note),
             error: friendlyError(cause),
           }),
         )
@@ -86,7 +98,7 @@ export function pendingExternalWarning(document) {
   return (
     [...document.notes, ...trash]
       .filter((note) => isExternalNote(note) && note.body !== note.external.seen)
-      .map((note) => t('external.pending', { name: note.name, path: note.external.path }))
+      .map((note) => t('external.pending', { name: note.name, path: externalLabel(note) }))
       .join('\n') || null
   )
 }

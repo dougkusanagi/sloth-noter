@@ -19,6 +19,8 @@ const layers = new Set([
   'cover',
   'commands',
   'group',
+  'folder',
+  'trash-item',
   'open-notes',
   'info',
   'sections',

@@ -1,4 +1,5 @@
-import { applyStatus, noteTasks, taskSettings } from '../tasks.js'
+import { noteTasks, taskSettings } from '../tasks.js'
+import { applyTaskStatusChange } from '../task-note.js'
 import { displayName } from '../note-title.js'
 import { updateMobileNote } from './note-actions.js'
 
@@ -67,7 +68,8 @@ export function parsePendingWidgetToggles(raw) {
     if (!item || typeof item !== 'object') continue
     if (typeof item.id !== 'string' || !item.id.trim()) continue
     if (typeof item.noteId !== 'string' || !item.noteId.trim()) continue
-    const targetStatus = item.targetStatus === 'done' ? 'done' : item.targetStatus === 'todo' ? 'todo' : null
+    const targetStatus =
+      item.targetStatus === 'done' ? 'done' : item.targetStatus === 'todo' ? 'todo' : null
     if (!targetStatus) continue
     const line = Number.isInteger(item.line) && item.line > 0 ? item.line : null
     const text = typeof item.text === 'string' ? item.text.trim() : ''
@@ -102,7 +104,9 @@ export function applyWidgetToggles(document, rawToggles, options = taskSettings)
       (task) => !task.archived && task.status !== 'canceled',
     )
     const match =
-      tasks.find((task) => task.line === toggle.line && (!toggle.text || task.text === toggle.text)) ??
+      tasks.find(
+        (task) => task.line === toggle.line && (!toggle.text || task.text === toggle.text),
+      ) ??
       (toggle.text ? tasks.find((task) => task.text === toggle.text) : null) ??
       tasks.find((task) => task.line === toggle.line)
 
@@ -111,7 +115,17 @@ export function applyWidgetToggles(document, rawToggles, options = taskSettings)
       continue
     }
 
-    const updatedBody = applyStatus(note.body ?? '', match.mark, toggle.targetStatus, options)
+    const { body: updatedBody } = applyTaskStatusChange(
+      note.body ?? '',
+      match.mark,
+      toggle.targetStatus,
+      {
+        moveCompleted: options?.moveCompleted ?? taskSettings.moveCompleted,
+        dates: options?.dates,
+        date: options?.date,
+        language: options?.language,
+      },
+    )
     if (updatedBody !== note.body) {
       nextDoc = updateMobileNote(nextDoc, note.id, updatedBody)
       changedCount += 1

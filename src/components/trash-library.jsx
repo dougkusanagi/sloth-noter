@@ -31,7 +31,9 @@ export function TrashLibrary({ trash, query, onRestore, onPurge }) {
         shown.map(({ note, deletedAt }) => (
           <article className="trash-library-item" key={note.id} aria-label={displayName(note.name)}>
             <div className="trash-library-text">
-              <span className="note-title">{displayName(note.name)}</span>
+              <span className="note-title" title={displayName(note.name)}>
+                {displayName(note.name)}
+              </span>
               <span className="note-preview">
                 {t('trash.deleted', { when: relativeTime(deletedAt) })}
                 {notePreview(note.body) && ` · ${notePreview(note.body)}`}

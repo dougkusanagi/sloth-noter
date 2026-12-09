@@ -54,7 +54,10 @@ export function requestOnDeviceAi({
       }
       resolve(result)
     }
-    const timer = setTimeout(() => finish({ ok: false, suggestion: '', error: 'timeout' }), timeoutMs)
+    const timer = setTimeout(
+      () => finish({ ok: false, suggestion: '', error: 'timeout' }),
+      timeoutMs,
+    )
     const handler = (id, raw) => {
       if (id !== requestId) {
         prev?.(id, raw)

@@ -1,0 +1,511 @@
+// Admin HTTP routes (ADR 0057): Cloudflare Free tier monitoring, sync telemetry,
+// remote server settings, beta invite management and account session revocation.
+// Access is restricted to accounts whose normalized e-mail is listed in ADMIN_EMAILS.
+import { CORS, sha256Hex } from './api.js'
+import { FREE_LIMITS, STORED_BYTES } from './cloudflare-store.js'
+
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+const INVITE_HASH_RE = /^\/v1\/admin\/invites\/([0-9a-f]{64})$/
+const ACCOUNT_REVOKE_RE = /^\/v1\/admin\/accounts\/([A-Za-z0-9-]{1,80})\/revoke$/
+const CF_CACHE_MS = 3 * 60_000
+const SETTINGS_CACHE_MS = 15_000
+const BURST_WINDOW_MS = 15_000
+const MAX_RECENT_ERRORS = 20
+const MAX_LATENCY_SAMPLES = 40
+
+const json = (status, body) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...CORS },
+  })
+const fail = (status, code) => json(status, { error: code })
+
+export const CLOUDFLARE_FREE_LIMITS = {
+  r2Bytes: FREE_LIMITS.bytes,
+  r2BytesHard: 10e9,
+  r2Writes: FREE_LIMITS.writes,
+  r2WritesHard: 1_000_000,
+  r2Reads: FREE_LIMITS.reads,
+  r2ReadsHard: 10_000_000,
+  d1Bytes: 5e9,
+  d1ReadsPerDay: 5_000_000,
+  d1WritesPerDay: 100_000,
+  workerRequestsPerDay: 100_000,
+}
+
+export const DEFAULT_SERVER_SETTINGS = {
+  signupsPaused: false,
+  syncDebounceMs: 3_000,
+  syncPollMs: 300_000,
+}
+
+/** Parses ADMIN_EMAILS ("a@b.com, c@d.com") into a normalized Set. */
+export function parseAdminEmails(value) {
+  const set = new Set()
+  for (const part of String(value ?? '').split(',')) {
+    const clean = part.trim().toLowerCase()
+    if (clean) set.add(clean)
+  }
+  return set
+}
+
+/** Single-use invite: 16 Crockford base32 characters (80 bits) and its SHA-256. */
+export async function generateInviteCode(bytes = crypto.getRandomValues(new Uint8Array(10))) {
+  let bits = 0
+  let value = 0
+  let raw = ''
+  for (const byte of bytes) {
+    value = (value << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      raw += ALPHABET[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  const code = raw.match(/.{4}/g).join('-')
+  const hash = await sha256Hex(new TextEncoder().encode(raw))
+  return { code, hash }
+}
+
+function classifyRoute(method, path) {
+  if (method === 'GET' && path.endsWith('/changes')) return 'changes'
+  if (method === 'PUT' && /\/notes\/[^/]+$/.test(path)) return 'noteWrites'
+  if (path.includes('/blobs/')) return 'blobs'
+  if (
+    path === '/v1/sessions' ||
+    path === '/v1/accounts' ||
+    path === '/v1/recover' ||
+    path.startsWith('/v1/pairing')
+  )
+    return 'auth'
+  return 'other'
+}
+
+function summarizeLatency(samples) {
+  if (!samples.length) return { avgMs: 0, p95Ms: 0 }
+  const sorted = [...samples].sort((a, b) => a - b)
+  const sum = sorted.reduce((acc, n) => acc + n, 0)
+  const p95Index = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))
+  return {
+    avgMs: Math.round(sum / sorted.length),
+    p95Ms: Math.round(sorted[p95Index]),
+  }
+}
+
+/**
+ * Lightweight per-isolate telemetry tracker (zero D1 writes).
+ * Measures request breakdown, rapid PUT /notes bursts (< 15s), latencies and recent errors.
+ */
+export function createTelemetryTracker(now = () => Date.now()) {
+  const startedAt = now()
+  const counts = { changes: 0, noteWrites: 0, blobs: 0, auth: 0, other: 0 }
+  const errors = { 401: 0, 409: 0, 429: 0, 507: 0, '5xx': 0 }
+  const latencySamples = { changes: [], noteWrites: [], blobs: [], auth: [] }
+  const recentErrors = []
+  let total = 0
+  let burstWrites = 0
+  const lastWriteByAccount = new Map()
+
+  return {
+    record(method, path, accountId = null) {
+      if (path.startsWith('/v1/admin')) return () => {}
+      total++
+      const bucket = classifyRoute(method, path)
+      counts[bucket]++
+      const start = now()
+      if (bucket === 'noteWrites' && accountId) {
+        const prev = lastWriteByAccount.get(accountId)
+        if (prev && start - prev < BURST_WINDOW_MS) burstWrites++
+        if (lastWriteByAccount.size > 500) lastWriteByAccount.clear()
+        lastWriteByAccount.set(accountId, start)
+      }
+      return (status, code = null) => {
+        const elapsed = Math.max(0, now() - start)
+        if (latencySamples[bucket]) {
+          const list = latencySamples[bucket]
+          list.push(elapsed)
+          if (list.length > MAX_LATENCY_SAMPLES) list.shift()
+        }
+        if (status >= 400) {
+          if (status === 401 || status === 409 || status === 429 || status === 507) {
+            errors[status]++
+          } else if (status >= 500) {
+            errors['5xx']++
+          }
+          // Strip note/blob IDs from path to avoid leaking identifiers.
+          const safePath = path
+            .replace(/\/notes\/[^/]+$/, '/notes/:id')
+            .replace(/\/blobs\/[^/]+$/, '/blobs/:sha')
+            .replace(/\/spaces\/[^/]+/, '/spaces/:id')
+          recentErrors.unshift({
+            at: new Date(now()).toISOString(),
+            method,
+            path: safePath,
+            status,
+            code: code || null,
+            ms: Math.round(elapsed),
+          })
+          if (recentErrors.length > MAX_RECENT_ERRORS) recentErrors.pop()
+        }
+      }
+    },
+    snapshot() {
+      const burstRatio = counts.noteWrites > 0 ? burstWrites / counts.noteWrites : 0
+      return {
+        startedAt: new Date(startedAt).toISOString(),
+        total,
+        counts: { ...counts },
+        burstWrites,
+        burstRatio: Number(burstRatio.toFixed(3)),
+        errors: { ...errors },
+        recentErrors: [...recentErrors],
+        latency: {
+          changes: summarizeLatency(latencySamples.changes),
+          noteWrites: summarizeLatency(latencySamples.noteWrites),
+          blobs: summarizeLatency(latencySamples.blobs),
+          auth: summarizeLatency(latencySamples.auth),
+        },
+      }
+    },
+  }
+}
+
+/** Optional Cloudflare GraphQL Analytics fetch (Workers req/day + D1 reads/writes/day). */
+export function createCloudflareAnalytics(env, fetchFn = globalThis.fetch) {
+  let cached = null
+  let cachedAt = 0
+
+  return async function fetchAnalytics() {
+    const token = env?.CF_API_TOKEN
+    const accountId = env?.CF_ACCOUNT_ID
+    if (!token || !accountId) return null
+    if (cached && Date.now() - cachedAt < CF_CACHE_MS) return cached
+
+    const today = new Date()
+    const since7d = new Date(today.getTime() - 6 * 86_400_000).toISOString().slice(0, 10)
+    const todayIso = today.toISOString().slice(0, 10)
+    const workerName = env.CF_WORKER_NAME || 'sloth-note-sync'
+
+    const query = `query ($accountTag: string!, $since: Date!, $today: Date!, $scriptName: string!) {
+      viewer {
+        accounts(filter: { accountTag: $accountTag }) {
+          workersInvocationsAdaptive(
+            limit: 14
+            filter: { date_geq: $since, scriptName: $scriptName }
+            orderBy: [date_ASC]
+          ) {
+            dimensions { date }
+            sum { requests errors }
+          }
+          d1AnalyticsAdaptiveGroups(
+            limit: 14
+            filter: { date_geq: $since }
+            orderBy: [date_ASC]
+          ) {
+            dimensions { date }
+            sum { rowsRead rowsWritten }
+          }
+        }
+      }
+    }`
+
+    try {
+      const res = await fetchFn('https://api.cloudflare.com/client/v4/graphql', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          query,
+          variables: {
+            accountTag: accountId,
+            since: since7d,
+            today: todayIso,
+            scriptName: workerName,
+          },
+        }),
+      })
+      if (!res.ok) return null
+      const payload = await res.json()
+      const acct = payload?.data?.viewer?.accounts?.[0]
+      if (!acct) return null
+      const daily = (acct.workersInvocationsAdaptive ?? []).map((g) => ({
+        date: g.dimensions.date,
+        requests: Number(g.sum?.requests ?? 0),
+        errors: Number(g.sum?.errors ?? 0),
+      }))
+      const d1Daily = (acct.d1AnalyticsAdaptiveGroups ?? []).map((g) => ({
+        date: g.dimensions.date,
+        rowsRead: Number(g.sum?.rowsRead ?? 0),
+        rowsWritten: Number(g.sum?.rowsWritten ?? 0),
+      }))
+      const todayWorker = daily.find((d) => d.date === todayIso) ?? { requests: 0, errors: 0 }
+      const todayD1 = d1Daily.find((d) => d.date === todayIso) ?? { rowsRead: 0, rowsWritten: 0 }
+      cached = {
+        daily,
+        d1Daily,
+        today: {
+          workerRequests: todayWorker.requests,
+          workerErrors: todayWorker.errors,
+          d1RowsRead: todayD1.rowsRead,
+          d1RowsWritten: todayD1.rowsWritten,
+        },
+      }
+      cachedAt = Date.now()
+      return cached
+    } catch {
+      return null
+    }
+  }
+}
+
+function clampInt(value, min, max, fallback) {
+  if (value === null || value === undefined || value === '') return fallback
+  const num = Number(value)
+  if (!Number.isFinite(num)) return fallback
+  return Math.max(min, Math.min(max, Math.round(num)))
+}
+
+/** D1 admin queries (metadata only — never reads decrypted note content). */
+export function d1Admin(db) {
+  let settingsCache = null
+  let settingsCacheAt = 0
+
+  async function getSettings() {
+    if (settingsCache && Date.now() - settingsCacheAt < SETTINGS_CACHE_MS) return settingsCache
+    try {
+      const { results } = await db.prepare('SELECT key, value FROM server_settings').all()
+      const map = new Map((results ?? []).map((row) => [row.key, row.value]))
+      settingsCache = {
+        signupsPaused: map.get('signups_paused') === 'true',
+        syncDebounceMs: clampInt(
+          map.get('sync_debounce_ms'),
+          1_000,
+          120_000,
+          DEFAULT_SERVER_SETTINGS.syncDebounceMs,
+        ),
+        syncPollMs: clampInt(
+          map.get('sync_poll_ms'),
+          30_000,
+          1_800_000,
+          DEFAULT_SERVER_SETTINGS.syncPollMs,
+        ),
+      }
+    } catch {
+      settingsCache = { ...DEFAULT_SERVER_SETTINGS }
+    }
+    settingsCacheAt = Date.now()
+    return settingsCache
+  }
+
+  return {
+    getSettings,
+    async updateSettings(patch) {
+      const current = await getSettings()
+      const next = {
+        signupsPaused:
+          typeof patch.signupsPaused === 'boolean' ? patch.signupsPaused : current.signupsPaused,
+        syncDebounceMs:
+          patch.syncDebounceMs !== undefined
+            ? clampInt(patch.syncDebounceMs, 1_000, 120_000, current.syncDebounceMs)
+            : current.syncDebounceMs,
+        syncPollMs:
+          patch.syncPollMs !== undefined
+            ? clampInt(patch.syncPollMs, 30_000, 1_800_000, current.syncPollMs)
+            : current.syncPollMs,
+      }
+      const pairs = [
+        ['signups_paused', String(next.signupsPaused)],
+        ['sync_debounce_ms', String(next.syncDebounceMs)],
+        ['sync_poll_ms', String(next.syncPollMs)],
+      ]
+      await db.batch(
+        pairs.map(([key, value]) =>
+          db
+            .prepare(
+              `INSERT INTO server_settings (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)
+               ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`,
+            )
+            .bind(key, value),
+        ),
+      )
+      settingsCache = next
+      settingsCacheAt = Date.now()
+      return next
+    },
+    async overview() {
+      const month = new Date().toISOString().slice(0, 7)
+      const [usageRow, d1BytesRow, spacesCountRow, invitesRes, accountsRes, settings] =
+        await Promise.all([
+          db
+            .prepare(
+              `SELECT (${STORED_BYTES.replace(/\s+AS total$/, '')}) AS bytes,
+                COALESCE((SELECT writes FROM usage WHERE month = ?1), 0) AS writes,
+                COALESCE((SELECT reads FROM usage WHERE month = ?1), 0) AS reads`,
+            )
+            .bind(month)
+            .first(),
+          db
+            .prepare(
+              `SELECT
+                COALESCE((SELECT SUM(LENGTH(envelope)) FROM notes), 0) +
+                COALESCE((SELECT SUM(LENGTH(envelope)) FROM profile_notes), 0) +
+                COALESCE((SELECT SUM(LENGTH(envelope)) FROM account_notes), 0) +
+                COALESCE((SELECT SUM(LENGTH(envelope)) FROM shared_space_notes), 0) AS bytes`,
+            )
+            .first(),
+          db
+            .prepare(
+              `SELECT COUNT(*) AS count,
+                COALESCE((SELECT SUM(size) FROM shared_space_blob_sizes), 0) AS bytes
+               FROM shared_spaces`,
+            )
+            .first()
+            .catch(() => ({ count: 0, bytes: 0 })),
+          db
+            .prepare(
+              `SELECT i.code_hash AS hash, i.label, i.created_at AS createdAt, i.used_at AS usedAt, a.email AS usedBy
+               FROM invites i LEFT JOIN accounts a ON a.id = i.used_by
+               ORDER BY i.created_at DESC LIMIT 100`,
+            )
+            .all()
+            .catch(async () =>
+              db
+                .prepare(
+                  `SELECT i.code_hash AS hash, NULL AS label, i.created_at AS createdAt, i.used_at AS usedAt, a.email AS usedBy
+                   FROM invites i LEFT JOIN accounts a ON a.id = i.used_by
+                   ORDER BY i.created_at DESC LIMIT 100`,
+                )
+                .all(),
+            ),
+          db
+            .prepare(
+              `SELECT a.id, a.name, a.email, a.created_at AS createdAt,
+                (SELECT COUNT(*) FROM account_notes n WHERE n.space_id = a.id AND n.deleted = 0) AS notes,
+                (SELECT COALESCE(SUM(b.size), 0) FROM account_blob_sizes b WHERE b.space_id = a.id) AS blobBytes,
+                (SELECT COUNT(*) FROM sessions s WHERE s.account_id = a.id AND s.revoked_at IS NULL) AS sessions
+               FROM accounts a ORDER BY a.created_at DESC LIMIT 100`,
+            )
+            .all(),
+          getSettings(),
+        ])
+
+      return {
+        r2: {
+          bytes: Number(usageRow?.bytes ?? 0),
+          writes: Number(usageRow?.writes ?? 0),
+          reads: Number(usageRow?.reads ?? 0),
+          month,
+        },
+        d1: {
+          bytes: Number(d1BytesRow?.bytes ?? 0),
+        },
+        spaces: {
+          count: Number(spacesCountRow?.count ?? 0),
+          bytes: Number(spacesCountRow?.bytes ?? 0),
+        },
+        settings,
+        invites: invitesRes.results ?? [],
+        accounts: (accountsRes.results ?? []).map((a) => ({
+          id: a.id,
+          name: a.name,
+          email: a.email,
+          createdAt: a.createdAt,
+          notes: Number(a.notes ?? 0),
+          blobBytes: Number(a.blobBytes ?? 0),
+          sessions: Number(a.sessions ?? 0),
+        })),
+      }
+    },
+    async createInvite(hash, label = null) {
+      const cleanLabel = label ? String(label).trim().slice(0, 80) : null
+      try {
+        await db
+          .prepare('INSERT INTO invites (code_hash, label) VALUES (?1, ?2)')
+          .bind(hash, cleanLabel)
+          .run()
+      } catch {
+        await db.prepare('INSERT INTO invites (code_hash) VALUES (?1)').bind(hash).run()
+      }
+    },
+    async revokeInvite(hash) {
+      const res = await db
+        .prepare('DELETE FROM invites WHERE code_hash = ?1 AND used_by IS NULL')
+        .bind(hash)
+        .run()
+      return Boolean(res.meta.changes)
+    },
+    async revokeAccountSessions(accountId) {
+      const res = await db
+        .prepare(
+          'UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE account_id = ?1 AND revoked_at IS NULL',
+        )
+        .bind(accountId)
+        .run()
+      return Number(res.meta.changes ?? 0)
+    },
+  }
+}
+
+/** Handles /v1/admin/* for authenticated admin accounts; answers 404 to non-admins. */
+export async function routeAdmin({
+  request,
+  accountId,
+  directory,
+  adminStore,
+  adminEmails,
+  telemetry = null,
+  analytics = null,
+}) {
+  const path = new URL(request.url).pathname
+  if (!path.startsWith('/v1/admin')) return null
+  if (!adminStore || !adminEmails?.size) return fail(404, 'not_found')
+
+  const account = await directory.findAccountById(accountId)
+  if (!account || !adminEmails.has(account.email.toLowerCase())) return fail(404, 'not_found')
+
+  if (request.method === 'GET' && path === '/v1/admin/overview') {
+    const [data, cf] = await Promise.all([
+      adminStore.overview(),
+      analytics ? analytics() : Promise.resolve(null),
+    ])
+    return json(200, {
+      ...data,
+      limits: CLOUDFLARE_FREE_LIMITS,
+      telemetry: telemetry ? telemetry.snapshot() : null,
+      cloudflare: cf,
+      adminEmail: account.email,
+      generatedAt: new Date().toISOString(),
+    })
+  }
+
+  if (request.method === 'PUT' && path === '/v1/admin/settings') {
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') return fail(400, 'bad_request')
+    const settings = await adminStore.updateSettings(body)
+    return json(200, { settings })
+  }
+
+  if (request.method === 'POST' && path === '/v1/admin/invites') {
+    const body = await request.json().catch(() => ({}))
+    const label = typeof body?.label === 'string' ? body.label.trim().slice(0, 80) : null
+    const { code, hash } = await generateInviteCode()
+    await adminStore.createInvite(hash, label || null)
+    return json(201, { code, hash, label: label || null, createdAt: new Date().toISOString() })
+  }
+
+  const inviteMatch = INVITE_HASH_RE.exec(path)
+  if (request.method === 'DELETE' && inviteMatch) {
+    const removed = await adminStore.revokeInvite(inviteMatch[1])
+    return removed ? new Response(null, { status: 204, headers: CORS }) : fail(404, 'not_found')
+  }
+
+  const revokeMatch = ACCOUNT_REVOKE_RE.exec(path)
+  if (request.method === 'POST' && revokeMatch) {
+    const revoked = await adminStore.revokeAccountSessions(revokeMatch[1])
+    return json(200, { revoked })
+  }
+
+  return fail(404, 'not_found')
+}

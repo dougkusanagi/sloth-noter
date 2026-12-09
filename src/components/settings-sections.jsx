@@ -22,6 +22,13 @@ export function EditorToggleSettings({ prefs, onChange, variant = 'desktop' }) {
       checked: prefs.taskDates !== false,
       onChange: (taskDates) => onChange({ taskDates }),
     },
+    {
+      id: `${prefix}-move-completed-tasks`,
+      title: t('settings.moveCompletedTasks'),
+      hint: t('settings.moveCompletedTasksHint'),
+      checked: prefs.moveCompletedTasks !== false,
+      onChange: (moveCompletedTasks) => onChange({ moveCompletedTasks }),
+    },
   ]
 
   if (variant === 'mobile') {
@@ -33,14 +40,7 @@ export function EditorToggleSettings({ prefs, onChange, variant = 'desktop' }) {
               {item.title}
               <small>{item.hint}</small>
             </label>
-            <input
-              id={item.id}
-              type="checkbox"
-              role="switch"
-              className="switch"
-              checked={item.checked}
-              onChange={(event) => item.onChange(event.target.checked)}
-            />
+            <Switch id={item.id} checked={item.checked} onChange={item.onChange} />
           </div>
         ))}
       </>

@@ -16,10 +16,7 @@ test('C3: local AI proposal applies cleanly and invalidates on note edit or swit
   assert.equal(isProposalValid(proposal, { currentNoteId: 'n1', currentBody: baseBody }), true)
 
   // Editing or switching note invalidates proposal
-  assert.equal(
-    isProposalValid(proposal, { currentNoteId: 'n2', currentBody: baseBody }),
-    false,
-  )
+  assert.equal(isProposalValid(proposal, { currentNoteId: 'n2', currentBody: baseBody }), false)
   assert.equal(
     applyAiProposal(proposal, { currentNoteId: 'n1', currentBody: `${baseBody} extra` }).ok,
     false,
@@ -36,7 +33,13 @@ test('C5: project hub aggregates groups with task progress and recent activity',
       { id: 'g2', name: 'App' },
     ],
     notes: [
-      { id: 'n1', groupId: 'g1', pinned: true, modifiedAt: 100, body: '# Home\n- [x] Layout\n- [ ] SEO\n' },
+      {
+        id: 'n1',
+        groupId: 'g1',
+        pinned: true,
+        modifiedAt: 100,
+        body: '# Home\n- [x] Layout\n- [ ] SEO\n',
+      },
       { id: 'n2', groupId: 'g2', pinned: false, modifiedAt: 200, body: '# Release\n- [x] Build\n' },
     ],
   })

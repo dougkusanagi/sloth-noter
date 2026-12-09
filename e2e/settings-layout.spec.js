@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test'
 
-test('settings show the app name and version in About', async ({ page }) => {
+test('settings show the app name, description, highlights and update check in About', async ({
+  page,
+}) => {
   await page.goto('/')
   await expect(page.locator('.cm-content')).toBeVisible()
   await page.keyboard.press('Control+,')
   const settings = page.getByRole('dialog', { name: 'Configurações', exact: true })
   await settings.getByRole('button', { name: 'Sobre', exact: true }).click()
   await expect(settings.getByText(/^Sloth Note · Versão \d+\.\d+\.\d+$/)).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Verificar atualizações' })).toBeVisible()
+  await expect(settings.locator('.about-summary')).toBeVisible()
+  await expect(settings.locator('.about-feature')).toHaveCount(4)
   if (process.env.CAPTURE_UI)
     await page.screenshot({ path: '/tmp/sloth-about-desktop.png', fullPage: false })
 })

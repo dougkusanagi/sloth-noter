@@ -4,7 +4,9 @@ import { accordionBlocks } from '../accordion.js'
 import { moveListItems } from '../list-move.js'
 import { platform } from '../platform.js'
 import { sheetField } from './sheet.js'
-import { isolateHistory } from '@codemirror/commands'
+import { isolateHistory, undo } from '@codemirror/commands'
+import { toast } from 'sonner'
+import { applyTaskStatusChange } from '../task-note.js'
 import { markdownTree, walk, imageReferences } from '../markdown-model.js'
 import {
   isTableFlagsLine,
@@ -28,8 +30,8 @@ import {
   resolvedTasks,
   sectionChecklists,
   sectionTaskChanges,
+  TASK_PREFIX,
   taskSettings,
-  taskStatusChanges,
 } from '../tasks.js'
 import { Facet } from '@codemirror/state'
 import { progressBadge } from '../progress-badge.js'
@@ -43,7 +45,6 @@ import { readProperties, titleLineNumber } from '../frontmatter.js'
 import { embeddedDocument } from './embedded.js'
 import { lineVariables, resolveVariable } from '../variables.js'
 
-const TASK_PREFIX = /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX]|[^\w\s[\]])\](?:\s+|$)/
 const highlightedBlocks = new WeakMap()
 
 export function selectionLineSignature(state) {
@@ -164,14 +165,17 @@ class ProgressWidget extends WidgetType {
 }
 
 class SectionChecklistWidget extends WidgetType {
-  constructor(line, checklist) {
+  constructor(line, checklist, readOnly) {
     super()
     this.line = line
     this.checklist = checklist
+    this.readOnly = readOnly
   }
   eq(other) {
     return (
-      this.line === other.line && JSON.stringify(this.checklist) === JSON.stringify(other.checklist)
+      this.line === other.line &&
+      this.readOnly === other.readOnly &&
+      JSON.stringify(this.checklist) === JSON.stringify(other.checklist)
     )
   }
   toDOM(view) {
@@ -202,6 +206,7 @@ class SectionChecklistWidget extends WidgetType {
   }
   updateDOM(wrap) {
     const input = wrap.querySelector('input')
+    input.tabIndex = this.readOnly ? 0 : -1
     const { done, total, partial, title } = this.checklist
     input.checked = done === total
     input.indeterminate = partial
@@ -241,33 +246,42 @@ class TaskDateWidget extends WidgetType {
   }
 }
 
-class TaskMoveHint extends WidgetType {
-  constructor(empty = false) {
-    super()
-    this.empty = empty
+export function dispatchTaskStatus(view, mark, status) {
+  const text = view.state.doc.toString()
+  const result = applyTaskStatusChange(text, mark, status, {
+    moveCompleted: taskSettings.moveCompleted,
+    language: currentLanguage(),
+  })
+  if (result.body === text) return false
+  view.dispatch({
+    changes: documentChanges(text, result.body),
+    annotations: isolateHistory.of('full'),
+    userEvent: 'tarefa',
+  })
+  if (result.moved) {
+    const label = result.targetSection
+      ? t('task.movedToSection', { section: result.targetSection })
+      : t('task.movedBack')
+    toast(label, {
+      action: {
+        label: t('toolbar.undo'),
+        onClick: () => undo(view),
+      },
+    })
   }
-  eq(other) {
-    return this.empty === other.empty
-  }
-  toDOM() {
-    const hint = document.createElement('kbd')
-    hint.className = 'cm-task-move-hint'
-    if (this.empty) hint.dataset.empty = ''
-    hint.textContent = 'Ctrl+Shift+↑/↓'
-    hint.setAttribute('aria-label', t('task.moveHint'))
-    return hint
-  }
+  return true
 }
 
 class TaskWidget extends WidgetType {
-  constructor(checked, at, partial = false, automatic = false, status = 'todo', archived = false) {
+  constructor(checked, at, partial, automatic, status, archived, readOnly) {
     super()
     this.archived = archived
-    this.status = status
+    this.status = status ?? 'todo'
     this.checked = checked
     this.at = at
     this.partial = partial
     this.automatic = automatic
+    this.readOnly = readOnly
   }
   eq(other) {
     return (
@@ -276,7 +290,8 @@ class TaskWidget extends WidgetType {
       this.partial === other.partial &&
       this.automatic === other.automatic &&
       this.status === other.status &&
-      this.archived === other.archived
+      this.archived === other.archived &&
+      this.readOnly === other.readOnly
     )
   }
   toDOM(view) {
@@ -303,8 +318,7 @@ class TaskWidget extends WidgetType {
                   view.dispatch({ changes: documentChanges(text, next), userEvent: 'tarefa' })
               },
         onSelect: (status) => {
-          const changes = taskStatusChanges(view.state.doc.toString(), mark, status, taskSettings)
-          if (changes.length) view.dispatch({ changes, userEvent: 'tarefa' })
+          dispatchTaskStatus(view, mark, status)
         },
       })
     }
@@ -315,15 +329,7 @@ class TaskWidget extends WidgetType {
     })
     onLongPress(input, openMenu)
     input.addEventListener('change', () =>
-      view.dispatch({
-        changes: taskStatusChanges(
-          view.state.doc.toString(),
-          Number(input.dataset.mark),
-          input.checked ? 'done' : 'todo',
-          taskSettings,
-        ),
-        userEvent: 'tarefa',
-      }),
+      dispatchTaskStatus(view, Number(input.dataset.mark), input.checked ? 'done' : 'todo'),
     )
     return input
   }
@@ -331,6 +337,7 @@ class TaskWidget extends WidgetType {
     input.checked = this.checked
     input.indeterminate = this.partial
     input.disabled = this.automatic
+    input.tabIndex = this.readOnly ? 0 : -1
     input.setAttribute('aria-checked', this.partial ? 'mixed' : String(this.checked))
     input.dataset.mark = String(this.at)
     input.dataset.status = this.status
@@ -338,6 +345,26 @@ class TaskWidget extends WidgetType {
     else delete input.dataset.archived
     input.setAttribute('aria-label', t(this.checked ? 'task.complete' : 'task.open'))
     return true
+  }
+  coordsAt(input, pos) {
+    // At the right edge of the checkbox, align the caret with the start of the task text.
+    if (!pos) return null
+    let next = input.nextSibling
+    while (next && next.nodeType === 1 && next.classList.contains('cm-widgetBuffer'))
+      next = next.nextSibling
+    if (next) {
+      const range = input.ownerDocument.createRange()
+      range.selectNode(next)
+      const first = Array.from(range.getClientRects()).find((rect) => rect.height > 0)
+      if (first) return new DOMRect(first.left, first.top, 0, first.height)
+    }
+    const line = input.closest('.cm-line')
+    if (!line) return null
+    const view = input.ownerDocument.defaultView
+    const box = input.getBoundingClientRect()
+    const marginRight = Number.parseFloat(view?.getComputedStyle(input).marginRight) || 0
+    const lineRect = line.getBoundingClientRect()
+    return new DOMRect(box.right + marginRight, lineRect.top, 0, lineRect.height)
   }
   ignoreEvent() {
     return true
@@ -763,11 +790,28 @@ export function decorationsFor(view) {
       }
       const task = TASK_PREFIX.exec(line.text)
       if (task) {
+        const { main, ranges: selections } = view.state.selection
+        const showMoveHint =
+          platform === 'desktop' &&
+          active &&
+          selections.length === 1 &&
+          main.empty &&
+          tasks.has(number) &&
+          [-1, 1].some(
+            (direction) => moveListItems(text, line.from, line.from, direction)?.changes.length,
+          )
+        const moveHintEmpty = showMoveHint && !line.text.slice(task[0].length).trim()
         ranges.push(
           Decoration.line({
             attributes: {
               class: `cm-md-paragraph cm-md-task${active ? ' cm-md-editing' : ''}`,
               ...(listDepths.get(number) ? { style: listMargin(listDepths.get(number)) } : {}),
+              ...(showMoveHint
+                ? {
+                    'data-move-hint': 'Ctrl+Shift+↑/↓',
+                    ...(moveHintEmpty ? { 'data-move-hint-empty': '' } : {}),
+                  }
+                : {}),
             },
           }).range(line.from),
         )
@@ -794,25 +838,10 @@ export function decorationsFor(view) {
                 view.state.facet(staticDocument) || Boolean(tasks.get(number)?.progress),
                 tasks.get(number)?.status,
                 tasks.get(number)?.archived,
+                view.state.readOnly,
               ),
             }).range(line.from, line.from + task[0].length),
           )
-        const { main, ranges: selections } = view.state.selection
-        if (
-          platform === 'desktop' &&
-          active &&
-          selections.length === 1 &&
-          main.empty &&
-          tasks.has(number) &&
-          [-1, 1].some(
-            (direction) => moveListItems(text, line.from, line.from, direction)?.changes.length,
-          )
-        ) {
-          const empty = !/^\s*[-*+]\s+\[[ xX~?-]\]\s+\S/.test(line.text)
-          ranges.push(
-            Decoration.widget({ widget: new TaskMoveHint(empty), side: 1 }).range(line.to),
-          )
-        }
         const stamps = active ? [] : taskDates(line.text)
         for (const stamp of stamps)
           ranges.push(
@@ -829,7 +858,13 @@ export function decorationsFor(view) {
               side: 1,
             }).range(line.to),
           )
-        addInlineDecorations(ranges, line, { prefix: task[0].length }, active, view.state.selection.main)
+        addInlineDecorations(
+          ranges,
+          line,
+          { prefix: task[0].length },
+          active,
+          view.state.selection.main,
+        )
         continue
       }
       // The note pane shows the cover above the note: its line takes no space and no caret.
@@ -916,7 +951,7 @@ export function decorationsFor(view) {
       if (checklist)
         ranges.push(
           Decoration.widget({
-            widget: new SectionChecklistWidget(number, checklist),
+            widget: new SectionChecklistWidget(number, checklist, view.state.readOnly),
             side: -1,
           }).range(line.from),
         )

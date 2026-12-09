@@ -2,20 +2,23 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { taskSettings } from './tasks.js'
 import {
+  addBoardColumn,
+  applyTaskStatusChange,
   boardColumns,
   columnStatus,
+  hasTasks,
   isTaskNote,
   makeTaskNote,
+  materializeBoardColumns,
   moveCardToColumn,
   moveTasksToSection,
+  renameBoardColumn,
+  reorderBoardColumns,
   sectionTitles,
   taskSummary,
 } from './task-note.js'
 
 const NOTE = [
-  '---',
-  'tipo: tarefas',
-  '---',
   '# Projeto',
   '',
   '## Fazer',
@@ -33,11 +36,18 @@ const NOTE = [
   '',
 ].join('\n')
 
-test('a task note is marked with tipo: tarefas or type: tasks', () => {
-  assert.equal(isTaskNote(NOTE), true)
+test('isTaskNote keeps backwards compatibility with legacy tipo: tarefas', () => {
+  assert.equal(isTaskNote(`---\ntipo: tarefas\n---\n${NOTE}`), true)
   assert.equal(isTaskNote('---\ntype: Tasks\n---\n# T\n'), true)
   assert.equal(isTaskNote('---\ntipo: reunião\n---\n# T\n'), false)
   assert.equal(isTaskNote('# T\n\n## Fazer\n'), false)
+})
+
+test('hasTasks detects tasks outside code blocks and archive', () => {
+  assert.equal(hasTasks(NOTE), true)
+  assert.equal(hasTasks('# Nota\n\nTexto\n'), false)
+  assert.equal(hasTasks('# Nota\n\n```md\n- [ ] Exemplo\n```\n'), false)
+  assert.equal(hasTasks('# Nota\n\n## Arquivo\n\n- [x] Velha\n'), false)
 })
 
 test('known column names stand for a status, ignoring case and accents', () => {
@@ -46,20 +56,38 @@ test('known column names stand for a status, ignoring case and accents', () => {
   assert.equal(columnStatus('Em andamento'), 'doing')
   assert.equal(columnStatus('Aguardando'), 'waiting')
   assert.equal(columnStatus('Concluídas'), 'done')
+  assert.equal(columnStatus('Concluído'), 'done')
   assert.equal(columnStatus('Revisão'), null)
 })
 
-test('columns are the H2 sections, without the archive', () => {
+test('columns are the H2 sections when present, or virtual status columns when flat', () => {
   assert.deepEqual(
     boardColumns(NOTE).map((column) => [
       column.title,
       column.status,
+      column.virtual,
       column.cards.map((c) => c.text),
     ]),
     [
-      ['Fazer', 'todo', ['Tela', 'API']],
-      ['Revisão', null, []],
-      ['Feito', 'done', ['Login']],
+      ['Fazer', 'todo', false, ['Tela', 'API']],
+      ['Revisão', null, false, []],
+      ['Feito', 'done', false, ['Login']],
+    ],
+  )
+
+  const flat = '# Lista\n\n- [ ] Comprar café\n- [/] Escrever texto\n- [x] Enviar e-mail\n'
+  assert.deepEqual(
+    boardColumns(flat).map((column) => [
+      column.title,
+      column.status,
+      column.virtual,
+      column.cards.map((c) => c.text),
+    ]),
+    [
+      ['Fazer', 'todo', true, ['Comprar café']],
+      ['Fazendo', 'doing', true, ['Escrever texto']],
+      ['Esperando', 'waiting', true, []],
+      ['Concluído', 'done', true, ['Enviar e-mail']],
     ],
   )
 })
@@ -92,39 +120,94 @@ test('moving to a known column moves the block and sets the status', () => {
   }
 })
 
-test('makeTaskNote marks the note and adds the default columns when it has no sections', () => {
-  const now = new Date(2026, 10, 23)
-  assert.equal(
-    makeTaskNote('# Projeto\n\nTexto\n', { now }),
-    '---\ntipo: tarefas\ncriada: 2026-11-23\n---\n# Projeto\n\nTexto\n\n## Fazer\n\n## Fazendo\n\n## Esperando\n\n## Feito\n',
+test('materializeBoardColumns creates H2 sections without tipo: tarefas and distributes loose tasks', () => {
+  const flat = '# Projeto\n\nTexto\n\n- [ ] Um\n    - [ ] Sub\n- [/] Dois\n- [x] Três\n'
+  const result = materializeBoardColumns(flat)
+  assert.doesNotMatch(result, /tipo: tarefas/)
+  assert.match(
+    result,
+    /# Projeto\n\nTexto\n\n## Fazer\n\n- \[ \] Um\n {4}- \[ \] Sub\n\n## Fazendo\n\n- \[\/\] Dois\n\n## Esperando\n\n## Concluído\n\n- \[x\] Três\n/,
   )
-  // Existing sections are the columns; the creation date is kept.
-  const marked = makeTaskNote('---\ncriada: 2026-01-02\n---\n# P\n\n## Etapa\n', { now })
-  assert.equal(marked, '---\ncriada: 2026-01-02\ntipo: tarefas\n---\n# P\n\n## Etapa\n')
-  assert.equal(makeTaskNote(marked, { now }), marked)
+  // Existing H2 sections are left untouched.
+  assert.equal(materializeBoardColumns(NOTE), NOTE)
+  assert.equal(makeTaskNote(NOTE), NOTE)
 })
 
-test('selected tasks move to another section; only a task note changes their status', () => {
+test('selected tasks move to another section and update status without needing tipo: tarefas', () => {
   const saved = taskSettings.dates
   taskSettings.dates = false
   try {
     assert.deepEqual(sectionTitles(NOTE), ['Fazer', 'Revisão', 'Feito'])
-    // Line 7 is the subtask of "Tela", so the selection takes "Tela" whole, then "API".
-    const { body, count } = moveTasksToSection(NOTE, 7, 8, 'Feito')
+    // Line 4 is the subtask of "Tela", so the selection takes "Tela" whole, then "API".
+    const { body, count } = moveTasksToSection(NOTE, 4, 5, 'Feito')
     assert.equal(count, 2)
     assert.match(body, /## Fazer\n\n## Revisão/)
     assert.match(body, /## Feito\n- \[x\] Login\n- \[x\] Tela\n {4}- \[ \] Botão\n- \[x\] API\n/)
-    const plain = NOTE.replace('tipo: tarefas', 'tipo: nota')
-    const moved = moveTasksToSection(plain, 6, 6, 'Feito').body
-    assert.match(moved, /## Feito\n- \[x\] Login\n- \[ \] Tela\n {4}- \[ \] Botão\n/)
-    assert.equal(moveTasksToSection(NOTE, 3, 3, 'Feito').count, 0)
+    assert.equal(moveTasksToSection(NOTE, 0, 0, 'Feito').count, 0)
   } finally {
     taskSettings.dates = saved
   }
 })
 
-test('taskSummary gives the dates and the count of each column of a task note', () => {
-  const summary = taskSummary(NOTE.replace('tipo: tarefas', 'tipo: tarefas\ncriada: 2026-11-02'), 0)
+test('applyTaskStatusChange moves completed tasks with subtasks to done section and restores on reopen', () => {
+  const saved = taskSettings.dates
+  taskSettings.dates = false
+  try {
+    // Completing moves to existing ## Feito with subtasks.
+    const tela = boardColumns(NOTE)[0].cards[0]
+    const completed = applyTaskStatusChange(NOTE, tela.mark, 'done', { moveCompleted: true })
+    assert.equal(completed.moved, true)
+    assert.equal(completed.targetSection, 'Feito')
+    assert.match(completed.body, /## Feito\n- \[x\] Login\n- \[x\] Tela\n {4}- \[ \] Botão\n/)
+    assert.doesNotMatch(completed.body.split('## Feito')[0], /Tela/)
+
+    // Reopening from ## Feito moves back to ## Fazer.
+    const movedTela = boardColumns(completed.body)[2].cards[1]
+    const reopened = applyTaskStatusChange(completed.body, movedTela.mark, 'todo', {
+      moveCompleted: true,
+    })
+    assert.equal(reopened.moved, true)
+    assert.equal(reopened.targetSection, 'Fazer')
+    assert.match(reopened.body, /## Fazer\n- \[ \] API\n- \[ \] Tela\n {4}- \[ \] Botão\n/)
+
+    // When moveCompleted is false, completing updates status in place without moving.
+    const stay = applyTaskStatusChange(NOTE, tela.mark, 'done', { moveCompleted: false })
+    assert.equal(stay.moved, false)
+    assert.match(stay.body, /## Fazer\n- \[x\] Tela\n {4}- \[ \] Botão\n/)
+
+    // When note has no done section, creates ## Concluído before ## Arquivo.
+    const flat = '# Lista\n\n- [ ] Um\n- [ ] Dois\n\n## Arquivo\n\n- [x] Velha\n'
+    const firstCard = boardColumns(flat)[0].cards[0]
+    const created = applyTaskStatusChange(flat, firstCard.mark, 'done', { moveCompleted: true })
+    assert.equal(created.moved, true)
+    assert.equal(created.targetSection, 'Concluído')
+    assert.match(
+      created.body,
+      /# Lista\n\n- \[ \] Dois\n\n## Concluído\n\n- \[x\] Um\n\n## Arquivo\n\n- \[x\] Velha\n/,
+    )
+
+    // Subtasks only change their own status and never move the parent.
+    const subMark = tela.children[0].mark
+    const subChanged = applyTaskStatusChange(NOTE, subMark, 'done', { moveCompleted: true })
+    assert.equal(subChanged.moved, false)
+    assert.match(subChanged.body, /## Fazer\n- \[ \] Tela\n {4}- \[x\] Botão\n/)
+  } finally {
+    taskSettings.dates = saved
+  }
+})
+
+test('applyTaskStatusChange syncs non-done statuses to matching H2 sections', () => {
+  const withDoing = '# P\n\n## Fazer\n\n- [ ] A\n\n## Fazendo\n\n## Esperando\n\n## Concluído\n'
+  const cardA = boardColumns(withDoing)[0].cards[0]
+  const res = applyTaskStatusChange(withDoing, cardA.mark, 'doing', { moveCompleted: true })
+  assert.equal(res.moved, true)
+  assert.equal(res.targetSection, 'Fazendo')
+  assert.match(res.body, /## Fazendo\n\n- \[\/\] A\n/)
+})
+
+test('taskSummary works for any note with tasks and returns null for notes without tasks', () => {
+  const dated = `---\ncriada: 2026-11-02\n---\n${NOTE}`
+  const summary = taskSummary(dated, 0)
   assert.equal(summary.created.getDate(), 2)
   assert.equal(summary.modified.getTime(), 0)
   assert.deepEqual(summary.columns, [
@@ -133,5 +216,26 @@ test('taskSummary gives the dates and the count of each column of a task note', 
     { title: 'Feito', count: 1 },
   ])
   assert.equal(taskSummary(NOTE).created, null)
-  assert.equal(taskSummary('# Nota\n'), null)
+  assert.equal(taskSummary('# Nota\n\nSó texto\n'), null)
+  const flatSummary = taskSummary('# Lista\n\n- [ ] Um\n- [x] Dois\n', 0)
+  assert.deepEqual(flatSummary.columns, [
+    { title: 'Fazer', count: 1 },
+    { title: 'Concluído', count: 1 },
+  ])
+})
+
+test('addBoardColumn, renameBoardColumn and reorderBoardColumns edit H2 sections safely', () => {
+  const added = addBoardColumn(NOTE, 'Revisão final')
+  assert.match(added, /## Feito\n- \[x\] Login\n\n## Revisão final\n\n## Arquivo\n/)
+  assert.equal(addBoardColumn(NOTE, 'Fazer'), NOTE)
+  assert.equal(addBoardColumn(NOTE, 'Arquivo'), NOTE)
+
+  const renamed = renameBoardColumn(NOTE, 'Revisão', 'QA')
+  assert.match(renamed, /## QA\n\n## Feito/)
+  assert.equal(renameBoardColumn(NOTE, 'Revisão', 'Fazer'), NOTE)
+
+  const reordered = reorderBoardColumns(NOTE, 'Feito', 'Fazer')
+  assert.deepEqual(sectionTitles(reordered), ['Feito', 'Fazer', 'Revisão'])
+  assert.match(reordered, /## Feito\n- \[x\] Login\n\n## Fazer\n- \[ \] Tela/)
+  assert.match(reordered, /## Arquivo\n- \[x\] Velha\n$/)
 })

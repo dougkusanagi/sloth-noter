@@ -35,7 +35,10 @@ function errorMessage(code) {
     'forbidden',
     'offline',
     'unauthorized',
+    'not_found',
+    'http_404',
   ])
+  if (code === 'http_404') code = 'not_found'
   return t(known.has(code) ? `spaces.error.${code}` : 'spaces.error.failed')
 }
 
@@ -56,6 +59,30 @@ export function SpacesPanel({ sync }) {
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState('editor')
   const [busyId, setBusyId] = useState(null)
+  const [hasKeys, setHasKeys] = useState(() => Boolean(sync?.accountKeys?.()?.publicKey))
+  const [password, setPassword] = useState('')
+  const [activating, setActivating] = useState(false)
+
+  async function handleActivate(event) {
+    event.preventDefault()
+    if (!password) return
+    setActivating(true)
+    setError('')
+    try {
+      await sync.activateSpaceKeys(password)
+      setPassword('')
+      setHasKeys(true)
+      await refresh()
+    } catch (err) {
+      setError(
+        err?.code === 'invalid_login'
+          ? t('spaces.error.invalid_password')
+          : errorMessage(err?.code),
+      )
+    } finally {
+      setActivating(false)
+    }
+  }
 
   const refresh = useCallback(async () => {
     const client = sync?.spacesClient?.()
@@ -340,21 +367,50 @@ export function SpacesPanel({ sync }) {
         </div>
       )}
 
-      <form className="spaces-create-form" onSubmit={handleCreate}>
-        <input
-          type="text"
-          className="spaces-input"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder={t('spaces.newPlaceholder')}
-          maxLength={80}
-          aria-label={t('spaces.newPlaceholder')}
-        />
-        <button type="submit" className="button button-primary" disabled={creating || !newName.trim()}>
-          <Plus size={15} aria-hidden="true" />
-          <span>{t('spaces.create')}</span>
-        </button>
-      </form>
+      {!hasKeys ? (
+        <form className="spaces-activate-form" onSubmit={handleActivate}>
+          <p className="spaces-hint">{t('spaces.activate.hint')}</p>
+          <div className="spaces-create-form">
+            <input
+              type="password"
+              className="spaces-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={t('spaces.activate.password')}
+              aria-label={t('spaces.activate.password')}
+              autoComplete="current-password"
+            />
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={activating || !password}
+            >
+              <Check size={15} aria-hidden="true" />
+              <span>{activating ? t('spaces.activate.busy') : t('spaces.activate.submit')}</span>
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form className="spaces-create-form" onSubmit={handleCreate}>
+          <input
+            type="text"
+            className="spaces-input"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder={t('spaces.newPlaceholder')}
+            maxLength={80}
+            aria-label={t('spaces.newPlaceholder')}
+          />
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={creating || !newName.trim()}
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span>{t('spaces.create')}</span>
+          </button>
+        </form>
+      )}
 
       {spaces.length === 0 ? (
         <p className="spaces-empty">{t('spaces.empty')}</p>
@@ -373,7 +429,10 @@ export function SpacesPanel({ sync }) {
                         {roleLabel(space.role)}
                       </span>
                       <span>
-                        {space.memberCount} {space.memberCount === 1 ? t('spaces.memberSingular') : t('spaces.memberPlural')}
+                        {space.memberCount}{' '}
+                        {space.memberCount === 1
+                          ? t('spaces.memberSingular')
+                          : t('spaces.memberPlural')}
                       </span>
                     </span>
                   </div>
@@ -419,8 +478,8 @@ export function SpacesPanel({ sync }) {
                                       label={t('spaces.roleLabel')}
                                       value={m.role}
                                       options={ROLE_OPTIONS.map((opt) => ({
-                                        value: opt.value,
-                                        label: t(opt.label),
+                                        id: opt.value,
+                                        text: t(opt.label),
                                       }))}
                                       onChange={(role) =>
                                         void handleRoleChange(space.id, m.accountId, role)
@@ -467,8 +526,8 @@ export function SpacesPanel({ sync }) {
                             label={t('spaces.roleLabel')}
                             value={inviteRole}
                             options={ROLE_OPTIONS.map((opt) => ({
-                              value: opt.value,
-                              label: t(opt.label),
+                              id: opt.value,
+                              text: t(opt.label),
                             }))}
                             onChange={setInviteRole}
                           />

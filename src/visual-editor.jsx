@@ -25,9 +25,10 @@ import { clipboardAction } from './clipboard-actions.js'
 import { ImageInsert } from './components/image-insert.jsx'
 import { ensureTitle, mandatoryTitle, navigateTitle, skipHiddenProperties } from './title.js'
 import { inlineSyntax } from './live-markdown.js'
-import { TASK_STATUSES, taskSettings, taskStatusChanges } from './tasks.js'
+import { TASK_STATUSES } from './tasks.js'
 import {
   activeNoteId,
+  dispatchTaskStatus,
   emptyBodyLine,
   emptyNoteBody,
   liveMarkdown,
@@ -56,10 +57,13 @@ import { blockHandle, openBlockMenu } from './editor/block-handle.js'
 import { SHORTCUT_ACTIONS, shortcutKeys } from './shortcut-registry.js'
 import { OPEN_INSERT_EVENT } from './editor/block-actions.js'
 import {
+  androidShiftEnter,
+  breakLine,
   continueList,
   historyKeys,
   indentList,
   moveList,
+  navigateEmptyTask,
   navigateToFence,
   wrapSelectedText,
 } from './editor/keys.js'
@@ -68,17 +72,22 @@ import { currentLanguage, t } from './i18n.js'
 import { documentChanges } from './search-scope.js'
 import { openTaskMenu } from './editor/task-menu.js'
 import { taskSummaryLine } from './editor/task-summary.js'
-import { moveTasksToSection, sectionTitles } from './task-note.js'
+import { EMPTY_TASK_FILTER, setTaskFilter, taskFilterField } from './editor/task-filter.js'
+import { hasTasks, moveTasksToSection, sectionTitles } from './task-note.js'
 import { flushSync } from 'react-dom'
 import { Annotation, Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { defaultKeymap, history } from '@codemirror/commands'
 import { EditorView, keymap, drawSelection } from '@codemirror/view'
+import { webkitTailGuard } from './editor/webkit-tail.js'
 import { activeFormats, formatSelection, selectionInCode } from './format-selection.js'
 import { blockEdit } from './insert-block.js'
 import { fencedPasteInEmptyBlock } from './fenced-paste.js'
 import { markdownTree, walk } from './markdown-model.js'
 import {
+  CalendarClock,
   CodeXml,
+  EyeOff,
+  Search,
   ImagePlus,
   Heading2,
   List,
@@ -390,6 +399,28 @@ export function VisualEditor({
     turnBlocksInto(view, selectedBlocks(view), kind)
   }
 
+  // The rendered Y where the "/" tip sits on an empty note (1 line or 2+ empty lines),
+  // so pressing Enter after the title keeps both the tip and the starter templates in place.
+  function emptyNoteTipTop(view, titleLine) {
+    const doc = view.state.doc
+    if (doc.lines === titleLine) {
+      const title = view.coordsAtPos(doc.line(titleLine).from)
+      if (!title) return null
+      const subtitleRect = view.dom.querySelector('.cm-empty-body-after')?.getBoundingClientRect()
+      return subtitleRect
+        ? subtitleRect.bottom
+        : title.top + view.lineBlockAt(doc.line(titleLine).from).height + 28
+    }
+    const description = doc.line(titleLine + 1)
+    const descriptionElement = view.contentDOM.querySelector('.cm-empty-body')
+    const next = descriptionElement?.nextElementSibling
+    const boundary = next?.classList.contains('cm-block-gap') ? next : descriptionElement
+    return (
+      boundary?.getBoundingClientRect().bottom ??
+      lineTop(view, description) + view.lineBlockAt(description.from).height
+    )
+  }
+
   // On a note with only its title, the templates are offered below the "/" tip.
   function positionStarters(view) {
     view.requestMeasure({
@@ -405,13 +436,13 @@ export function VisualEditor({
           return null
         const titleLine = titleLineNumber(doc)
         const title = view.coordsAtPos(doc.line(titleLine).from)
-        const last = view.coordsAtPos(doc.line(Math.min(doc.lines, titleLine + 1)).from)
-        if (!title || !last || title.top < 0 || title.top > window.innerHeight) return null
+        const tipTop = emptyNoteTipTop(view, titleLine)
+        if (!title || tipTop === null || title.top < 0 || title.top > window.innerHeight)
+          return null
         const content = view.contentDOM.getBoundingClientRect()
-        const lastBlock = view.lineBlockAt(doc.line(Math.min(doc.lines, titleLine + 1)).from)
         return {
           x: title.left,
-          y: last.top + lastBlock.height + 72,
+          y: tipTop + 44,
           width: Math.max(0, content.right - title.left),
         }
       },
@@ -483,14 +514,10 @@ export function VisualEditor({
         const titleLine = titleLineNumber(view.state.doc)
         if (line.number <= titleLine + 1 && line.number >= titleLine && emptyNoteBody(view.state)) {
           const title = view.coordsAtPos(view.state.doc.line(titleLine).from)
+          const y = emptyNoteTipTop(view, titleLine)
           if (view.state.doc.lines === titleLine) {
-            if (!title || title.top < 46 || title.bottom > window.innerHeight) return null
-            const subtitleRect = view.dom
-              .querySelector('.cm-empty-body-after')
-              ?.getBoundingClientRect()
-            const y = subtitleRect
-              ? subtitleRect.bottom
-              : title.top + view.lineBlockAt(view.state.doc.line(titleLine).from).height + 28
+            if (!title || y === null || title.top < 46 || title.bottom > window.innerHeight)
+              return null
             return {
               from: view.state.doc.line(titleLine).to,
               x: title.left + 4,
@@ -498,16 +525,16 @@ export function VisualEditor({
               emptyNote: true,
             }
           }
-          const subtitle = view.coordsAtPos(view.state.doc.line(2).from)
-          if (!subtitle || subtitle.top < 46 || subtitle.bottom > window.innerHeight) return null
+          const description = view.state.doc.line(titleLine + 1)
+          const subtitle = view.coordsAtPos(description.from)
+          if (!subtitle || y === null || subtitle.top < 46 || subtitle.bottom > window.innerHeight)
+            return null
           const x = title?.left ?? subtitle.left
           return {
-            from: view.state.doc.line(2).from,
+            from: description.from,
             x: x + 4,
             // Exactly where the next line starts, so Enter does not move the tip.
-            y:
-              lineTop(view, view.state.doc.line(2)) +
-              view.lineBlockAt(view.state.doc.line(2).from).height,
+            y,
             emptyNote: true,
           }
         }
@@ -698,6 +725,8 @@ export function VisualEditor({
       skipHiddenProperties,
       hiddenCover,
       taskSummaryLine,
+      taskFilterField,
+      androidShiftEnter,
       keymap.of([
         ...TASK_STATUSES.map((status, index) => ({
           key: 'Alt-' + (index + 1),
@@ -705,8 +734,7 @@ export function VisualEditor({
             const line = view.state.doc.lineAt(view.state.selection.main.head)
             if (!/^\s*(?:[-*+]|\d+[.)])\s+\[/.test(line.text)) return false
             const mark = line.from + line.text.indexOf('[') + 1
-            const changes = taskStatusChanges(view.state.doc.toString(), mark, status, taskSettings)
-            if (changes.length) view.dispatch({ changes, userEvent: 'tarefa' })
+            dispatchTaskStatus(view, mark, status)
             return true
           },
         })),
@@ -824,6 +852,9 @@ export function VisualEditor({
         { key: 'Backspace', run: (view) => moveTable(view, 'backspace') },
         { key: 'Delete', run: (view) => moveTable(view, 'delete') },
         { key: 'Enter', run: continueList },
+        { key: 'Shift-Enter', run: breakLine },
+        { key: 'ArrowDown', run: (view) => navigateEmptyTask(view, 1) },
+        { key: 'ArrowUp', run: (view) => navigateEmptyTask(view, -1) },
         { key: 'ArrowDown', run: (view) => navigateToFence(view, 1) },
         { key: 'ArrowUp', run: (view) => navigateToFence(view, -1) },
         // Ctrl+I is italic here, not "select parent syntax".
@@ -1178,6 +1209,7 @@ export function VisualEditor({
           ),
           staticDocument.of(bundled),
           mandatoryTitle,
+          webkitTailGuard,
           autoPairs,
           history(),
           drawSelection(),
@@ -1441,6 +1473,19 @@ export function VisualEditor({
     })
   }, [notes, noteId, hideProperties])
 
+  const [taskFilter, setTaskFilterState] = useState(EMPTY_TASK_FILTER)
+  const noteHasTasks = !sourceMode && hasTasks(body)
+
+  useEffect(() => {
+    setTaskFilterState(EMPTY_TASK_FILTER)
+  }, [noteId])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || sourceMode) return
+    view.dispatch({ effects: setTaskFilter.of(taskFilter) })
+  }, [taskFilter, sourceMode])
+
   const filteredGroups = filterBlockGroups(blockQuery)
   return (
     <div
@@ -1448,6 +1493,44 @@ export function VisualEditor({
       data-wrap-page={wrapPage}
       ref={host}
     >
+      {noteHasTasks && (
+        <div
+          className="editor-task-filters"
+          role="region"
+          aria-label={t('tasks.filterPlaceholder')}
+        >
+          <label className="board-filter-search">
+            <Search size={13} aria-hidden="true" />
+            <input
+              type="search"
+              value={taskFilter.query}
+              placeholder={t('tasks.filterPlaceholder')}
+              aria-label={t('tasks.filterPlaceholder')}
+              onChange={(event) =>
+                setTaskFilterState((prev) => ({ ...prev, query: event.target.value }))
+              }
+            />
+          </label>
+          <button
+            type="button"
+            className="board-filter-chip"
+            aria-pressed={taskFilter.onlyDue}
+            onClick={() => setTaskFilterState((prev) => ({ ...prev, onlyDue: !prev.onlyDue }))}
+          >
+            <CalendarClock size={13} aria-hidden="true" />
+            {t('board.filterDue')}
+          </button>
+          <button
+            type="button"
+            className="board-filter-chip"
+            aria-pressed={taskFilter.hideDone}
+            onClick={() => setTaskFilterState((prev) => ({ ...prev, hideDone: !prev.hideDone }))}
+          >
+            <EyeOff size={13} aria-hidden="true" />
+            {t('board.filterHideDone')}
+          </button>
+        </div>
+      )}
       {outline && !sourceMode && (
         // The dock sticks below the header, so the outline stays in view while the note scrolls.
         <div className="document-outline-dock">

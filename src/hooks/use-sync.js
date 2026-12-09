@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createClient } from '../sync/client.js'
+import { SyncError, createClient } from '../sync/client.js'
 import { createSpacesClient } from '../sync/spaces.js'
 import { runSync, previewFirstSync } from '../sync/engine.js'
-import { recoverAccount, signIn, signOut, signUp } from '../sync/account.js'
+import {
+  createAdminInvite,
+  fetchAccountProfile,
+  fetchAdminOverview,
+  recoverAccount,
+  revokeAccountSessions,
+  revokeAdminInvite,
+  signIn,
+  signOut,
+  signUp,
+  updateAdminSettings,
+} from '../sync/account.js'
 import { applySync, localNotes, syncState } from '../sync/document.js'
 import { platformVault, probeVault, readSyncSecrets, writeSyncSecrets } from '../sync/vault.js'
 import { t } from '../i18n.js'
@@ -132,11 +143,15 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     }
   }, [run])
 
+  const [syncConfig, setSyncConfig] = useState({ debounceMs: AFTER_EDIT, pollMs: INTERVAL })
+  const syncConfigRef = useRef(syncConfig)
+  syncConfigRef.current = syncConfig
+
   useEffect(() => {
     if (status.state !== 'idle' && status.state !== 'error') return
-    const timer = setInterval(() => void run({ auto: true }), INTERVAL)
+    const timer = setInterval(() => void run({ auto: true }), syncConfig.pollMs)
     return () => clearInterval(timer)
-  }, [run, status.state])
+  }, [run, status.state, syncConfig.pollMs])
 
   // Sync when returning to foreground AND flush when leaving/hiding the app.
   useEffect(() => {
@@ -153,13 +168,41 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     }
   }, [run])
 
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    const saved = secrets.current
+    if (!status.account?.email || !saved?.server || !saved?.token) {
+      setIsAdmin(false)
+      return
+    }
+    let cancelled = false
+    void fetchAccountProfile({ server: saved.server, token: saved.token }).then((profile) => {
+      if (cancelled) return
+      setIsAdmin(Boolean(profile?.isAdmin))
+      if (profile?.syncConfig) {
+        setSyncConfig({
+          debounceMs: Number(profile.syncConfig.debounceMs) || AFTER_EDIT,
+          pollMs: Number(profile.syncConfig.pollMs) || INTERVAL,
+        })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [status.server, status.account?.email])
+
   return {
     status,
+    isAdmin,
     run,
     /** Call when notes change; syncs once things are quiet for a while. */
     scheduleAfterEdit: useCallback(() => {
       clearTimeout(live.current.timer)
-      live.current.timer = setTimeout(() => void run({ auto: true }), AFTER_EDIT)
+      live.current.timer = setTimeout(
+        () => void run({ auto: true }),
+        syncConfigRef.current.debounceMs,
+      )
     }, [run]),
     invoke,
     /** Account calls (ADR 0024). Each returns a session; nothing is saved yet. */
@@ -201,6 +244,19 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       if (!saved?.server || !saved?.token || !saved?.email) return null
       return createSpacesClient({ server: saved.server, token: saved.token })
     },
+    /** Returns an admin API client when signed in with an account, or null. */
+    adminClient() {
+      const saved = secrets.current
+      if (!saved?.server || !saved?.token || !saved?.email) return null
+      const auth = { server: saved.server, token: saved.token }
+      return {
+        overview: () => fetchAdminOverview(auth),
+        createInvite: (label) => createAdminInvite({ ...auth, label }),
+        revokeInvite: (hash) => revokeAdminInvite({ ...auth, hash }),
+        revokeAccountSessions: (accountId) => revokeAccountSessions({ ...auth, accountId }),
+        updateSettings: (settings) => updateAdminSettings({ ...auth, settings }),
+      }
+    },
     /** Returns the account's ECDH P-256 key pair when available, or null. */
     accountKeys() {
       const saved = secrets.current
@@ -220,13 +276,31 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
         key: saved.key,
         email: saved.email ?? '',
         name: saved.name ?? '',
+        ...(saved.publicKey && saved.privateKey
+          ? { publicKey: saved.publicKey, privateKey: saved.privateKey }
+          : {}),
       }
     },
+    /** Signs in again with the password to create or recover the shared-space keys. */
+    async activateSpaceKeys(password) {
+      const saved = secrets.current
+      if (!saved?.server || !saved?.email) throw new SyncError('unauthorized')
+      const result = await signIn({ server: saved.server, email: saved.email, password })
+      if (!result.publicKey || !result.privateKey) throw new SyncError('not_found')
+      await this.connect({ server: saved.server, ...result })
+    },
     /** Connects directly using credentials decoded from a pairing QR code. */
-    async connectFromPairing({ server, token, key, email, name }) {
+    async connectFromPairing({ server, token, key, email, name, publicKey, privateKey }) {
       const keyBytes = typeof key === 'string' ? fromBase64(key) : key
       const previous = secrets.current
-      const value = { server, token, key: toBase64(keyBytes), email, name }
+      const value = {
+        server,
+        token,
+        key: toBase64(keyBytes),
+        email,
+        name,
+        ...(publicKey && typeof privateKey === 'string' ? { publicKey, privateKey } : {}),
+      }
       await writeSyncSecrets(vault.current, value)
       secrets.current = value
       retryUntil.current = 0

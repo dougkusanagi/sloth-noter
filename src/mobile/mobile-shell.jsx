@@ -8,7 +8,6 @@ import { noteCover } from '../note-cover.js'
 import {
   applyNoteCover,
   setNoteBoardView,
-  setNoteGroupDocument,
   toggleNoteWrap,
   togglePinnedNote,
 } from '../document-mutations.js'
@@ -39,6 +38,7 @@ import {
   FileInput,
   FileOutput,
   FilePlus,
+  Plus,
   FileText,
   Folder,
   Info,
@@ -72,11 +72,18 @@ import {
   X,
   Zap,
   GripVertical,
+  Circle,
+  CircleCheck,
+  RotateCcw,
+  FolderInput,
+  FolderPlus,
+  PinOff,
 } from 'lucide-react'
 import { redo, undo } from '@codemirror/commands'
 import { Toaster, toast } from 'sonner'
 import { useNotesStore } from '../hooks/use-notes-store.js'
 import { usePrefs } from '../hooks/use-prefs.js'
+import { useImageImport } from '../hooks/use-image-import.js'
 import { friendlyError } from '../errors.js'
 import { protectPendingSaves } from '../save-lifecycle.js'
 import { ReadingFind } from './reading-find.jsx'
@@ -94,13 +101,7 @@ import { EditorView } from '@codemirror/view'
 import { displayName, notePreview } from '../note-title.js'
 import { compareNoteSearch, noteSearchResult } from '../note-search.js'
 import { findNote, wikiParts } from '../markdown-model.js'
-import {
-  moveToTrash,
-  nameFromHeading,
-  purgeFromTrash,
-  reconcileHeadingNames,
-  restoreFromTrash,
-} from '../notes.js'
+import { moveToTrash, purgeFromTrash, reconcileHeadingNames, restoreFromTrash } from '../notes.js'
 import {
   clearImageCache,
   importImage,
@@ -121,12 +122,13 @@ import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
-import { TrashLibrary } from '../components/trash-library.jsx'
+import { AndroidUpdateRow } from './android-update-row.jsx'
+import { relativeTime } from '../components/trash-library.jsx'
 import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.js'
 import { ensureDocumentTitles } from '../title.js'
 import { GuideLibrary, guideDocument, guideTarget } from '../components/guide-library.jsx'
 import { LANGUAGES, currentLanguage, t } from '../i18n.js'
-import { isTaskNote, makeTaskNote } from '../task-note.js'
+import { hasTasks, materializeBoardColumns } from '../task-note.js'
 import { setOwnTemplates, setTemplateProfile } from '../templates.js'
 import { PropertiesDock } from '../components/properties-panel.jsx'
 import { frontmatterEnd } from '../frontmatter.js'
@@ -136,7 +138,17 @@ import { useSystemBars } from './use-system-bars.js'
 import { useNativeActions } from './use-native-actions.js'
 import { canShareFile, shareFile } from './share.js'
 import { useNavigation } from './use-navigation.js'
-import { newMobileNote, renameMobileNote, updateMobileNote } from './note-actions.js'
+import {
+  groupMobileNotes,
+  importMobileNote,
+  newMobileNote,
+  openExternalMobileNote,
+  pinMobileNotes,
+  restoreMobileNotes,
+  trashMobileNotes,
+  renameMobileNote,
+  updateMobileNote,
+} from './note-actions.js'
 import { BlockReorder } from './block-reorder.jsx'
 import { SwipeNoteRow } from './swipe-note-row.jsx'
 import { shareAndroidText } from './share.js'
@@ -211,7 +223,8 @@ export function MobileShell() {
 function MobileWorkspace({ persistence, loaded, onReload }) {
   const [rename, setRename] = useState(null)
   const [renameError, setRenameError] = useState('')
-  const [purgeId, setPurgeId] = useState(null)
+  // Notes in the Trash waiting for the delete-forever confirmation.
+  const [purgeIds, setPurgeIds] = useState([])
   const [trashEmpty, setTrashEmpty] = useState(false)
   const [reviewingConflictId, setReviewingConflictId] = useState(null)
   const [backupCandidate, setBackupCandidate] = useState(null)
@@ -245,11 +258,25 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     press.current = null
   }
   useEffect(() => () => clearTimeout(press.current?.timer), [])
+  // The heading ruler shows only while the note scrolls, like Android's fast scroller.
+  const [rulerVisible, setRulerVisible] = useState(false)
+  const rulerTimer = useRef(null)
+  function showRuler() {
+    setRulerVisible(true)
+    clearTimeout(rulerTimer.current)
+    rulerTimer.current = setTimeout(() => setRulerVisible(false), 1500)
+  }
+  useEffect(() => () => clearTimeout(rulerTimer.current), [])
+  // Notes selected in the list (long press starts it). null: the list is not selecting.
+  const [selectedIds, setSelectedIds] = useState(null)
+  const selectingRef = useRef(false)
+  selectingRef.current = selectedIds !== null
   const [warning, setWarning] = useState('')
   const store = useNotesStore({ persistence, loaded, mode: 'visual', onHistoryWarning: setWarning })
   const { data, current, commit, writer, saving, error, blocked } = store
   const { prefs, updatePrefs: savePrefs } = usePrefs({ data, current, commit })
   taskSettings.dates = prefs.taskDates !== false
+  taskSettings.moveCompleted = prefs.moveCompletedTasks !== false
   setOwnTemplates(data.notes, prefs.templateNotes, t('templates.own'))
   const sync = useSync({
     current,
@@ -340,7 +367,14 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     view.focus()
   }
   const [showDone, setShowDone] = useState(false)
-  const [imageBusy, setImageBusy] = useState(false)
+  const { imageBusy, setImageBusy, importImages } = useImageImport({
+    blocked,
+    current,
+    commit,
+    invoke: persistence.invoke,
+    insertMarkdown: insertImageMarkdown,
+    onError: (cause) => toast.error(t('images.importFailed', { error: friendlyError(cause) })),
+  })
   const [imagesFilter, setImagesFilter] = useState('all')
   const [selectedImage, setSelectedImage] = useState(null)
   const [pendingInsertImage, setPendingInsertImage] = useState(null)
@@ -367,8 +401,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   const savingRef = useRef(saving)
   savingRef.current = saving
   useEffect(() => {
-    window.SlothSystem?.setBackEnabled?.(backEnabled(state, { saving, error: Boolean(error) }))
-  }, [state, saving, error])
+    window.SlothSystem?.setBackEnabled?.(
+      backEnabled(state, { saving, error: Boolean(error), selecting: selectedIds !== null }),
+    )
+  }, [state, saving, error, selectedIds])
   useEffect(() => {
     if (!window.SlothShare?.finishActivity) return
     const handleBack = createMobileBack({
@@ -385,6 +421,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       finish: () => window.SlothShare.finishActivity(),
       onPending: () => toast(t('mobile.exitPending'), { id: 'mobile-exit' }),
       onFailed: () => toast.error(t('mobile.exitFailed'), { id: 'mobile-exit' }),
+      dismiss: () => {
+        if (!selectingRef.current) return false
+        setSelectedIds(null)
+        return true
+      },
     })
     const guardedBack = () => (transferPending.current ? true : handleBack())
     window.__slothMobileBack = guardedBack
@@ -470,7 +511,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     const previous = document.activeElement
     if (!hadLayer.current) focusAfterClose.current = previous
     hadLayer.current = true
-    if (layer.name === 'dialog')
+    if (layer.name === 'dialog' || layer.name === 'folder')
       (dialog.current?.querySelector('input') ?? dialog.current?.querySelector('button'))?.focus()
     else if (
       hadLayer.current &&
@@ -603,6 +644,23 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     commit(next)
     openNote(next.activeId, true)
   }
+  function openNewFolder() {
+    if (blocked) return
+    setRename('')
+    setRenameError('')
+    dispatch({ type: 'layer', route: { name: 'folder' } })
+  }
+  function createFolder(value) {
+    const name = value.trim()
+    if (!name) return setRenameError(t('mobile.folderNameRequired'))
+    const doc = current.current
+    const list = Array.isArray(doc.groups) ? doc.groups : []
+    if (list.some((g) => g.toLocaleLowerCase() === name.toLocaleLowerCase()))
+      return setRenameError(t('mobile.folderExists'))
+    commit({ ...doc, groups: [name, ...list] })
+    back()
+    toast(t('mobile.folderCreated', { name }))
+  }
   function openGuide(id = 'start') {
     dispatch({ type: 'push', route: { name: 'guide', id } })
   }
@@ -620,21 +678,46 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     openNote(created.activeId, false)
     toast(t('mobile.sharedSaved'))
   }
+  // A file opened from another app. "Open with" edits the file in place, like the desktop
+  // (ADR 0055); a shared file, or one Android only lets the app read, becomes a copy.
   function receiveOpenedFile(payload) {
     if (!payload || blocked) return
-    let body = ''
-    if (typeof payload === 'string') {
-      try {
-        const parsed = JSON.parse(payload)
-        body = typeof parsed?.text === 'string' ? parsed.text : payload
-      } catch {
-        body = payload
-      }
-    } else if (typeof payload?.text === 'string') {
-      body = payload.text
+    let opened = null
+    try {
+      opened = typeof payload === 'string' ? JSON.parse(payload) : payload
+    } catch {
+      opened = null
     }
-    if (!body || body.length > 1_000_000) return
-    receiveSharedText(body)
+    if (typeof opened?.text !== 'string') {
+      const reason = {
+        'too-large': t('external.androidTooLarge'),
+        encoding: t('external.androidEncoding'),
+        missing: t('external.androidMissing'),
+        permission: t('external.androidPermission'),
+      }[opened?.error]
+      toast.error(t('external.androidOpenFailed', { reason: reason ?? '' }).trim())
+      return
+    }
+    const inPlace = typeof opened.uri === 'string' && opened.writable === true
+    const next = inPlace
+      ? openExternalMobileNote(current.current, {
+          name: opened.name,
+          uri: opened.uri,
+          text: opened.text,
+        })
+      : importMobileNote(current.current, opened.name, opened.text)
+    commit(next)
+    openNote(next.activeId, false)
+    if (inPlace) toast.success(t('external.androidOpened'))
+    else toast(t(opened.uri ? 'external.androidCopied' : 'mobile.noteImported'))
+  }
+  /** Copies a file opened in place into the notes; the original stays where it is. */
+  function copyExternalToNotes(note) {
+    if (!note?.external || blocked) return
+    const next = importMobileNote(current.current, note.name, note.body)
+    commit(next)
+    openNote(next.activeId, false)
+    toast.success(t('mobile.noteImported'))
   }
   const pendingBusy = useRef(false)
   const [notesRoleState, setNotesRoleState] = useState(
@@ -837,23 +920,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     return { from: from + insert.length, to: from + insert.length }
   }
   async function addMobileImages(files, point) {
-    if (imageBusy || blocked || !active) return
-    const noteId = active.id
-    setImageBusy(true)
-    try {
-      for (const file of files) {
-        const src = await importImage(file, persistence.invoke)
-        commit({
-          ...current.current,
-          assets: [...(current.current.assets ?? []), { name: file.name, src }],
-        })
-        point = insertImageMarkdown(markdownImage(file.name, src), point, noteId)
-      }
-    } catch (cause) {
-      toast.error(t('images.importFailed', { error: friendlyError(cause) }))
-    } finally {
-      setImageBusy(false)
-    }
+    if (!active) return
+    await importImages(files, point, active.id)
   }
   function searchNotes(term) {
     if (content.current) content.current.scrollTop = 0
@@ -983,6 +1051,113 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       )
     })
   const looseResults = results.filter(({ note }) => !groupOf(note))
+  // Ids that still exist: a sync or another action may remove a selected note.
+  // The selection belongs to the list it started in: the notes or the Trash.
+  const inTrash = route.name === 'trash'
+  const trashShown = [...data.trash].sort((a, b) => b.deletedAt - a.deletedAt)
+  const selectableIds = inTrash
+    ? trashShown.map((entry) => entry.note.id)
+    : results.map(({ note }) => note.id)
+  const selection = (selectedIds ?? []).filter((id) => selectableIds.includes(id))
+  const selecting = selectedIds !== null && (route.name === 'notes' || inTrash) && !blocked
+  const selectionRoute = useRef(route.name)
+  useEffect(() => {
+    if (selectionRoute.current !== route.name || blocked) setSelectedIds(null)
+    selectionRoute.current = route.name
+  }, [route.name, blocked])
+  function toggleSelected(id) {
+    setSelectedIds((ids) => {
+      const list = ids ?? []
+      const next = list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
+      return next.length ? next : null
+    })
+  }
+  // Tap runs `onTap`; a long press starts the selection (or adds to it). Movement cancels.
+  function pressProps(id, onTap) {
+    return {
+      onPointerDown: (event) => {
+        if (!event.isPrimary || event.button !== 0) return
+        cancelPress()
+        suppressClick.current = false
+        const target = event.currentTarget
+        press.current = {
+          x: event.clientX,
+          y: event.clientY,
+          timer: setTimeout(() => {
+            suppressClick.current = true
+            target.focus({ preventScroll: true })
+            triggerHaptic('threshold')
+            if (selectingRef.current) toggleSelected(id)
+            else setSelectedIds([id])
+          }, 550),
+        }
+      },
+      onPointerMove: (event) => {
+        if (
+          press.current &&
+          Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10
+        )
+          cancelPress()
+      },
+      onPointerUp: cancelPress,
+      onPointerCancel: cancelPress,
+      onContextMenu: (event) => event.preventDefault(),
+      onClick: () => {
+        if (suppressClick.current) {
+          suppressClick.current = false
+          return
+        }
+        if (selectingRef.current) toggleSelected(id)
+        else onTap()
+      },
+    }
+  }
+  function restoreTrashed(ids) {
+    if (blocked || !ids.length) return
+    commit(ids.reduce((doc, id) => restoreFromTrash(doc, id), current.current))
+    setSelectedIds(null)
+    toast(
+      t(ids.length === 1 ? 'mobile.trashRestored.one' : 'mobile.trashRestored.other', {
+        count: ids.length,
+      }),
+    )
+  }
+  function askPurge(ids) {
+    if (blocked || !ids.length) return
+    setTrashEmpty(false)
+    setPurgeIds(ids)
+    dispatch({ type: 'layer', route: { name: 'dialog' } })
+  }
+  const allSelectionPinned =
+    selection.length > 0 && selection.every((id) => data.pinnedIds?.includes(id))
+  function pinSelection() {
+    if (blocked || !selection.length) return
+    commit(pinMobileNotes(current.current, selection, !allSelectionPinned))
+    setSelectedIds(null)
+  }
+  function trashSelection() {
+    if (blocked || !selection.length) return
+    const { document: next, ...undo } = trashMobileNotes(current.current, selection)
+    commit(next)
+    setSelectedIds(null)
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
+    toast(
+      t(
+        undo.trashed.length === 1
+          ? 'mobile.selection.trashed.one'
+          : 'mobile.selection.trashed.other',
+        {
+          count: undo.trashed.length,
+        },
+      ),
+      {
+        action: {
+          label: t('mobile.undo'),
+          onClick: () => commit(restoreMobileNotes(current.current, undo)),
+        },
+      },
+    )
+  }
   const groupedResults = groups
     .map((name) => ({ name, items: results.filter(({ note }) => groupOf(note) === name) }))
     .filter(({ items }) => !query.trim() || items.length > 0)
@@ -1020,24 +1195,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     try {
       if (!/\.(md|markdown|txt)$/i.test(file.name) || file.size > 10 * 1024 * 1024)
         throw new Error('invalid file')
-      const text = new TextDecoder('utf-8', { fatal: true })
-        .decode(await file.arrayBuffer())
-        .replace(/\r\n/g, '\n')
-      const stem =
-        file.name
-          .replace(/\.(md|markdown|txt)$/i, '')
-          .replace(/[\r\n]/g, ' ')
-          .trim() || 'Nota'
-      const body = /^#\s+\S/.test(text) ? text : `# ${stem}\n\n${text}`
-      const id = crypto.randomUUID()
-      const old = current.current
-      const note = {
-        id,
-        name: nameFromHeading(body, old.notes, id) ?? 'new note.md',
-        body,
-        revision: 0,
-      }
-      commit({ ...old, notes: [note, ...old.notes], openIds: [...old.openIds, id], activeId: id })
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      commit(importMobileNote(current.current, file.name, text))
       const failure = await writer.current.whenIdle()
       dispatch({ type: 'tab', name: 'notes' })
       if (!failure) toast.success(t('mobile.noteImported'))
@@ -1269,163 +1428,207 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           headerGesture.current = null
         }}
       >
-        {!root && (
-          <button
-            className="mobile-icon"
-            aria-label={t('mobile.back')}
-            onClick={() => {
-              if (active) restoreFocus.current = active.id
-              back()
-            }}
-          >
-            <ArrowLeft size={22} />
-          </button>
-        )}
-        <h1 ref={heading} tabIndex={-1} title={title}>
-          {root && route.name === 'notes' ? 'Sloth Note' : title}
-        </h1>
-        {root && route.name === 'notes' && (
+        {selecting ? (
           <>
             <button
               className="mobile-icon"
-              aria-label={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
-              title={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
-              aria-expanded={searchVisible}
-              onClick={() => {
-                if (searchVisible) {
-                  searchNotes('')
-                  setSearchOpen(false)
-                  setSearchFocused(false)
-                } else setSearchOpen(true)
-              }}
+              aria-label={t('mobile.selection.cancel')}
+              title={t('mobile.selection.cancel')}
+              onClick={() => setSelectedIds(null)}
             >
-              {searchVisible ? <X size={22} /> : <Search size={22} />}
+              <X size={22} />
             </button>
+            <h1 ref={heading} tabIndex={-1} aria-live="polite">
+              {t(
+                selection.length === 1
+                  ? 'mobile.selection.count.one'
+                  : 'mobile.selection.count.other',
+                { count: selection.length },
+              )}
+            </h1>
             <button
               className="mobile-icon"
-              aria-label={t('library.sort')}
-              title={t(
-                noteSort === 'alphabetical' ? 'library.sortAlphabetical' : 'library.sortRecent',
+              aria-label={t(
+                selection.length === selectableIds.length
+                  ? 'mobile.selection.none'
+                  : 'mobile.selection.all',
               )}
-              aria-pressed={noteSort === 'alphabetical'}
+              title={t(
+                selection.length === selectableIds.length
+                  ? 'mobile.selection.none'
+                  : 'mobile.selection.all',
+              )}
+              aria-pressed={selection.length === selectableIds.length}
               onClick={() =>
-                updatePrefs({ noteSort: noteSort === 'alphabetical' ? 'recent' : 'alphabetical' })
+                setSelectedIds(selection.length === selectableIds.length ? null : selectableIds)
               }
             >
-              <ArrowUpDown size={20} />
-            </button>
-            <button
-              className="mobile-icon"
-              disabled={blocked}
-              aria-label={t('menu.newNote')}
-              title={t('menu.newNote')}
-              onClick={() => createNote()}
-            >
-              <FilePlus size={22} />
+              <CheckCheck size={22} />
             </button>
           </>
-        )}
-        {root && route.name === 'tasks' && (
-          <button
-            className="mobile-icon"
-            aria-label={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-            title={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-            aria-pressed={showDone}
-            onClick={() => setShowDone(!showDone)}
-          >
-            <CheckCheck size={22} />
-          </button>
-        )}
-        {!active && !editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t('mobile.commandsTitle')}
-            title={t('mobile.commandsTitle')}
-            onClick={() => dispatch({ type: 'layer', route: { name: 'commands', prefix: '' } })}
-          >
-            <Zap size={20} aria-hidden="true" />
-          </button>
-        )}
-        {active && !(editing && sourceMode) && (
-          <DocumentOutline
-            key={active.id}
-            className="mobile-outline"
-            iconSize={22}
-            closeOnNavigate
-            body={active.body}
-            onNavigate={(anchor, line) => {
-              const view = editor.current
-              if (editing && view) {
-                view.dispatch({
-                  selection: { anchor },
-                  effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 16 }),
-                })
-                view.focus()
-                return
-              }
-              content.current
-                ?.querySelector(`[data-source-line="${line}"]`)
-                ?.scrollIntoView({ block: 'start' })
-            }}
-          />
-        )}
-        {active && (
-          <button
-            className="mobile-icon mobile-edit"
-            aria-label={t(editing ? 'mobile.done' : 'mobile.edit')}
-            title={t(editing ? 'mobile.done' : 'mobile.edit')}
-            disabled={blocked}
-            onClick={() => {
-              if (editing) {
-                editor.current?.contentDOM.blur()
-                setEditingId(null)
-              } else setEditingId(active.id)
-            }}
-          >
-            {editing ? <Check size={22} /> : <Pencil size={22} />}
-          </button>
-        )}
-        {active && editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t('find.label')}
-            title={t('find.label')}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setFindOpen((open) => !open)}
-          >
-            <ScanSearch size={20} aria-hidden="true" />
-          </button>
-        )}
-        {active && editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
-            title={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setNoteMode(active.id, !sourceMode)}
-          >
-            {sourceMode ? <FileText size={22} /> : <Code2 size={22} />}
-          </button>
-        )}
-        {active && !editing && (boardView || isTaskNote(active.body)) && (
-          <button
-            className="mobile-icon"
-            aria-label={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
-            title={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
-            aria-pressed={boardView}
-            onClick={() => setBoardView(active.id, !boardView)}
-          >
-            {boardView ? <FileText size={22} /> : <Columns3 size={22} />}
-          </button>
-        )}
-        {active && !editing && (
-          <button
-            className="mobile-icon"
-            aria-label={t('mobile.noteActions', { name: displayName(active.name) })}
-            onClick={() => dispatch({ type: 'layer', route: { name: 'sheet', id: active.id } })}
-          >
-            <MoreHorizontal size={22} />
-          </button>
+        ) : (
+          <>
+            {!root && (
+              <button
+                className="mobile-icon"
+                aria-label={t('mobile.back')}
+                onClick={() => {
+                  if (active) restoreFocus.current = active.id
+                  back()
+                }}
+              >
+                <ArrowLeft size={22} />
+              </button>
+            )}
+            <h1 ref={heading} tabIndex={-1} title={title}>
+              {root && route.name === 'notes' ? 'Sloth Note' : title}
+            </h1>
+            {root && route.name === 'notes' && (
+              <>
+                <button
+                  className="mobile-icon"
+                  aria-label={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
+                  title={t(searchVisible ? 'mobile.closeSearch' : 'mobile.search')}
+                  aria-expanded={searchVisible}
+                  onClick={() => {
+                    if (searchVisible) {
+                      searchNotes('')
+                      setSearchOpen(false)
+                      setSearchFocused(false)
+                    } else setSearchOpen(true)
+                  }}
+                >
+                  {searchVisible ? <X size={22} /> : <Search size={22} />}
+                </button>
+                <button
+                  className="mobile-icon"
+                  aria-label={t('library.sort')}
+                  title={t(
+                    noteSort === 'alphabetical' ? 'library.sortAlphabetical' : 'library.sortRecent',
+                  )}
+                  aria-pressed={noteSort === 'alphabetical'}
+                  onClick={() =>
+                    updatePrefs({
+                      noteSort: noteSort === 'alphabetical' ? 'recent' : 'alphabetical',
+                    })
+                  }
+                >
+                  <ArrowUpDown size={20} />
+                </button>
+                <button
+                  className="mobile-icon"
+                  disabled={blocked}
+                  aria-label={t('library.newFolder')}
+                  title={t('library.newFolder')}
+                  onClick={openNewFolder}
+                >
+                  <FolderPlus size={22} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            {root && route.name === 'tasks' && (
+              <button
+                className="mobile-icon"
+                aria-label={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
+                title={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
+                aria-pressed={showDone}
+                onClick={() => setShowDone(!showDone)}
+              >
+                <CheckCheck size={22} />
+              </button>
+            )}
+            {!active && !editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t('mobile.commandsTitle')}
+                title={t('mobile.commandsTitle')}
+                onClick={() => dispatch({ type: 'layer', route: { name: 'commands', prefix: '' } })}
+              >
+                <Zap size={20} aria-hidden="true" />
+              </button>
+            )}
+            {active && !(editing && sourceMode) && (
+              <DocumentOutline
+                key={active.id}
+                className="mobile-outline"
+                iconSize={22}
+                closeOnNavigate
+                body={active.body}
+                onNavigate={(anchor, line) => {
+                  const view = editor.current
+                  if (editing && view) {
+                    view.dispatch({
+                      selection: { anchor },
+                      effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 16 }),
+                    })
+                    view.focus()
+                    return
+                  }
+                  content.current
+                    ?.querySelector(`[data-source-line="${line}"]`)
+                    ?.scrollIntoView({ block: 'start' })
+                }}
+              />
+            )}
+            {active && (
+              <button
+                className="mobile-icon mobile-edit"
+                aria-label={t(editing ? 'mobile.done' : 'mobile.edit')}
+                title={t(editing ? 'mobile.done' : 'mobile.edit')}
+                disabled={blocked}
+                onClick={() => {
+                  if (editing) {
+                    editor.current?.contentDOM.blur()
+                    setEditingId(null)
+                  } else setEditingId(active.id)
+                }}
+              >
+                {editing ? <Check size={22} /> : <Pencil size={22} />}
+              </button>
+            )}
+            {active && editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t('find.label')}
+                title={t('find.label')}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setFindOpen((open) => !open)}
+              >
+                <ScanSearch size={20} aria-hidden="true" />
+              </button>
+            )}
+            {active && editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
+                title={t(sourceMode ? 'mobile.visualMode' : 'mobile.codeMode')}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setNoteMode(active.id, !sourceMode)}
+              >
+                {sourceMode ? <FileText size={22} /> : <Code2 size={22} />}
+              </button>
+            )}
+            {active && !editing && (boardView || hasTasks(active.body)) && (
+              <button
+                className="mobile-icon"
+                aria-label={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
+                title={t(boardView ? 'mobile.boardOff' : 'mobile.boardOn')}
+                aria-pressed={boardView}
+                onClick={() => setBoardView(active.id, !boardView)}
+              >
+                {boardView ? <FileText size={22} /> : <Columns3 size={22} />}
+              </button>
+            )}
+            {active && !editing && (
+              <button
+                className="mobile-icon"
+                aria-label={t('mobile.noteActions', { name: displayName(active.name) })}
+                onClick={() => dispatch({ type: 'layer', route: { name: 'sheet', id: active.id } })}
+              >
+                <MoreHorizontal size={22} />
+              </button>
+            )}
+          </>
         )}
       </header>
       {error && (
@@ -1508,6 +1711,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         ref={content}
         onScroll={(event) => {
           cancelPress()
+          showRuler()
           dispatch({ type: 'position', position: { scroll: event.currentTarget.scrollTop } })
         }}
       >
@@ -1520,57 +1724,33 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             {(() => {
               const renderNoteRow = ({ note, result }) => {
                 const pinned = Boolean(data.pinnedIds?.includes(note.id))
+                const selected = selecting && selection.includes(note.id)
                 return (
                   <SwipeNoteRow
                     key={note.id}
-                    enabled={!blocked && !layer}
+                    enabled={!blocked && !layer && !selecting}
+                    pinned={pinned}
+                    onPin={() => togglePin(note.id)}
                     onTrash={() => removeNote(note.id, false)}
                   >
-                    <div className="mobile-note-row">
+                    <div className={`mobile-note-row${selected ? ' is-selected' : ''}`}>
                       <button
                         data-note-id={note.id}
                         className="mobile-note-open"
-                        onPointerDown={(event) => {
-                          if (!event.isPrimary || event.button !== 0) return
-                          cancelPress()
-                          suppressClick.current = false
-                          const target = event.currentTarget
-                          press.current = {
-                            x: event.clientX,
-                            y: event.clientY,
-                            timer: setTimeout(() => {
-                              suppressClick.current = true
-                              target.focus({ preventScroll: true })
-                              dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
-                            }, 550),
-                          }
-                        }}
-                        onPointerMove={(event) => {
-                          if (
-                            press.current &&
-                            Math.hypot(
-                              event.clientX - press.current.x,
-                              event.clientY - press.current.y,
-                            ) > 10
-                          )
-                            cancelPress()
-                        }}
-                        onPointerUp={cancelPress}
-                        onPointerCancel={cancelPress}
-                        onContextMenu={(event) => event.preventDefault()}
-                        onClick={() => {
-                          if (suppressClick.current) {
-                            suppressClick.current = false
-                            return
-                          }
-                          openNote(note.id)
-                          if (result.matches.length && query.trim()) {
-                            setFindInitialQuery(query.trim())
-                            setFindOpen(true)
-                          }
-                        }}
+                        aria-pressed={selecting ? selected : undefined}
+                        {...pressProps(note.id, () => openNote(note.id))}
                       >
                         <span className="mobile-note-title">
+                          {selecting &&
+                            (selected ? (
+                              <CircleCheck
+                                size={18}
+                                className="mobile-note-check"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Circle size={18} className="mobile-note-check" aria-hidden="true" />
+                            ))}
                           {pinned && <Pin size={14} aria-label={t('mobile.pinned')} />}
                           {displayName(note.name)}
                           {result.matches.length > 0 && (
@@ -1596,25 +1776,29 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                           )}
                         </span>
                       </button>
-                      <button
-                        className="mobile-icon mobile-pin"
-                        aria-label={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
-                        title={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
-                        aria-pressed={pinned}
-                        disabled={blocked}
-                        onClick={() => togglePin(note.id)}
-                      >
-                        <Pin size={20} />
-                      </button>
-                      <button
-                        className="mobile-icon"
-                        aria-label={t('mobile.noteActions', { name: displayName(note.name) })}
-                        onClick={() =>
-                          dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
-                        }
-                      >
-                        <MoreHorizontal size={20} />
-                      </button>
+                      {!selecting && (
+                        <>
+                          <button
+                            className="mobile-icon mobile-pin"
+                            aria-label={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
+                            title={t(pinned ? 'mobile.unpin' : 'mobile.pin')}
+                            aria-pressed={pinned}
+                            disabled={blocked}
+                            onClick={() => togglePin(note.id)}
+                          >
+                            <Pin size={20} />
+                          </button>
+                          <button
+                            className="mobile-icon mobile-note-more"
+                            aria-label={t('mobile.noteActions', { name: displayName(note.name) })}
+                            onClick={() =>
+                              dispatch({ type: 'layer', route: { name: 'sheet', id: note.id } })
+                            }
+                          >
+                            <MoreHorizontal size={20} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </SwipeNoteRow>
                 )
@@ -1733,7 +1917,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     if (mode !== 'board') return
                     // The task template marks the note as a task note (ADR 0033).
                     const note = current.current.notes.find((item) => item.id === active.id)
-                    const next = note && makeTaskNote(note.body, { language: currentLanguage() })
+                    const next =
+                      note && materializeBoardColumns(note.body, { language: currentLanguage() })
                     if (next && next !== note.body) updateBody(next)
                     setBoardView(active.id, true)
                   }}
@@ -1842,6 +2027,22 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                         }}
                       />
                     )}
+                    {active.external && (
+                      <div className="external-bar mobile-external-bar">
+                        <span className="external-path">
+                          {t('external.androidFile', {
+                            name: active.external.label ?? active.external.path,
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={blocked}
+                          onClick={() => copyExternalToNotes(active)}
+                        >
+                          {t('external.copy')}
+                        </button>
+                      </div>
+                    )}
                     <NoteCoverBanner
                       body={active.body}
                       onChange={
@@ -1878,7 +2079,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       }}
                     />
                     <HeadingRuler
-                      headings={headingSections(active.body).filter((item) => item.level >= 2)}
+                      visible={rulerVisible}
+                      onUse={showRuler}
+                      headings={headingSections(active.body).filter((item) => item.level >= 1)}
                       onJump={(item) => {
                         const target = document.querySelector(`[data-source-line="${item.line}"]`)
                         target?.scrollIntoView?.({ block: 'start' })
@@ -2039,21 +2242,69 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           })()}
         {route.name === 'trash' && (
           <section className="mobile-trash" aria-label={t('trash.title')}>
-            {data.trash.length > 0 && (
+            {data.trash.length > 0 && !selecting && (
               <button className="mobile-trash-empty" disabled={blocked} onClick={emptyTrash}>
-                {t('trash.emptyAll')}
+                {t('mobile.trashEmptyAll')}
               </button>
             )}
-            <TrashLibrary
-              trash={data.trash}
-              query=""
-              onRestore={(id) => commit(restoreFromTrash(current.current, id))}
-              onPurge={(id) => {
-                setTrashEmpty(false)
-                setPurgeId(id)
-                dispatch({ type: 'layer', route: { name: 'dialog', id } })
-              }}
-            />
+            {trashShown.length ? (
+              <div className="mobile-notes mobile-trash-list">
+                {trashShown.map(({ note, deletedAt }) => {
+                  const selected = selecting && selection.includes(note.id)
+                  const preview = notePreview(note.body)
+                  return (
+                    <SwipeNoteRow
+                      key={note.id}
+                      enabled={!blocked && !layer && !selecting}
+                      onTrash={() => askPurge([note.id])}
+                      trashLabel={t('trash.purgeShort')}
+                      onPin={() => restoreTrashed([note.id])}
+                      pinLabel={t('trash.restore')}
+                      PinIcon={RotateCcw}
+                    >
+                      <div className={`mobile-note-row${selected ? ' is-selected' : ''}`}>
+                        <button
+                          data-trash-id={note.id}
+                          className="mobile-note-open"
+                          aria-pressed={selecting ? selected : undefined}
+                          aria-haspopup={selecting ? undefined : 'dialog'}
+                          {...pressProps(note.id, () =>
+                            dispatch({ type: 'layer', route: { name: 'trash-item', id: note.id } }),
+                          )}
+                        >
+                          <span className="mobile-note-title">
+                            {selecting &&
+                              (selected ? (
+                                <CircleCheck
+                                  size={18}
+                                  className="mobile-note-check"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Circle
+                                  size={18}
+                                  className="mobile-note-check"
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            {displayName(note.name)}
+                          </span>
+                          <span className="mobile-note-preview">
+                            {t('trash.deleted', { when: relativeTime(deletedAt) })}
+                            {preview && ` · ${preview}`}
+                          </span>
+                        </button>
+                      </div>
+                    </SwipeNoteRow>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="mobile-empty">
+                <Trash2 size={22} aria-hidden="true" />
+                <p>{t('trash.empty')}</p>
+              </div>
+            )}
           </section>
         )}
         {route.name === 'settings' && !route.id && (
@@ -2286,6 +2537,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'settings' && route.id === 'about' && (
           <section className="mobile-settings" aria-label={t('settings.about')}>
             <div className="settings-card">
+              <AndroidUpdateRow />
               <button
                 className="settings-row settings-action"
                 onClick={() => dispatch({ type: 'push', route: { name: 'changelog' } })}
@@ -2381,34 +2633,117 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         </div>
       )}
       {active && (
-        <footer className="mobile-save" role="status">
+        <footer
+          className="mobile-save"
+          role="status"
+          data-idle={!error && !blocked && !saving ? '' : undefined}
+        >
           {error || blocked ? t('mobile.notSaved') : saving ? t('save.saving') : t('mobile.saved')}
         </footer>
       )}
-      <nav className="mobile-bottom" aria-label={t('mobile.navigation')}>
-        {destinations.map(([name, Icon, label]) => (
-          <button
-            key={name}
-            aria-label={t(label)}
-            title={t(label)}
-            aria-current={route.name === name ? 'page' : undefined}
-            onClick={() => {
-              document.activeElement?.blur?.()
-              dispatch({ type: 'tab', name })
-            }}
-          >
-            <Icon size={22} aria-hidden="true" />
-          </button>
-        ))}
+      {root && route.name === 'notes' && !selecting && !editing && (
         <button
-          aria-label={t('mobile.more')}
-          aria-haspopup="dialog"
-          aria-expanded={Boolean(layer?.name === 'sheet' && !layer.id)}
-          onClick={() => dispatch({ type: 'layer', route: { name: 'sheet' } })}
+          type="button"
+          className="mobile-fab"
+          disabled={blocked}
+          aria-label={t('menu.newNote')}
+          title={t('menu.newNote')}
+          onClick={() => createNote()}
         >
-          <Menu size={22} aria-hidden="true" />
+          <Plus size={24} aria-hidden="true" />
         </button>
-      </nav>
+      )}
+      {selecting ? (
+        <nav
+          className="mobile-bottom mobile-selection-actions"
+          aria-label={t('mobile.selection.actions')}
+        >
+          {inTrash ? (
+            <>
+              <button disabled={!selection.length} onClick={() => restoreTrashed(selection)}>
+                <RotateCcw size={22} aria-hidden="true" />
+                <span>{t('trash.restore')}</span>
+              </button>
+              <button disabled={!selection.length} onClick={() => askPurge(selection)}>
+                <Trash2 size={22} aria-hidden="true" />
+                <span>{t('trash.purgeShort')}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button disabled={!selection.length} onClick={pinSelection}>
+                {allSelectionPinned ? (
+                  <PinOff size={22} aria-hidden="true" />
+                ) : (
+                  <Pin size={22} aria-hidden="true" />
+                )}
+                <span>
+                  {t(allSelectionPinned ? 'mobile.selection.unpin' : 'mobile.selection.pin')}
+                </span>
+              </button>
+              {groups.length > 0 && (
+                <button
+                  disabled={
+                    !selection.length ||
+                    selection.every((id) => data.notes.find((note) => note.id === id)?.external)
+                  }
+                  onClick={() => dispatch({ type: 'layer', route: { name: 'group' } })}
+                >
+                  <FolderInput size={22} aria-hidden="true" />
+                  <span>{t('mobile.selection.group')}</span>
+                </button>
+              )}
+              <button disabled={!selection.length} onClick={trashSelection}>
+                <Trash2 size={22} aria-hidden="true" />
+                <span>{t('mobile.selection.trash')}</span>
+              </button>
+              <button
+                disabled={selection.length !== 1}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  const id = selection[0]
+                  setSelectedIds(null)
+                  dispatch({ type: 'layer', route: { name: 'sheet', id } })
+                }}
+              >
+                <MoreHorizontal size={22} aria-hidden="true" />
+                <span>{t('mobile.selection.more')}</span>
+              </button>
+            </>
+          )}
+        </nav>
+      ) : (
+        <nav className="mobile-bottom" aria-label={t('mobile.navigation')}>
+          {destinations.map(([name, Icon, label]) => (
+            <button
+              key={name}
+              aria-label={t(label)}
+              title={t(label)}
+              aria-current={route.name === name ? 'page' : undefined}
+              onClick={() => {
+                document.activeElement?.blur?.()
+                dispatch({ type: 'tab', name })
+              }}
+            >
+              <span className="mobile-bottom-icon">
+                <Icon size={20} aria-hidden="true" />
+              </span>
+              <span className="mobile-bottom-label">{t(label)}</span>
+            </button>
+          ))}
+          <button
+            aria-label={t('mobile.more')}
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(layer?.name === 'sheet' && !layer.id)}
+            onClick={() => dispatch({ type: 'layer', route: { name: 'sheet' } })}
+          >
+            <span className="mobile-bottom-icon">
+              <Menu size={20} aria-hidden="true" />
+            </span>
+            <span className="mobile-bottom-label">{t('mobile.more').split(' ')[0]}</span>
+          </button>
+        </nav>
+      )}
 
       {layer && (
         <div
@@ -2429,17 +2764,23 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   ? t('mobile.commandsTitle')
                   : layer.name === 'cover'
                     ? t('cover.title')
-                    : layer.name === 'group'
-                      ? t('mobile.moveToGroup')
-                      : layer.name === 'info'
-                        ? t('mobile.info')
-                        : layer.name === 'sections'
-                          ? t('mobile.moveSection')
-                          : layer.name === 'reorder'
-                            ? t('mobile.reorder')
-                            : actionsNote
-                              ? t('mobile.noteActions', { name: displayName(actionsNote.name) })
-                              : t('mobile.more')
+                    : layer.name === 'folder'
+                      ? t('library.newFolder')
+                      : layer.name === 'group'
+                        ? t('mobile.moveToGroup')
+                        : layer.name === 'trash-item'
+                          ? displayName(
+                              data.trash.find((item) => item.note.id === layer.id)?.note.name ?? '',
+                            )
+                          : layer.name === 'info'
+                            ? t('mobile.info')
+                            : layer.name === 'sections'
+                              ? t('mobile.moveSection')
+                              : layer.name === 'reorder'
+                                ? t('mobile.reorder')
+                                : actionsNote
+                                  ? t('mobile.noteActions', { name: displayName(actionsNote.name) })
+                                  : t('mobile.more')
             }
           >
             <div
@@ -2469,21 +2810,30 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               onPointerCancel={() => endSheetDrag(false)}
             >
               <h2 className="mobile-sheet-title">
-                {layer.name === 'insert'
-                  ? t('mobile.insert')
-                  : layer.name === 'commands'
-                    ? t('mobile.commandsTitle')
-                    : layer.name === 'cover'
-                      ? t('cover.title')
-                      : layer.name === 'reorder'
-                        ? t('mobile.reorder')
-                        : layer.name === 'image-detail'
-                          ? selectedImage?.name || t('images.title')
-                          : layer.name === 'image-insert'
-                            ? t('mobile.insertInNote')
-                            : actionsNote
-                              ? displayName(actionsNote.name)
-                              : 'Sloth Note'}
+                {layer.name === 'insert' ? (
+                  t('mobile.insert')
+                ) : layer.name === 'commands' ? (
+                  t('mobile.commandsTitle')
+                ) : layer.name === 'cover' ? (
+                  t('cover.title')
+                ) : layer.name === 'folder' ? (
+                  <span className="mobile-sheet-title-icon">
+                    <FolderPlus size={22} aria-hidden="true" />
+                    {t('library.newFolder')}
+                  </span>
+                ) : layer.name === 'reorder' ? (
+                  t('mobile.reorder')
+                ) : layer.name === 'image-detail' ? (
+                  selectedImage?.name || t('images.title')
+                ) : layer.name === 'image-insert' ? (
+                  t('mobile.insertInNote')
+                ) : layer.name === 'trash-item' ? (
+                  displayName(data.trash.find((item) => item.note.id === layer.id)?.note.name ?? '')
+                ) : actionsNote ? (
+                  displayName(actionsNote.name)
+                ) : (
+                  'Sloth Note'
+                )}
               </h2>
               <button className="mobile-icon" aria-label={t('dialog.close')} onClick={back}>
                 <X size={22} />
@@ -2599,6 +2949,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     label: t('menu.newNote'),
                     icon: <FilePlus size={18} aria-hidden="true" />,
                     run: () => createNote(),
+                  },
+                  {
+                    id: 'newFolder',
+                    label: t('library.newFolder'),
+                    icon: <FolderPlus size={18} aria-hidden="true" />,
+                    run: openNewFolder,
                   },
                   ...(active
                     ? [
@@ -2757,32 +3113,68 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 invoke={persistence.invoke}
                 onApply={applyCover}
               />
-            ) : layer.name === 'group' && actionsNote ? (
-              <>
-                <button
-                  aria-pressed={!groupOf(actionsNote)}
-                  onClick={() => {
-                    commit(setNoteGroupDocument(current.current, actionsNote.id, undefined))
-                    back()
-                  }}
-                >
-                  <NotebookText size={20} aria-hidden="true" />
-                  {t('mobile.noGroup')}
-                </button>
-                {groups.map((name) => (
-                  <button
-                    key={name}
-                    aria-pressed={groupOf(actionsNote) === name}
-                    onClick={() => {
-                      commit(setNoteGroupDocument(current.current, actionsNote.id, name))
-                      back()
-                    }}
-                  >
-                    <Folder size={20} aria-hidden="true" />
-                    {name}
-                  </button>
-                ))}
-              </>
+            ) : layer.name === 'trash-item' ? (
+              (() => {
+                const entry = data.trash.find((item) => item.note.id === layer.id)
+                if (!entry) return <p>{t('mobile.noteGone')}</p>
+                return (
+                  <>
+                    <button
+                      disabled={blocked}
+                      onClick={() => {
+                        back()
+                        restoreTrashed([entry.note.id])
+                      }}
+                    >
+                      <RotateCcw size={20} aria-hidden="true" />
+                      {t('trash.restore')}
+                    </button>
+                    <button
+                      className="danger"
+                      disabled={blocked}
+                      onClick={() => {
+                        setTrashEmpty(false)
+                        setPurgeIds([entry.note.id])
+                        dispatch({ type: 'layer', route: { name: 'dialog' }, replace: true })
+                      }}
+                    >
+                      <Trash2 size={20} aria-hidden="true" />
+                      {t('trash.purge')}
+                    </button>
+                  </>
+                )
+              })()
+            ) : layer.name === 'group' && (actionsNote || selection.length) ? (
+              (() => {
+                const targets = actionsNote ? [actionsNote.id] : selection
+                const targetNotes = data.notes.filter((note) => targets.includes(note.id))
+                const chooseGroup = (name) => {
+                  commit(groupMobileNotes(current.current, targets, name))
+                  if (!actionsNote) setSelectedIds(null)
+                  back()
+                }
+                return (
+                  <>
+                    <button
+                      aria-pressed={targetNotes.every((note) => !groupOf(note))}
+                      onClick={() => chooseGroup(undefined)}
+                    >
+                      <NotebookText size={20} aria-hidden="true" />
+                      {t('mobile.noGroup')}
+                    </button>
+                    {groups.map((name) => (
+                      <button
+                        key={name}
+                        aria-pressed={targetNotes.every((note) => groupOf(note) === name)}
+                        onClick={() => chooseGroup(name)}
+                      >
+                        <Folder size={20} aria-hidden="true" />
+                        {name}
+                      </button>
+                    ))}
+                  </>
+                )
+              })()
             ) : layer.name === 'dialog' && route.name === 'settings' && backupCandidate ? (
               <>
                 <p>
@@ -2967,22 +3359,66 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             ) : layer.name === 'dialog' && route.name === 'trash' ? (
               <>
                 <p>
-                  {t('dialog.purge', {
-                    name: data.trash.find((entry) => entry.note.id === purgeId)?.note.name ?? '',
-                  })}
+                  {purgeIds.length === 1
+                    ? t('dialog.purge', {
+                        name:
+                          data.trash.find((entry) => entry.note.id === purgeIds[0])?.note.name ??
+                          '',
+                      })
+                    : t('mobile.trashPurgeMany', { count: purgeIds.length })}
                 </p>
                 <button onClick={back}>{t('dialog.cancel')}</button>
                 <button
                   className="danger"
+                  disabled={blocked}
                   onClick={() => {
-                    commit(purgeFromTrash(current.current, purgeId))
-                    setPurgeId(null)
+                    commit(purgeIds.reduce((doc, id) => purgeFromTrash(doc, id), current.current))
+                    setPurgeIds([])
+                    setSelectedIds(null)
                     back()
                   }}
                 >
                   {t('dialog.purgeConfirm')}
                 </button>
               </>
+            ) : layer.name === 'folder' ? (
+              <form
+                className="mobile-folder-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  createFolder(rename ?? '')
+                }}
+              >
+                <div className="mobile-folder-field">
+                  <Folder size={20} aria-hidden="true" />
+                  <input
+                    id="mobile-folder-name"
+                    aria-label={t('mobile.folderNameLabel')}
+                    placeholder={t('mobile.folderNamePlaceholder')}
+                    autoComplete="off"
+                    value={rename ?? ''}
+                    maxLength={80}
+                    enterKeyHint="done"
+                    onChange={(event) => {
+                      setRename(event.target.value)
+                      setRenameError('')
+                    }}
+                    aria-invalid={Boolean(renameError)}
+                    aria-describedby={renameError ? 'mobile-folder-error' : undefined}
+                  />
+                </div>
+                {renameError && (
+                  <p id="mobile-folder-error" role="alert">
+                    {renameError}
+                  </p>
+                )}
+                <button type="button" onClick={back}>
+                  {t('dialog.cancel')}
+                </button>
+                <button type="submit" className="primary" disabled={blocked}>
+                  {t('mobile.folderCreate')}
+                </button>
+              </form>
             ) : layer.name === 'dialog' ? (
               <form
                 onSubmit={(event) => {

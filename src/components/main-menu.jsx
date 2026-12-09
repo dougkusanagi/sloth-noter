@@ -12,10 +12,11 @@ export function MainMenu({
   sidebarVisible,
   trashCount,
   desktop,
+  isAdmin,
   actions,
   onClose,
 }) {
-  const groups = buildCommands({ active, activePinned, prefs, trashCount, desktop })
+  const groups = buildCommands({ active, activePinned, prefs, trashCount, desktop, isAdmin })
     .map(([group, entries]) => [group, entries.filter((entry) => entry[5])])
     .filter(([, entries]) => entries.length)
   return (

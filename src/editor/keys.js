@@ -1,5 +1,6 @@
 import { EditorSelection } from '@codemirror/state'
-import { historyKeymap, redo } from '@codemirror/commands'
+import { historyKeymap, insertNewlineKeepIndent, redo } from '@codemirror/commands'
+import { runScopeHandlers, ViewPlugin } from '@codemirror/view'
 import { wrapSelection } from '../wrap-selection.js'
 import { continueBlock } from '../continue-block.js'
 import { listIndentChanges } from '../list-indent.js'
@@ -7,6 +8,7 @@ import { moveListItems } from '../list-move.js'
 import { moveSectionBy } from '../section-move.js'
 import { foldRange, isFolded, refoldAfterMove } from './folding.js'
 import { headingSections } from '../sections.js'
+import { TASK_PREFIX } from '../tasks.js'
 
 // CodeMirror binds Ctrl+Shift+Z to redo only on Linux and macOS; every editor accepts it here.
 export const historyKeys = [
@@ -49,16 +51,46 @@ export function wrapSelectedText(event, view) {
 }
 
 export function continueList(view) {
-  if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty) return false
+  if (
+    view.state.readOnly ||
+    view.state.selection.ranges.length !== 1 ||
+    !view.state.selection.main.empty
+  )
+    return false
   const continued = continueBlock(view.state.doc.toString(), view.state.selection.main.head)
   if (!continued) return false
   view.dispatch({
     changes: { from: continued.from, to: continued.to, insert: continued.insert },
     selection: { anchor: continued.cursor },
+    scrollIntoView: true,
     userEvent: 'lista',
   })
   return true
 }
+
+export const breakLine = (view) => !view.state.readOnly && insertNewlineKeepIndent(view)
+
+export const androidShiftEnter = ViewPlugin.define((view) => {
+  if (!/\bAndroid\b/.test(navigator.userAgent)) return {}
+  const handle = (event) => {
+    if (
+      event.target !== view.contentDOM ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      view.composing ||
+      event.key !== 'Enter' ||
+      !event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return
+    // CodeMirror's delayed Android Enter drops modifiers. Route the hardware key first.
+    if (runScopeHandlers(view, event, 'editor')) event.preventDefault()
+  }
+  view.contentDOM.addEventListener('keydown', handle, true)
+  return { destroy: () => view.contentDOM.removeEventListener('keydown', handle, true) }
+})
 
 export function navigateToFence(view, direction) {
   if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty) return false
@@ -73,6 +105,23 @@ export function navigateToFence(view, direction) {
   // adjacent document line on that boundary instead of relying on its geometry.
   const column = enteringFence ? 0 : Math.min(head - line.from, target.length)
   view.dispatch({ selection: { anchor: target.from + column }, scrollIntoView: true })
+  return true
+}
+
+export function navigateEmptyTask(view, direction) {
+  if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty) return false
+  const { head } = view.state.selection.main
+  const line = view.state.doc.lineAt(head)
+  const task = TASK_PREFIX.exec(line.text)
+  if (!task || line.text.slice(task[0].length).trim()) return false
+  const next = line.number + direction
+  if (next < 1 || next > view.state.doc.lines) return false
+  const target = view.state.doc.line(next)
+  const targetTask = TASK_PREFIX.exec(target.text)
+  // An empty task line holds only non-editable widgets; WebKit's native vertical
+  // caret movement can skip sibling task lines above/below it.
+  const anchor = targetTask ? target.from + targetTask[0].length : target.from
+  view.dispatch({ selection: { anchor }, scrollIntoView: true })
   return true
 }
 

@@ -5,7 +5,7 @@ import { applyChanges } from './list-indent.js'
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { t } from './i18n.js'
+import { currentLanguage, t } from './i18n.js'
 import { remarkAccordions } from './accordion.js'
 import { remarkColumns } from './columns.js'
 import { codeTokens, codeLanguageName } from './syntax-highlight.js'
@@ -18,11 +18,11 @@ import {
   sectionProgress,
   resolvedTasks,
   remarkPartialTasks,
-  toggleTask,
-  applyStatus,
+  taskSettings,
   sectionChecklists,
   sectionTaskChanges,
 } from './tasks.js'
+import { applyTaskStatusChange } from './task-note.js'
 import { taskDate } from './task-dates.js'
 import { TaskDateBadge } from './components/task-date-badge.jsx'
 import { openTaskMenu } from './editor/task-menu.js'
@@ -217,9 +217,15 @@ function ListItem({ children, className, node, style }) {
   const { text, onChange, tasks } = useContext(MarkdownContext)
   const task = tasks.get(node.position.start.line)
   const checked = task?.done ?? false
-  const toggle = () => {
-    if (task && onChange && !task.progress) onChange(toggleTask(text, task.mark))
+  const applyNextStatus = (nextStatus) => {
+    if (!task || !onChange || task.progress) return
+    const { body: next } = applyTaskStatusChange(text, task.mark, nextStatus, {
+      moveCompleted: taskSettings.moveCompleted,
+      language: currentLanguage(),
+    })
+    onChange(next)
   }
+  const toggle = () => applyNextStatus(checked ? 'todo' : 'done')
   return (
     <li
       className={task ? 'task-list-item' : className}
@@ -251,7 +257,7 @@ function ListItem({ children, className, node, style }) {
               onUnarchive: task.archived
                 ? () => onChange(unarchiveTask(text, task.mark))
                 : undefined,
-              onSelect: (status) => onChange(applyStatus(text, task.mark, status)),
+              onSelect: (status) => applyNextStatus(status),
             })
           }}
         />

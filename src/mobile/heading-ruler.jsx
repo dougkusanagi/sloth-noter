@@ -6,8 +6,10 @@ import { triggerHaptic } from './haptics.js'
  * Floating heading ruler for long notes in reading mode (B11).
  * Positioned > 24 dp from the screen edge so Android's edge back gesture is never intercepted.
  * TalkBack users navigate via "Buscar e comandos" (`#`), so this scrub rail is visual-only.
+ * It appears only while the note scrolls (`visible`) and takes touches only then, so it never
+ * covers text, links or task boxes while reading. `onUse` keeps it shown while it is dragged.
  */
-export function HeadingRuler({ headings, onJump }) {
+export function HeadingRuler({ headings, onJump, visible = true, onUse = () => {} }) {
   const rail = useRef(null)
   const lastIndex = useRef(-1)
   const [active, setActive] = useState(null)
@@ -20,6 +22,7 @@ export function HeadingRuler({ headings, onJump }) {
     const index = headingIndexForRatio(headings.length, ratio)
     if (index < 0) return
     const heading = headings[index]
+    onUse()
     setActive(heading)
     if (index !== lastIndex.current) {
       lastIndex.current = index
@@ -32,6 +35,7 @@ export function HeadingRuler({ headings, onJump }) {
     <div
       ref={rail}
       className="mobile-heading-ruler"
+      data-visible={visible || Boolean(active) || undefined}
       aria-hidden="true"
       onPointerDown={(event) => {
         if (!event.isPrimary) return

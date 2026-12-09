@@ -44,6 +44,7 @@ import { SettingsDialog } from './components/settings-dialog.jsx'
 import { QrNoteDialog } from './components/qr-note-dialog.jsx'
 import { buildCommands } from './commands.js'
 import { MainMenu } from './components/main-menu.jsx'
+import { AdminDashboard } from './components/admin-dashboard.jsx'
 import { ShortcutButton, ShortcutHint } from './components/shortcut-button.jsx'
 import { shortcutText } from './components/shortcut.jsx'
 import { WindowControls, isMac } from './components/window-controls.jsx'
@@ -69,6 +70,7 @@ import { blockEdit } from './insert-block.js'
 import { searchNote, replacementText } from './find.js'
 import { setSearchHighlights, revealSearchMatch } from './editor/search.js'
 import { headingFileName, moveToTrash, uniqueName } from './notes.js'
+import { notePath } from './note-path.js'
 import { VAULT_DISCONNECT, connectVault } from './persistence-vault.js'
 import { VisualEditor } from './visual-editor.jsx'
 import { useSync } from './hooks/use-sync.js'
@@ -99,10 +101,10 @@ import { PropertiesDock } from './components/properties-panel.jsx'
 import { NoteCoverBanner } from './components/note-cover-banner.jsx'
 import { NoteHeader } from './components/note-header.jsx'
 import { setNoteIcon } from './note-icon.js'
-import { isTaskNote } from './task-note.js'
-import { Braces, FileOutput, FileText, History, ListTodo, Pencil, SmilePlus } from 'lucide-react'
+import { Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
+import { useImageImport } from './hooks/use-image-import.js'
 import { applyChanges, listIndentChanges, mapPosition } from './list-indent.js'
 import { moveListItems } from './list-move.js'
 import { restoreWindowState } from './window-state.js'
@@ -136,6 +138,7 @@ import {
   Trash2,
   CheckCircle2,
   Minimize2,
+  Shield,
   X,
 } from 'lucide-react'
 import { platform } from './platform.js'
@@ -192,6 +195,7 @@ function Workspace({ persistence, loaded }) {
   const [mode, setMode] = useState('visual')
   const [splitId, setSplitId] = useState(null)
   const [releaseDoc, setReleaseDoc] = useState(null)
+  const [adminTab, setAdminTab] = useState('closed')
   const guideId = releaseDoc?.startsWith('guide:') ? releaseDoc.slice(6) : null
   const [importError, setImportError] = useState('')
   const {
@@ -244,7 +248,17 @@ function Workspace({ persistence, loaded }) {
   setTemplateProfile(sync.status.account?.name || sync.status.account?.email)
   const [commandsOpen, setCommandsOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
-  const [imageBusy, setImageBusy] = useState(false)
+  const { imageBusy, setImageBusy, importImages } = useImageImport({
+    blocked,
+    switching,
+    current,
+    commit,
+    invoke: persistence.invoke,
+    insertMarkdown,
+    onStart: () => setImportError(''),
+    onComplete: refreshImages,
+    onError: (cause) => setImportError(String(cause.message ?? cause)),
+  })
   const appUpdates = useAppUpdates(persistence.invoke, {
     beforeInstall: async () => {
       if (blocked || switching || imageBusy) throw new Error('Workspace is not ready')
@@ -350,6 +364,7 @@ function Workspace({ persistence, loaded }) {
       ? prefs.wrapLinesByNote[active.id]
       : prefs.wrapLines !== false
   taskSettings.dates = prefs.taskDates !== false
+  taskSettings.moveCompleted = prefs.moveCompletedTasks !== false
   function updatePrefs(change) {
     savePrefs('wrapLines' in change ? { ...change, wrapLinesByNote: {} } : change)
   }
@@ -388,19 +403,46 @@ function Workspace({ persistence, loaded }) {
     visualRef,
     setSidebarSection,
   })
+  async function copyNotePath(id) {
+    const note = current.current.notes.find((item) => item.id === id)
+    const vaultPath =
+      persistence.kind === 'vault' ? (persistence.vault?.path ?? persistence.label ?? null) : null
+    const target = notePath(note, { vaultPath, groups: current.current.groups })
+    if (!target) return
+    try {
+      await navigator.clipboard.writeText(target)
+      toast.success(t('toast.pathCopied'))
+    } catch {
+      toast.error(t('toast.pathCopyFailed'))
+    }
+  }
+  const adminActive = adminTab === 'active' && sync.isAdmin
   const { tabStrip, tabContextMenu } = useTabs({
     data,
     current,
     commit,
     tabsVisible: prefs.tabsVisible,
     previewId,
+    leadingTab: {
+      open: adminTab !== 'closed' && sync.isAdmin,
+      active: adminActive,
+      label: t('admin.title'),
+      Icon: Shield,
+      onSelect: () => {
+        setReleaseDoc(null)
+        setAdminTab('active')
+      },
+      onClose: () => setAdminTab('closed'),
+    },
     open: (id) => {
       setReleaseDoc(null)
+      setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
       if (id === splitId && active) setSplitId(active.id)
       openNote(id)
     },
     keep: keepNote,
     rename: renameNote,
+    copyPath: copyNotePath,
     close: closeTab,
     trash: deleteNote,
     complete: completeNote,
@@ -1124,28 +1166,7 @@ function Workspace({ persistence, loaded }) {
     return { from: from + insert.length, to: from + insert.length }
   }
   async function addImages(files, point = insertionPoint(), noteId = active?.id) {
-    if (imageBusy || blocked || switching) return
-    setImageBusy(true)
-    setImportError('')
-    try {
-      for (const file of files) {
-        const src = await importImage(file, persistence.invoke)
-        commit({
-          ...current.current,
-          assets: [...(current.current.assets ?? []), { name: file.name, src }],
-        })
-        if (noteId) {
-          point = insertMarkdown(markdownImage(file.name, src), point, noteId)
-          const note = current.current.notes.find((note) => note.id === noteId)
-          if (!note) break
-        }
-      }
-      refreshImages()
-    } catch (cause) {
-      setImportError(String(cause.message ?? cause))
-    } finally {
-      setImageBusy(false)
-    }
+    await importImages(files, point, noteId)
   }
   async function addColumnImages(files, view, noteId) {
     if (imageBusy || blocked || switching || !view || view.state.readOnly) return
@@ -2256,7 +2277,16 @@ function Workspace({ persistence, loaded }) {
     unfoldAll: () => active && runMenu(() => foldSections(false), false),
     welcome: () => runMenu(() => setReleaseDoc('guide:start'), false),
     updates: () => runMenu(() => appUpdates.check(), false),
-    changelog: () => runMenu(() => setReleaseDoc('hub'), false),
+    changelog: () =>
+      runMenu(() => {
+        setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+        setReleaseDoc('hub')
+      }, false),
+    admin: () =>
+      runMenu(() => {
+        setReleaseDoc(null)
+        setAdminTab('active')
+      }, false),
     history: () =>
       runMenu(() => {
         setSettingsSection('history')
@@ -2331,16 +2361,6 @@ function Workspace({ persistence, loaded }) {
           opensPanel: true,
           run: () => setNotePanel('icon'),
         },
-        ...(isTaskNote(active.body)
-          ? []
-          : [
-              {
-                id: 'taskNote',
-                label: t('noteHeader.taskNote'),
-                icon: ListTodo,
-                run: markTaskNote,
-              },
-            ]),
         ...(frontmatterEnd(active.body)
           ? []
           : [
@@ -2445,6 +2465,7 @@ function Workspace({ persistence, loaded }) {
               sidebarVisible={sidebarVisible}
               trashCount={data.trash.length}
               desktop={Boolean(persistence.invoke)}
+              isAdmin={sync.isAdmin}
               actions={menuActions}
               onClose={closeMenu}
             />
@@ -2625,6 +2646,7 @@ function Workspace({ persistence, loaded }) {
                     query={sidebarQuery}
                     activeId={active?.id}
                     openIds={data.openIds}
+                    pinnedIds={data.pinnedIds ?? []}
                     onOpen={(id) => {
                       setReleaseDoc(null)
                       if (id === splitId && active) setSplitId(active.id)
@@ -2639,6 +2661,7 @@ function Workspace({ persistence, loaded }) {
                     onCreateNote={(group) => createNote(undefined, undefined, group)}
                     onCreateGroup={createGroup}
                     onRenameNote={renameNote}
+                    onCopyPathNote={copyNotePath}
                     onTrashNote={deleteNote}
                     onCompleteNote={completeNote}
                     onMoveGroup={moveNoteGroup}
@@ -2799,6 +2822,7 @@ function Workspace({ persistence, loaded }) {
               )}
               {active &&
                 !releaseDoc &&
+                !adminActive &&
                 reviewingConflictId !== active.id &&
                 (mode === 'visual' || mode === 'reading') && (
                   <div className="note-top">
@@ -2844,6 +2868,7 @@ function Workspace({ persistence, loaded }) {
                 )}
               {active &&
                 !releaseDoc &&
+                !adminActive &&
                 reviewingConflictId !== active.id &&
                 (mode === 'visual' || mode === 'reading') && (
                   <PropertiesDock
@@ -2854,6 +2879,7 @@ function Workspace({ persistence, loaded }) {
                 )}
               {active &&
               !releaseDoc &&
+              !adminActive &&
               reviewingConflictId === active.id &&
               data.sync?.conflicts?.[active.id] ? (
                 <InlineConflictReview
@@ -2871,6 +2897,8 @@ function Workspace({ persistence, loaded }) {
                     void sync.run()
                   }}
                 />
+              ) : adminActive ? (
+                <AdminDashboard client={sync.adminClient()} />
               ) : releaseDoc ? (
                 <div className="release-doc">
                   <div className="external-bar">
@@ -3074,90 +3102,92 @@ function Workspace({ persistence, loaded }) {
               </aside>
             )}
           </div>
-          <footer className="document-info">
-            <fieldset className="mode-switch">
-              <legend className="sr-only">{t('mode.legend')}</legend>
-              {[
-                ['visual', t('mode.visual')],
-                ['source', t('mode.source')],
-                ['reading', t('mode.reading')],
-                ['board', t('mode.board')],
-              ].map(([value, label], index) => (
-                <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
-                  <label>
-                    <input
-                      type="radio"
-                      name="editor-mode"
-                      value={value}
-                      aria-label={label}
-                      aria-description={shortcutText(`Alt+${index + 1}`)}
-                      checked={mode === value}
-                      onChange={() => changeMode(value)}
-                    />
-                    <ModeIcon mode={value} />
-                    <span className="mode-label">{label}</span>
-                  </label>
-                </ShortcutHint>
-              ))}
-            </fieldset>
-            <span
-              className="save-status"
-              role="status"
-              data-state={error ? 'error' : saving ? 'saving' : 'saved'}
-            >
-              {error ? t('save.notSaved') : saving ? t('save.saving') : ''}
-            </span>
+          {!adminActive && (
+            <footer className="document-info">
+              <fieldset className="mode-switch">
+                <legend className="sr-only">{t('mode.legend')}</legend>
+                {[
+                  ['visual', t('mode.visual')],
+                  ['source', t('mode.source')],
+                  ['reading', t('mode.reading')],
+                  ['board', t('mode.board')],
+                ].map(([value, label], index) => (
+                  <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
+                    <label>
+                      <input
+                        type="radio"
+                        name="editor-mode"
+                        value={value}
+                        aria-label={label}
+                        aria-description={shortcutText(`Alt+${index + 1}`)}
+                        checked={mode === value}
+                        onChange={() => changeMode(value)}
+                      />
+                      <ModeIcon mode={value} />
+                      <span className="mode-label">{label}</span>
+                    </label>
+                  </ShortcutHint>
+                ))}
+              </fieldset>
+              <span
+                className="save-status"
+                role="status"
+                data-state={error ? 'error' : saving ? 'saving' : 'saved'}
+              >
+                {error ? t('save.notSaved') : saving ? t('save.saving') : ''}
+              </span>
 
-            {active && (
-              <>
-                {backlinks.length > 0 && (
-                  <details className="backlinks">
-                    <summary>{t('document.backlinks', { count: backlinks.length })}</summary>
-                    <div className="backlinks-popover">
-                      {backlinks.map((note) => (
-                        <button key={note.id} onClick={() => openNote(note.id)}>
-                          {displayName(note.name)}
-                        </button>
-                      ))}
-                    </div>
-                  </details>
-                )}
-                {prefs.statusVisible !== false && selectionStats && (
-                  <span
-                    className="selection-statistics"
-                    aria-label={t('document.selection')}
-                    title={t('document.charactersNoSpaces', {
-                      count: formatCount(selectionStats.charactersNoSpaces),
-                    })}
-                  >
-                    <span>{t('document.selection')}:</span>
-                    <span>{selectedCount('document.words', selectionStats.words)}</span>
-                    <span>{selectedCount('document.characters', selectionStats.characters)}</span>
-                    <span>{selectedCount('document.lines', selectionStats.lines)}</span>
-                  </span>
-                )}
-                {prefs.statusVisible !== false && (
-                  <span
-                    className="document-statistics"
-                    aria-label={t('document.total', {
-                      words: wordCount,
-                      characters: characterCount,
-                    })}
-                  >
-                    <span>{t('document.words', { count: wordCount })}</span>
-                    <span>{t('document.characters', { count: characterCount })}</span>
-                  </span>
-                )}
-              </>
-            )}
-            <SyncStatusButton
-              status={sync.status}
-              onOpen={() => {
-                setSettingsSection('sync')
-                setSettingsOpen(true)
-              }}
-            />
-          </footer>
+              {active && (
+                <>
+                  {backlinks.length > 0 && (
+                    <details className="backlinks">
+                      <summary>{t('document.backlinks', { count: backlinks.length })}</summary>
+                      <div className="backlinks-popover">
+                        {backlinks.map((note) => (
+                          <button key={note.id} onClick={() => openNote(note.id)}>
+                            {displayName(note.name)}
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  {prefs.statusVisible !== false && selectionStats && (
+                    <span
+                      className="selection-statistics"
+                      aria-label={t('document.selection')}
+                      title={t('document.charactersNoSpaces', {
+                        count: formatCount(selectionStats.charactersNoSpaces),
+                      })}
+                    >
+                      <span>{t('document.selection')}:</span>
+                      <span>{selectedCount('document.words', selectionStats.words)}</span>
+                      <span>{selectedCount('document.characters', selectionStats.characters)}</span>
+                      <span>{selectedCount('document.lines', selectionStats.lines)}</span>
+                    </span>
+                  )}
+                  {prefs.statusVisible !== false && (
+                    <span
+                      className="document-statistics"
+                      aria-label={t('document.total', {
+                        words: wordCount,
+                        characters: characterCount,
+                      })}
+                    >
+                      <span>{t('document.words', { count: wordCount })}</span>
+                      <span>{t('document.characters', { count: characterCount })}</span>
+                    </span>
+                  )}
+                </>
+              )}
+              <SyncStatusButton
+                status={sync.status}
+                onOpen={() => {
+                  setSettingsSection('sync')
+                  setSettingsOpen(true)
+                }}
+              />
+            </footer>
+          )}
         </section>
       </div>
       {coverNoteId && (
@@ -3199,6 +3229,7 @@ function Workspace({ persistence, loaded }) {
             trashCount: data.trash.length,
             desktop: Boolean(persistence.invoke),
             mode,
+            isAdmin: sync.isAdmin,
           })
             .flatMap(([, entries]) => entries)
             .filter(([id]) => id !== 'commands')
@@ -3226,6 +3257,7 @@ function Workspace({ persistence, loaded }) {
           note={guideId ? null : active}
           history={noteHistory}
           sync={sync}
+          updates={appUpdates}
           initialSection={settingsSection}
           onRestore={(body) => {
             noteHistory.record(

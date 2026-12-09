@@ -38,7 +38,14 @@ pilha de telas/bottom nav/bottom sheets/barra de formatação acima do teclado n
       e aplicar em `App` (`src/main.jsx`) e `MobileShell` (`src/mobile/mobile-shell.jsx`).
 - [x] Criar `src/hooks/use-theme.js` (aplicação de `data-theme` com `prefers-color-scheme`) e
       aplicar em ambos os shells (`src/main.jsx` e `src/mobile/mobile-shell.jsx`).
-- [ ] Avaliar extração de `use-backup-actions.js` e `use-image-import.js` onde a lógica for comum.
+- [x] Avaliar extração de `use-backup-actions.js` e `use-image-import.js` onde a lógica for comum:
+      extraído `src/hooks/use-image-import.js` (`importImageFiles` + `useImageImport`, coberto por
+      `src/use-image-import.test.js`) e integrado em `src/main.jsx` e
+      `src/mobile/mobile-shell.jsx`. Para backup, o núcleo (`createFullBackup`, `createBackup`,
+      `readBackupBundle`, `restoreBackupImages`) já é compartilhado em `src/backup.js`; a
+      orquestração restante diverge por plataforma (`download()` vs `saveTextFile()`, limite de
+      100 MB e recusa de notas externas no Android, modal `ask()` vs camada na pilha mobile) e
+      permanece nas respectivas cascas.
 
 ### R3 — Compartilhar componentes de conteúdo
 

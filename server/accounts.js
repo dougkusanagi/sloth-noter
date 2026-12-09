@@ -3,6 +3,7 @@
 // travels wrapped by a second key the server never sees. The server keeps only
 // SHA-256 of `authKey`, of the recovery proof and of each session token.
 import { CORS, createApi, rateLimiter, sha256Hex } from './api.js'
+import { routeAdmin } from './admin-routes.js'
 import { routeSpaces } from './spaces.js'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -82,6 +83,10 @@ export function createServer({
   storeFor,
   spaces = null,
   spaceStoreFor = null,
+  adminStore = null,
+  adminEmails = null,
+  telemetry = null,
+  analytics = null,
   legacy = () => null,
   limit = () => 0,
   attempts = keyedLimiter(),
@@ -95,6 +100,10 @@ export function createServer({
   }
 
   async function signup(request) {
+    if (adminStore?.getSettings) {
+      const settings = await adminStore.getSettings()
+      if (settings?.signupsPaused) return fail(503, 'signups_paused')
+    }
     const body = await readBody(request)
     const email = normalizeEmail(body?.email)
     const name = String(body?.name ?? '').trim()
@@ -237,18 +246,60 @@ export function createServer({
         return fail(500, 'server_error')
       }
       if (account) {
+        const finishTelemetry = telemetry?.record(request.method, path, account) ?? (() => {})
+        if (request.method === 'GET' && path === '/v1/account/me') {
+          const info = await directory.findAccountById(account)
+          if (!info) {
+            finishTelemetry(404, 'not_found')
+            return fail(404, 'not_found')
+          }
+          const settings = adminStore?.getSettings ? await adminStore.getSettings() : null
+          finishTelemetry(200)
+          return json(200, {
+            id: info.id,
+            email: info.email,
+            name: info.name,
+            isAdmin: Boolean(adminEmails?.has(info.email.toLowerCase())),
+            ...(settings
+              ? {
+                  syncConfig: {
+                    debounceMs: settings.syncDebounceMs,
+                    pollMs: settings.syncPollMs,
+                  },
+                }
+              : {}),
+          })
+        }
         if (request.method === 'DELETE' && path === '/v1/sessions/current') {
           await directory.revokeSession(tokenHash)
+          finishTelemetry(204)
           return new Response(null, { status: 204, headers: CORS })
         }
+        const adminResponse = await routeAdmin({
+          request,
+          accountId: account,
+          directory,
+          adminStore,
+          adminEmails,
+          telemetry,
+          analytics,
+        })
+        if (adminResponse) return adminResponse
         const approveMatch = PAIRING_ID_RE.exec(path)
         if (request.method === 'POST' && approveMatch && approveMatch[2] === '/approve') {
           prunePairings()
           const entry = pairings.get(approveMatch[1])
-          if (!entry) return fail(404, 'not_found')
+          if (!entry) {
+            finishTelemetry(404, 'not_found')
+            return fail(404, 'not_found')
+          }
           const body = await request.json().catch(() => null)
-          if (!body?.encrypted || typeof body.encrypted !== 'object') return fail(400, 'bad_request')
+          if (!body?.encrypted || typeof body.encrypted !== 'object') {
+            finishTelemetry(400, 'bad_request')
+            return fail(400, 'bad_request')
+          }
           entry.encrypted = body.encrypted
+          finishTelemetry(200)
           return json(200, { ok: true })
         }
         const spaceResponse = await routeSpaces({
@@ -261,8 +312,13 @@ export function createServer({
           limit,
           normalizeEmail,
         })
-        if (spaceResponse) return spaceResponse
-        return createApi({ store: storeFor(account), token, limit })(request)
+        if (spaceResponse) {
+          finishTelemetry(spaceResponse.status)
+          return spaceResponse
+        }
+        const apiResponse = await createApi({ store: storeFor(account), token, limit })(request)
+        finishTelemetry(apiResponse.status)
+        return apiResponse
       }
     }
     return (await legacy(request)) ?? fail(401, 'unauthorized')

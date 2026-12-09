@@ -51,7 +51,11 @@ test('lanes are the H2 sections; cards are top-level tasks with their subtasks',
       ['Frontend', [['Tela', 'todo']]],
     ],
   )
-  assert.deepEqual(lanes[0].cards[1].children, [{ text: 'Redis', status: 'todo' }])
+  assert.deepEqual(
+    lanes[0].cards[1].children.map(({ text, status }) => ({ text, status })),
+    [{ text: 'Redis', status: 'todo' }],
+  )
+  assert.equal(typeof lanes[0].cards[1].children[0].mark, 'number')
   assert.equal(columnOf('canceled'), 'done')
 })
 

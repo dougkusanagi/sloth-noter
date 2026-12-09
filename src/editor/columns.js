@@ -26,7 +26,7 @@ import { blockGaps } from './block-gaps.js'
 import { blockHandle } from './block-handle.js'
 import { documentColors } from './document-colors.js'
 import { codeCopyHandler, codeFold, codeWrap, stickyCodeCopy } from './code-copy.js'
-import { continueList, indentList } from './keys.js'
+import { androidShiftEnter, breakLine, continueList, indentList } from './keys.js'
 import { addColumn, removeColumn, unwrapColumns } from '../column-drop.js'
 import { blockIconMarkup } from './block-icons.js'
 
@@ -56,6 +56,28 @@ function editNote(parent, next, selection, focus) {
   if (focus) requestAnimationFrame(focus)
   else parent.focus()
   return true
+}
+
+function removeEditorColumn({ block, parent }, index) {
+  const next = removeColumn(parent.state.doc.toString(), block.from, index)
+  if (block.columns.length === 2) return editNote(parent, next, { anchor: block.from })
+  return editNote(parent, next, null, () => {
+    const neighbor = columnView(parent, block.from, Math.max(0, index - 1))
+    neighbor?.focus()
+    neighbor?.dispatch({ selection: { anchor: neighbor.state.doc.length } })
+  })
+}
+
+function columnButton(controls, className, icon, label, action, title = label) {
+  const element = document.createElement('button')
+  element.type = 'button'
+  element.className = className
+  element.setAttribute('aria-label', label)
+  element.title = title
+  element.innerHTML = icon
+  element.addEventListener('mousedown', (event) => event.preventDefault())
+  element.addEventListener('click', action)
+  controls.append(element)
 }
 
 /**
@@ -528,9 +550,11 @@ class ColumnsWidget extends WidgetType {
             blockGaps,
             liveMarkdown,
             blockHandle,
+            androidShiftEnter,
             Prec.high(
               keymap.of([
                 { key: 'Enter', run: continueList },
+                { key: 'Shift-Enter', run: breakLine },
                 { key: 'Tab', run: (view) => indentList(view) },
                 { key: 'Shift-Tab', run: (view) => indentList(view, true) },
                 { key: 'ArrowUp', run: leaveColumn(context, -1) },
@@ -540,15 +564,7 @@ class ColumnsWidget extends WidgetType {
                   key: 'Backspace',
                   run: (view) => {
                     if (view.state.doc.length || !view.state.selection.main.empty) return false
-                    const { block } = context
-                    const next = removeColumn(parent.state.doc.toString(), block.from, index)
-                    if (block.columns.length <= 2)
-                      return editNote(parent, next, { anchor: block.from })
-                    return editNote(parent, next, null, () => {
-                      const previous = columnView(parent, block.from, Math.max(0, index - 1))
-                      previous?.focus()
-                      previous?.dispatch({ selection: { anchor: previous.state.doc.length } })
-                    })
+                    return removeEditorColumn(context, index)
                   },
                 },
               ]),
@@ -659,6 +675,17 @@ class ColumnsWidget extends WidgetType {
       })
       columnHosts.set(view, { context, index })
       context.views.push(view)
+      const controls = document.createElement('div')
+      controls.className = 'cm-columns-controls cm-column-controls'
+      columnButton(
+        controls,
+        'cm-remove-column',
+        blockIconMarkup.removeColumn,
+        t('columns.removeOne', { number: index + 1 }),
+        () => removeEditorColumn(context, index),
+        t('columns.removeOneHint'),
+      )
+      element.append(controls)
     })
     applyHighlights(context, searchByView.get(parent))
     if (!this.readOnly) {
@@ -667,24 +694,13 @@ class ColumnsWidget extends WidgetType {
       const controls = document.createElement('div')
       controls.className = 'cm-columns-controls'
       root.append(controls)
-      const button = (className, icon, label, action) => {
-        const element = document.createElement('button')
-        element.type = 'button'
-        element.className = className
-        element.setAttribute('aria-label', label)
-        element.title = label
-        element.innerHTML = icon
-        element.addEventListener('mousedown', (event) => event.preventDefault())
-        element.addEventListener('click', action)
-        controls.append(element)
-      }
-      button('cm-add-column', blockIconMarkup.add, t('columns.add'), () => {
+      columnButton(controls, 'cm-add-column', blockIconMarkup.add, t('columns.add'), () => {
         const { from, columns } = context.block
         editNote(parent, addColumn(parent.state.doc.toString(), from), null, () =>
           columnView(parent, from, columns.length)?.focus(),
         )
       })
-      button('cm-remove-columns', blockIconMarkup.unwrap, t('columns.remove'), () =>
+      columnButton(controls, 'cm-remove-columns', blockIconMarkup.unwrap, t('columns.remove'), () =>
         editNote(parent, unwrapColumns(parent.state.doc.toString(), context.block.from), {
           anchor: context.block.from,
         }),

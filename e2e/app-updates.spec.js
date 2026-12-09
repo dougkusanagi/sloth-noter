@@ -307,14 +307,18 @@ test('Store builds open Store updates only on request and can retry a failed lau
   const calls = () => page.evaluate(() => window.updateCalls)
   await expect.poll(calls).toContain('update_environment')
   expect(await calls()).not.toContain('update_open_store')
-  await check(page)
+  await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Configurações', exact: true }).click()
+  const settings = page.getByRole('dialog')
+  await settings.getByRole('button', { name: 'Sobre', exact: true }).click()
+  await settings.getByRole('button', { name: 'Verificar atualizações', exact: true }).click()
   await expect(page.locator('[data-sonner-toast]')).toContainText(
     'Não foi possível abrir a Microsoft Store',
   )
   await page.evaluate(() => {
     window.updateOptions.storeFails = false
   })
-  await check(page)
+  await settings.getByRole('button', { name: 'Verificar atualizações', exact: true }).click()
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
   expect((await calls()).filter((call) => call === 'update_open_store')).toHaveLength(2)
   expect(await calls()).not.toContain('plugin:updater|check')

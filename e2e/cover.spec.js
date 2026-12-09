@@ -86,13 +86,6 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole('menuitem', { name: 'Capa…' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(more).toBeFocused()
-    await more.click()
-    await page.getByRole('menuitem', { name: 'Converter em nota de tarefas' }).click()
-    await expect.poll(() => source(page)).toMatch(/tipo: tarefas/)
-    await more.click()
-    await expect(page.getByRole('menuitem', { name: 'Converter em nota de tarefas' })).toHaveCount(
-      0,
-    )
   })
 }
 

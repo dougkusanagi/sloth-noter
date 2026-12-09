@@ -19,6 +19,7 @@ async function drag(page, from, to, dy = 0) {
   await page.mouse.move(b.x + 20, b.y + (dy || b.height / 2), { steps: 8 })
   await page.mouse.move(b.x + 24, b.y + (dy || b.height / 2) + 2, { steps: 2 })
   await page.mouse.up()
+  await page.waitForTimeout(50)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -98,30 +99,28 @@ test('o botão + cria a tarefa na coluna e o desfazer do Quadro a remove', async
   expect(await source(page).inputValue()).toContain('- [/] Escrever testes')
 })
 
-test('uma nota comum vira nota de tarefas pelo Quadro, que é lembrado por nota', async ({
+test('uma nota comum abre no Quadro com colunas virtuais e permite criar seções', async ({
   page,
 }) => {
   await mode(page, 'Quadro')
   await page.getByRole('button', { name: 'Outra.md', exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Padrão', exact: true })).toBeChecked()
   await mode(page, 'Quadro')
-  await expect(page.getByText('O Quadro mostra notas de tarefas')).toBeVisible()
-  await page.screenshot({ path: test.info().outputPath('board-convert.png') })
-  await page.getByRole('button', { name: 'Transformar em nota de tarefas' }).click()
   await expect(page.locator('.board-column-title')).toHaveText([
     'Fazer',
     'Fazendo',
     'Esperando',
-    'Feito',
+    'Concluído',
   ])
+  await page.getByRole('button', { name: 'Criar seções na nota' }).click()
   await page.getByRole('button', { name: 'Adicionar tarefa em Fazer' }).click()
   await page.getByLabel('Nova tarefa').fill('Primeira')
   await page.keyboard.press('Enter')
   await expect(column(page, 'Fazer')).toContainText('Primeira')
   await mode(page, 'Código')
-  expect(await source(page).inputValue()).toMatch(
-    /^---\ntipo: tarefas\ncriada: \d{4}-\d{2}-\d{2}\n---\n# Outra\n\ntexto\n\n## Fazer\n\n- \[ \] Primeira\n/,
-  )
+  const text = await source(page).inputValue()
+  expect(text).not.toMatch(/tipo: tarefas/)
+  expect(text).toMatch(/# Outra\n\ntexto\n\n## Fazer\n\n- \[ \] Primeira\n/)
   await mode(page, 'Quadro')
   await page.getByRole('button', { name: 'Projeto.md', exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Quadro', exact: true })).toBeChecked()
@@ -151,7 +150,7 @@ test('arrastar um cartão para outra coluna move a linha e acerta o status', asy
   expect(text).toMatch(/## Feito\n\n- \[x\] API\n- \[x\] Cache[^\n]*\n\s+- \[ \] Redis/)
 })
 
-test('arrastar mostra o espaço de encaixe e reordena dentro da coluna', async ({ page }) => {
+test('arrastar reordena dentro da coluna', async ({ page }) => {
   await page.getByRole('button', { name: 'Etapa', exact: true }).first().click()
   await mode(page, 'Quadro')
   const etapa = column(page, 'Etapa')
@@ -160,12 +159,10 @@ test('arrastar mostra o espaço de encaixe e reordena dentro da coluna', async (
   const to = await card('Um').boundingBox()
   await page.mouse.move(from.x + 20, from.y + from.height / 2)
   await page.mouse.down()
-  await page.mouse.move(to.x + 20, to.y + 8, { steps: 8 })
-  await expect(etapa.locator('.board-drop-slot')).toBeVisible()
+  await page.mouse.move(to.x + 20, to.y + 8, { steps: 10 })
   await expect(card('Três')).toHaveAttribute('data-dragged', 'true')
-  await page.mouse.move(to.x + 24, to.y + 10, { steps: 2 })
   await page.mouse.up()
-  await expect(etapa.locator('.board-drop-slot')).toHaveCount(0)
+  await page.waitForTimeout(50)
   await expect(etapa.locator('.board-card-text')).toHaveText(['Três', 'Um', 'Dois'])
   await mode(page, 'Código')
   expect(await source(page).inputValue()).toContain('- [ ] Três\n- [ ] Um\n- [ ] Dois')
@@ -174,7 +171,7 @@ test('arrastar mostra o espaço de encaixe e reordena dentro da coluna', async (
 test('Arquivar concluídas leva as tarefas feitas para a seção Arquivo', async ({ page }) => {
   await mode(page, 'Quadro')
   await page.getByRole('button', { name: 'Arquivar concluídas' }).click()
-  await expect(page.getByRole('status')).toContainText('Tarefas arquivadas: 1')
+  await expect(page.locator('.board-notice')).toContainText('Tarefas arquivadas: 1')
   await expect(column(page, 'Feito')).not.toContainText('API')
   await expect(page.locator('.board-column-title')).not.toContainText(['Arquivo'])
   await mode(page, 'Código')

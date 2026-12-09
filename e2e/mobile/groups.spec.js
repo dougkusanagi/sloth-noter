@@ -82,7 +82,7 @@ test('sort toggle switches between recent and alphabetical and action sheet move
   await expect(looseButtons.nth(1)).toContainText('Zeta')
 
   // Move Alfa into Trabalho via the note actions sheet.
-  await page.getByRole('button', { name: 'Ações de Alfa', exact: true }).tap()
+  await page.getByRole('button', { name: 'Ações de Alfa', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Mover para pasta', exact: true }).tap()
   const groupDialog = page.getByRole('dialog', { name: 'Mover para pasta' })
   await expect(groupDialog).toBeVisible()
@@ -91,4 +91,66 @@ test('sort toggle switches between recent and alphabetical and action sheet move
   const workGroup = page.locator('details.mobile-group', { hasText: 'Trabalho' })
   await expect(workGroup.locator('[data-note-id="alfa"]')).toBeVisible()
   await expect(looseButtons).toHaveCount(1)
+})
+
+test('selected notes move to a group together and Android back leaves the selection', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.finished = 0
+    window.SlothShare = { finishActivity: () => window.finished++ }
+  })
+  await page.reload()
+  const press = { isPrimary: true, button: 0, clientX: 50, clientY: 100 }
+  await page.locator('[data-note-id="zeta"]').dispatchEvent('pointerdown', press)
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  expect(await page.evaluate(() => window.__slothMobileBack())).toBe(true)
+  await expect(page.getByRole('heading', { name: 'Sloth Note' })).toBeVisible()
+  expect(await page.evaluate(() => window.finished)).toBe(0)
+
+  await page.locator('[data-note-id="zeta"]').dispatchEvent('pointerdown', press)
+  await expect(page.getByRole('heading', { name: '1 selecionada' })).toBeVisible()
+  await page.locator('[data-note-id="alfa"]').tap()
+  await page
+    .getByRole('navigation', { name: 'Ações das notas selecionadas' })
+    .getByRole('button', { name: 'Mover', exact: true })
+    .tap()
+  await page
+    .getByRole('dialog', { name: 'Mover para pasta' })
+    .getByRole('button', { name: 'Pessoal', exact: true })
+    .tap()
+  const personal = page.locator('details.mobile-group', { hasText: 'Pessoal' })
+  await expect(personal.locator('[data-note-id="zeta"]')).toBeVisible()
+  await expect(personal.locator('[data-note-id="alfa"]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sloth Note' })).toBeVisible()
+})
+
+test('new folder button and command create an empty folder', async ({ page }) => {
+  await page.getByRole('button', { name: 'Nova pasta', exact: true }).tap()
+  const sheet = page.getByRole('dialog', { name: 'Nova pasta' })
+  await expect(sheet.getByRole('heading', { name: 'Nova pasta' })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Criar', exact: true }).tap()
+  await expect(sheet.getByRole('alert')).toHaveText('Digite um nome para a pasta.')
+  await sheet.getByLabel('Nome da pasta').fill('trabalho')
+  await sheet.getByRole('button', { name: 'Criar', exact: true }).tap()
+  await expect(sheet.getByRole('alert')).toHaveText('Já existe uma pasta com esse nome.')
+  await sheet
+    .getByLabel('Nome da pasta')
+    .fill('Projetos com um nome bem comprido para testar quebra')
+  await page.screenshot({ path: 'test-results/nova-pasta-sheet.png' })
+  await sheet.getByRole('button', { name: 'Criar', exact: true }).tap()
+  await expect(sheet).toBeHidden()
+  await expect(
+    page.locator('details.mobile-group', { hasText: 'Projetos com um nome' }),
+  ).toBeVisible()
+  await page.screenshot({ path: 'test-results/nova-pasta-lista.png' })
+
+  await page.getByRole('button', { name: 'Buscar e comandos', exact: true }).tap()
+  const commands = page.getByRole('dialog', { name: 'Buscar e comandos' })
+  await commands.getByRole('searchbox', { name: 'Buscar e comandos' }).fill('>pasta')
+  await commands.getByRole('button', { name: 'Nova pasta' }).tap()
+  const second = page.getByRole('dialog', { name: 'Nova pasta' })
+  await second.getByLabel('Nome da pasta').fill('Leituras')
+  await second.getByLabel('Nome da pasta').press('Enter')
+  await expect(page.locator('details.mobile-group', { hasText: 'Leituras' })).toBeVisible()
 })

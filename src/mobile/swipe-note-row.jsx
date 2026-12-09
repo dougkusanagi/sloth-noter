@@ -1,10 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Pin, PinOff, Trash2 } from 'lucide-react'
 import { t } from '../i18n.js'
 import { triggerHaptic } from './haptics.js'
 
-// Keep vertical scrolling native. Only a leftward, clearly horizontal gesture owns a row.
-export function SwipeNoteRow({ children, enabled, onTrash }) {
+// Keep vertical scrolling native. Only a clearly horizontal gesture owns a row: to the left
+// it moves the note to the trash, to the right it pins or unpins it.
+const THRESHOLD = 88
+
+// The Trash reuses it with other labels: restore to the right, delete forever to the left.
+export function SwipeNoteRow({
+  children,
+  enabled,
+  onTrash,
+  onPin,
+  pinned = false,
+  trashLabel = t('mobile.trash'),
+  pinLabel = t(pinned ? 'mobile.unpin' : 'mobile.pin'),
+  PinIcon = pinned ? PinOff : Pin,
+}) {
   const gesture = useRef(null)
   const ignoreClick = useRef(false)
   const [distance, setDistance] = useState(0)
@@ -32,7 +45,8 @@ export function SwipeNoteRow({ children, enabled, onTrash }) {
   return (
     <div
       className="mobile-swipe-row"
-      data-swipe-ready={distance >= 88 || undefined}
+      data-swipe-ready={Math.abs(distance) >= THRESHOLD || undefined}
+      data-swipe-side={distance > 0 ? 'pin' : distance < 0 ? 'trash' : undefined}
       onPointerDownCapture={(event) => {
         cancel()
         ignoreClick.current = false
@@ -67,11 +81,11 @@ export function SwipeNoteRow({ children, enabled, onTrash }) {
           return
         }
         if (!start.horizontal) {
-          if (Math.abs(dy) > 10 || dx > 10) {
+          if (Math.abs(dy) > 10 || (dx > 10 && !onPin)) {
             cancel()
             return
           }
-          if (dx >= -10) return
+          if (Math.abs(dx) <= 10) return
           if (Math.abs(dx) < Math.abs(dy) * 2) {
             cancel()
             return
@@ -81,27 +95,23 @@ export function SwipeNoteRow({ children, enabled, onTrash }) {
             event.currentTarget.setPointerCapture(event.pointerId)
         }
         ignoreClick.current = true
-        const nextDistance = Math.min(160, Math.max(0, -dx))
-        if (nextDistance >= 88 && !start.thresholdReached) {
+        const nextDistance = Math.max(-160, Math.min(onPin ? 160 : 0, dx))
+        if (Math.abs(nextDistance) >= THRESHOLD && !start.thresholdReached) {
           start.thresholdReached = true
           triggerHaptic('threshold')
-        } else if (nextDistance < 88) {
+        } else if (Math.abs(nextDistance) < THRESHOLD) {
           start.thresholdReached = false
         }
         setDistance(nextDistance)
       }}
       onPointerUp={(event) => {
         const start = gesture.current
-        const remove =
-          enabled &&
-          start?.id === event.pointerId &&
-          start.horizontal &&
-          start.x - event.clientX >= 88
+        const done = enabled && start?.id === event.pointerId && start.horizontal
+        const moved = done ? event.clientX - start.x : 0
         cancel()
-        if (remove) {
-          // Let the browser finish pointer/click dispatch before removing the captured row.
-          requestAnimationFrame(onTrash)
-        }
+        // Let the browser finish pointer/click dispatch before changing the captured row.
+        if (moved <= -THRESHOLD) requestAnimationFrame(onTrash)
+        else if (onPin && moved >= THRESHOLD) requestAnimationFrame(onPin)
       }}
       onPointerCancel={cancel}
       onLostPointerCapture={(event) => {
@@ -115,11 +125,15 @@ export function SwipeNoteRow({ children, enabled, onTrash }) {
         }
       }}
     >
-      <div className="mobile-swipe-hint" aria-hidden="true" hidden={!distance}>
+      <div className="mobile-swipe-hint" aria-hidden="true" hidden={distance >= 0}>
         <Trash2 size={22} />
-        <span>{t('mobile.trash')}</span>
+        <span>{trashLabel}</span>
       </div>
-      <div className="mobile-swipe-content" style={{ transform: `translateX(${-distance}px)` }}>
+      <div className="mobile-swipe-hint is-pin" aria-hidden="true" hidden={distance <= 0}>
+        <PinIcon size={22} />
+        <span>{pinLabel}</span>
+      </div>
+      <div className="mobile-swipe-content" style={{ transform: `translateX(${distance}px)` }}>
         {children}
       </div>
     </div>
