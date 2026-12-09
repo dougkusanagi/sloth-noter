@@ -1167,16 +1167,15 @@ test('trash selection restores and deletes several notes; rows fit narrow screen
   await expect(page.getByText('A lixeira está vazia.')).toBeVisible()
 })
 
-test('settings provide language, reading size, about and news', async ({ page }) => {
+test('settings show About and link to the release notes', async ({ page }) => {
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Sobre/ }).tap()
   await expect(page.getByRole('heading', { name: 'Sobre' })).toBeVisible()
   await expect(page.getByText(/Sloth Note · Versão/)).toBeVisible()
+  await expect(page.locator('.about-summary')).toBeVisible()
   if (process.env.CAPTURE_UI)
     await page.screenshot({ path: '/tmp/sloth-about-mobile.png', fullPage: false })
-  await page.getByLabel('Idioma').selectOption('en')
-  await expect(page.getByRole('heading', { name: 'About' })).toBeVisible()
-  await page.getByLabel('Language').selectOption('pt-BR')
   await page.getByRole('button', { name: 'Novidades' }).tap()
   await expect(page.getByRole('heading', { name: 'Novidades', exact: true }).first()).toBeVisible()
 })

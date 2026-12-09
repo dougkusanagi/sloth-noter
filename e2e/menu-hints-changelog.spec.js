@@ -198,15 +198,19 @@ for (const width of [390, 1280]) {
     expect(await document.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (process.env.CAPTURE_UI) await page.screenshot({ path: `/tmp/sloth-changelog-${width}.png` })
     await expect(page.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true')
-    await scrollNewsTo(
-      page,
-      document.getByText('O menu Aparência volta a aceitar cliques sobre o topo da nota'),
-    )
+    const aboutRelease = document.locator('[data-wiki^="Sloth Note 0.84.0"]')
+    await scrollNewsTo(page, aboutRelease)
+    await aboutRelease.click()
+    const aboutComparison = document.getByRole('img', {
+      name: 'Comparação antes e depois da página Sobre em Configurações no desktop',
+    })
+    await aboutComparison.scrollIntoViewIfNeeded()
+    await expect
+      .poll(() => aboutComparison.evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0)
+    await document.locator('[data-wiki^="Novidades"]').click()
     // Only the newest entries are drawn before scrolling; older ones are reached below.
-    await scrollNewsTo(
-      page,
-      document.getByText('Página de ajuda mais completa e tabelas mais leves durante a edição'),
-    )
+    await scrollNewsTo(page, document.locator('[data-wiki^="Sloth Note 0.36.1"]'))
     await scrollNewsTo(page, document.getByText('A capa da nota fica no topo, de ponta a ponta'))
     const latest = document.locator('[data-wiki^="Sloth Note 0.34.0"]')
     // The editor draws only the lines near the screen: scroll until the link exists.

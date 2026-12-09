@@ -810,7 +810,6 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   gap: 8px;
 }
 [data-platform='mobile'] .about-panel {
-  align-items: flex-start;
   gap: 14px;
   padding: 2px 0;
 }
@@ -818,6 +817,9 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   width: 56px;
   height: 56px;
   border-radius: 13px;
+}
+[data-platform='mobile'] .about-highlights {
+  grid-template-columns: 1fr;
 }
 [data-platform='mobile'] .settings-row label {
   display: grid;

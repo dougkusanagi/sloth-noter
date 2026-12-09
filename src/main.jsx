@@ -3257,6 +3257,7 @@ function Workspace({ persistence, loaded }) {
           note={guideId ? null : active}
           history={noteHistory}
           sync={sync}
+          updates={appUpdates}
           initialSection={settingsSection}
           onRestore={(body) => {
             noteHistory.record(

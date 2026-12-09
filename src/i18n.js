@@ -468,6 +468,22 @@ const messages = {
       'O servidor chegou ao limite gratuito de imagens deste mês. As notas continuam sincronizando; imagens novas esperam até o próximo mês ou até você apagar imagens antigas do servidor.',
     'about.version': 'Versão {version}',
     'about.description': 'Editor de notas Markdown offline, com arquivos que você controla.',
+    'about.summary':
+      'Um espaço calmo para escrever notas, organizar tarefas e montar tabelas em Markdown puro. Tudo funciona offline em arquivos que ficam com você, com sincronização criptografada opcional para manter desktop e celular em dia.',
+    'about.featuresTitle': 'O que o Sloth Note oferece',
+    'about.feature.filesTitle': 'Arquivos seus, offline primeiro',
+    'about.feature.filesDesc':
+      'Notas salvas em Markdown padrão (.md) na pasta que você escolher, sem formato proprietário.',
+    'about.feature.writingTitle': 'Notas, tarefas e tabelas',
+    'about.feature.writingDesc':
+      'Edição ao vivo com listas de tarefas, quadro Kanban, colunas e tabelas com fórmulas.',
+    'about.feature.syncTitle': 'Sincronização e espaços',
+    'about.feature.syncDesc':
+      'Sincronização opcional criptografada de ponta a ponta e espaços compartilhados.',
+    'about.feature.privacyTitle': 'Histórico e privacidade',
+    'about.feature.privacyDesc':
+      'Histórico local de versões, backups portáteis e uso completo sem precisar criar conta.',
+    'about.updatesHint': 'Verifique se há uma versão mais nova publicada no GitHub.',
     'settings.shortcuts': 'Atalhos',
     'settings.changelog': 'Novidades',
     'updates.check': 'Verificar atualizações',
@@ -1911,6 +1927,21 @@ const messages = {
       'The server reached its free image limit for this month. Notes keep syncing; new images wait until next month or until you delete old images from the server.',
     'about.version': 'Version {version}',
     'about.description': 'Offline Markdown note editor with files you control.',
+    'about.summary':
+      'A calm place to write notes, organize tasks, and build tables in plain Markdown. Everything works offline in files you own, with optional end-to-end encrypted sync to keep desktop and mobile up to date.',
+    'about.featuresTitle': 'What Sloth Note offers',
+    'about.feature.filesTitle': 'Your files, offline first',
+    'about.feature.filesDesc':
+      'Notes saved as standard Markdown (.md) in any folder you choose, with no lock-in.',
+    'about.feature.writingTitle': 'Notes, tasks, and tables',
+    'about.feature.writingDesc':
+      'Live editing with checklists, Kanban board, columns, and tables with formulas.',
+    'about.feature.syncTitle': 'Sync and spaces',
+    'about.feature.syncDesc': 'Optional end-to-end encrypted sync and shared spaces.',
+    'about.feature.privacyTitle': 'History and privacy',
+    'about.feature.privacyDesc':
+      'Local version history, portable backups, and full offline use with no account required.',
+    'about.updatesHint': 'Check if a newer version has been published on GitHub.',
     'settings.shortcuts': 'Shortcuts',
     'settings.changelog': 'What’s new',
     'updates.check': 'Check for updates',

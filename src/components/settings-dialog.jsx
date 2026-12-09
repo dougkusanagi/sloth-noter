@@ -84,6 +84,7 @@ export function SettingsDialog({
   note,
   history,
   sync,
+  updates,
   initialSection = 'appearance',
   onRestore,
   onChange,
@@ -259,7 +260,13 @@ export function SettingsDialog({
           {section === 'sync' && <SyncPanel sync={sync} />}
           {section === 'spaces' && <SpacesPanel sync={sync} />}
           {section === 'shortcuts' && <ShortcutList value={prefs.shortcuts} onChange={onChange} />}
-          {section === 'about' && <AboutPanel />}
+          {section === 'about' && (
+            <AboutPanel
+              updates={updates}
+              onOpenChangelog={() => setSection('changelog')}
+              onOpenGuide={() => onRun('welcome')}
+            />
+          )}
         </div>
       </div>
     </Modal>

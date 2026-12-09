@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.84.0] — 2026-12-09
+
+Redesenhada a página **Sobre** em Configurações, agora com descrição completa do Sloth Note, resumo dos principais recursos, atalhos para **Novidades** e **Documentação** e botão **Verificar atualizações** no desktop. A rolagem em **Novidades** também foi corrigida. Veja os [detalhes da versão](changelog/0.84.0.md).
+
 ## [0.83.1] — 2026-12-09
 
 Corrigida a exibição do ícone de aba fixada na barra lateral do aplicativo desktop. Veja os [detalhes da versão](changelog/0.83.1.md).

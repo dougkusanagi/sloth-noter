@@ -3402,6 +3402,11 @@ html:has(
 .release-open .document-info {
   display: none;
 }
+
+.release-doc {
+  min-height: 0;
+  overflow-y: auto;
+}
 .changelog-intro {
   color: var(--muted);
 }
@@ -3509,15 +3514,20 @@ html:has(
 }
 
 .about-panel {
+  display: grid;
+  gap: 16px;
+  padding-top: 4px;
+}
+.about-hero {
   display: flex;
   align-items: center;
   gap: 14px;
 }
 .about-panel .about-icon {
   flex: none;
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
   box-shadow: var(--lift);
 }
 .about-panel .about-meta {
@@ -3527,12 +3537,102 @@ html:has(
 }
 .about-panel .about-line {
   margin: 0;
-  font-weight: 600;
+  font: 600 15px/1.3 var(--ui);
+  color: var(--ink);
 }
 .about-panel .about-description {
   margin: 0;
   font: 13px/1.5 var(--ui);
   color: var(--muted);
+}
+.about-summary {
+  margin: 0;
+  font: 13.5px/1.6 var(--ui);
+  color: var(--ink);
+}
+.about-updates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--well-bg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.about-updates-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.about-updates-title {
+  font: 600 13.5px/1.35 var(--ui);
+  color: var(--ink);
+}
+.about-updates-hint {
+  font: 12.5px/1.45 var(--ui);
+  color: var(--muted);
+}
+.about-update-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.about-update-check .spin {
+  animation: spin 1s linear infinite;
+}
+.about-highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.about-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--well-bg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.about-feature-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.about-feature-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.about-feature-title {
+  font: 600 13px/1.35 var(--ui);
+  color: var(--ink);
+}
+.about-feature-desc {
+  margin: 0;
+  font: 12.5px/1.45 var(--ui);
+  color: var(--muted);
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.about-links .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+@media (max-width: 640px) {
+  .about-highlights {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Settings → Sync */

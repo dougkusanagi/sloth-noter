@@ -9,7 +9,7 @@ export async function scrollNewsTo(page, locator) {
     if (await locator.count()) return
     await page.evaluate(() => {
       const scroller = document.querySelector('.visual-editor.read-only .cm-scroller')
-      const target = [scroller, document.scrollingElement].find(
+      const target = [scroller, scroller?.closest('.release-doc'), document.scrollingElement].find(
         (element) => element && element.scrollHeight > element.clientHeight,
       )
       target?.scrollBy(0, Math.max(400, window.innerHeight * 0.8))
