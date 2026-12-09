@@ -192,6 +192,14 @@ for (const width of [390, 1280]) {
     const document = page.locator('.visual-editor.read-only')
     await expect(document).toBeVisible()
     await expect(document).toContainText('Novidades')
+    await document.locator('[data-wiki^="Sloth Note 0.84.2"]').click()
+    await expect(document).toContainText('arrastar sobre tarefas e links')
+    const selectionComparison = document.getByRole('img', { name: /^Mesmo arraste/ })
+    await scrollNewsTo(page, selectionComparison)
+    await expect
+      .poll(() => selectionComparison.evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0)
+    await document.locator('[data-wiki^="Novidades"]').click()
     await document.locator('[data-wiki^="Sloth Note 0.84.1"]').click()
     await expect(document).toContainText('abre a seção de atualizações da loja')
     await expect(document).toContainText('visível sem piscar')
@@ -199,7 +207,9 @@ for (const width of [390, 1280]) {
       name: 'Comparativo antes e depois da página do Sloth Note no GitHub Pages em desktop',
     })
     await scrollNewsTo(page, siteComparison)
-    await expect.poll(() => siteComparison.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect
+      .poll(() => siteComparison.evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0)
     await document.locator('[data-wiki^="Novidades"]').click()
     expect(
       (await new AxeBuilder({ page }).include('.visual-editor.read-only').analyze()).violations,

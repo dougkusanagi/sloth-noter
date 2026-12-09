@@ -8,6 +8,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
     await page.locator('textarea').fill('# Compras\n\n- [/] Comprar café\n- [ ] Comprar pão\n\nFim')
     await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+    await page.evaluate(() => document.fonts.ready)
     const coffee = page.locator('.cm-line', { hasText: 'Comprar café' })
     const hinted = page.locator('.cm-md-task[data-move-hint]')
     await coffee.click()
@@ -45,8 +46,8 @@ for (const width of [390, 1280]) {
         return Math.abs(cursor.x - emptyCaretStart)
       })
       .toBeLessThan(2)
-    await page.keyboard.press('Backspace')
-    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Control+z')
+    await expect(page.locator('.cm-md-task')).toHaveCount(2)
     await coffee.click()
     // Returning right from the revealed task marker (- [ ]) lands at the start of the text, not against the checkbox.
     const textStart = await coffee.evaluate(async (line) => {

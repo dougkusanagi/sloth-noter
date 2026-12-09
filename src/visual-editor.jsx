@@ -987,19 +987,6 @@ export function VisualEditor({
             openExternalLink(link.dataset.href).catch((error) => toast.error(String(error)))
             return true
           }
-          if (link && !view.state.readOnly && !event.ctrlKey && !event.metaKey) {
-            const position = view.posAtCoords({ x: event.clientX, y: event.clientY }, false)
-            if (position != null) {
-              const from = view.posAtDOM(link, 0)
-              const to = from + link.textContent.length
-              event.preventDefault()
-              view.focus()
-              view.dispatch({
-                selection: EditorSelection.single(Math.max(from, Math.min(to, position))),
-              })
-              return true
-            }
-          }
           if (cell || event.target.closest?.('button')) return false
           const line = event.target.closest?.('.cm-line')
           if (line === event.target && line.querySelector('[data-wiki]') && !view.state.readOnly) {

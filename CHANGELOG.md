@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.84.2] — 2026-12-09
+
+Corrigidas a seleção por arraste e a navegação com as setas no editor Padrão, especialmente nas notas de tarefas e nas linhas que quebram na tela. Veja os [detalhes da versão](changelog/0.84.2.md).
+
 ## [0.84.1] — 2026-12-09
 
 Na edição da Microsoft Store, **Verificar atualizações** abre a seção de atualizações da loja. O cursor fica fixo com a redução de movimento ativada. O site do Sloth Note ganhou uma demonstração interativa e uma seção para Android. Veja os [detalhes da versão](changelog/0.84.1.md).

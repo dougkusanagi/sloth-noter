@@ -3404,7 +3404,8 @@ body.cm-section-dragging * {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 16px;
-  margin: 4px 0 14px;
+  /* CodeMirror measures the widget's border box when mapping clicks and arrow keys. */
+  padding: 4px 0 14px;
   color: var(--muted);
   font: 12.5px/1.4 var(--ui);
   user-select: none;

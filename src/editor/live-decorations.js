@@ -33,7 +33,7 @@ import {
   TASK_PREFIX,
   taskSettings,
 } from '../tasks.js'
-import { Facet } from '@codemirror/state'
+import { Facet, StateEffect } from '@codemirror/state'
 import { progressBadge } from '../progress-badge.js'
 import { taskDateLabel, taskDates, taskDueState, taskStampText } from '../task-dates.js'
 import { onLongPress, openTaskMenu } from './task-menu.js'
@@ -47,8 +47,8 @@ import { lineVariables, resolveVariable } from '../variables.js'
 
 const highlightedBlocks = new WeakMap()
 
-export function selectionLineSignature(state) {
-  return state.selection.ranges
+export function selectionLineSignature(state, selection = state.selection) {
+  return selection.ranges
     .map((range) => {
       const line = state.doc.lineAt(range.head)
       const parsed = parseTableLine(line.text)
@@ -641,7 +641,7 @@ function documentDecorations(view) {
   return result
 }
 
-export function decorationsFor(view) {
+export function decorationsFor(view, displaySelection = view.state.selection) {
   const doc = view.state.doc,
     ranges = []
   const editing = new Set(),
@@ -649,7 +649,7 @@ export function decorationsFor(view) {
   // Read-only preview never reveals Markdown syntax, so the layout matches an idle editor. Each
   // column keeps a cursor of its own: only the column being edited shows the syntax.
   const idle = view.state.readOnly || (view.state.facet(embeddedDocument) && !view.hasFocus)
-  for (const selection of idle ? [] : view.state.selection.ranges) {
+  for (const selection of idle ? [] : displaySelection.ranges) {
     const first = doc.lineAt(selection.from).number,
       last = doc.lineAt(selection.to).number
     selectedLines.push({ first, last })
@@ -779,7 +779,7 @@ export function decorationsFor(view) {
               side: -2,
             }).range(line.from),
           )
-          addInlineDecorations(ranges, line, { prefix: 0 }, active, view.state.selection.main)
+          addInlineDecorations(ranges, line, { prefix: 0 }, active, displaySelection.main)
         } else if (!active) {
           ranges.push(
             Decoration.line({ attributes: { class: 'cm-md-accordion-meta' } }).range(line.from),
@@ -818,7 +818,7 @@ export function decorationsFor(view) {
         const markerEnd = line.from + task[0].length
         const showMarker =
           active &&
-          view.state.selection.ranges.some(
+          displaySelection.ranges.some(
             (selection) => selection.from < markerEnd && selection.to >= line.from,
           )
         if (showMarker) {
@@ -863,7 +863,7 @@ export function decorationsFor(view) {
           line,
           { prefix: task[0].length },
           active,
-          view.state.selection.main,
+          displaySelection.main,
         )
         continue
       }
@@ -970,14 +970,14 @@ export function decorationsFor(view) {
           ranges.push(Decoration.replace({}).range(line.from, line.from + 2))
         ranges.push(Decoration.line({ attributes: attrs }).range(line.from))
         if (shape.kind !== 'fence' && shape.kind !== 'table')
-          addInlineDecorations(ranges, line, shape, true, view.state.selection.main)
+          addInlineDecorations(ranges, line, shape, true, displaySelection.main)
         continue
       }
       ranges.push(Decoration.line({ attributes: attrs }).range(line.from))
       if (shape.prefix)
         ranges.push(Decoration.replace({}).range(line.from, line.from + shape.prefix))
       if (shape.kind === 'fence') continue
-      addInlineDecorations(ranges, line, shape, false, view.state.selection.main)
+      addInlineDecorations(ranges, line, shape, false, displaySelection.main)
       if (number !== titleLine && line.text.includes('{{')) {
         for (const variable of lineVariables(line.text)) {
           const raw = line.text.slice(variable.from, variable.to)
@@ -1020,12 +1020,22 @@ export function decorationsFor(view) {
   }
 }
 
+const revealCaretLine = StateEffect.define()
+
 export const liveMarkdown = ViewPlugin.fromClass(
   class {
     constructor(view) {
-      Object.assign(this, decorationsFor(view))
+      this.displaySelection = view.state.selection
+      Object.assign(this, decorationsFor(view, this.displaySelection))
     }
     update(update) {
+      const previous = this.displaySelection
+      const reveal = update.transactions.some((tr) =>
+        tr.effects.some((effect) => effect.is(revealCaretLine)),
+      )
+      if (update.docChanged || reveal || (update.selectionSet && !this.mouseSelection))
+        this.displaySelection = update.state.selection
+
       if (
         update.startState.facet(taskNotes) !== update.state.facet(taskNotes) ||
         update.docChanged ||
@@ -1033,15 +1043,56 @@ export const liveMarkdown = ViewPlugin.fromClass(
         update.startState.readOnly !== update.state.readOnly ||
         (update.selectionSet &&
           selectionLineSignature(update.startState) !== selectionLineSignature(update.state)) ||
+        (previous !== this.displaySelection &&
+          selectionLineSignature(update.startState, previous) !==
+            selectionLineSignature(update.state, this.displaySelection)) ||
         update.viewportChanged ||
         update.startState.field(sheetField, false) !== update.state.field(sheetField, false) ||
         update.startState.field(foldField) !== update.state.field(foldField) ||
         update.startState.field(tableUiField, false) !== update.state.field(tableUiField, false)
       )
-        Object.assign(this, decorationsFor(update.view))
+        Object.assign(this, decorationsFor(update.view, this.displaySelection))
+    }
+    destroy() {
+      this.mouseSelection?.abort()
     }
   },
   {
+    eventObservers: {
+      mousedown(event, view) {
+        const line = event.target.closest?.('.cm-line')
+        if (
+          event.button !== 0 ||
+          view.state.readOnly ||
+          !line ||
+          line.closest('.cm-content') !== view.contentDOM ||
+          line.classList.contains('cm-md-table-row') ||
+          event.target.closest('button, input, [contenteditable="false"]')
+        )
+          return
+
+        // Revealing the source may wrap a link or expose task markers under the pointer.
+        // Keep the visible layout while CodeMirror resolves the mouse selection.
+        this.mouseSelection?.abort()
+        const gesture = new AbortController()
+        this.mouseSelection = gesture
+        const finish = () => {
+          queueMicrotask(() => {
+            if (gesture.signal.aborted) return
+            gesture.abort()
+            this.mouseSelection = null
+            const { selection } = view.state
+            if (selection.main.empty && !selection.eq(this.displaySelection))
+              view.dispatch({ effects: revealCaretLine.of(null) })
+          })
+        }
+        const options = { capture: true, signal: gesture.signal }
+        const ownerDocument = view.contentDOM.ownerDocument
+        ownerDocument.addEventListener('mouseup', finish, options)
+        ownerDocument.addEventListener('dragend', finish, options)
+        ownerDocument.defaultView.addEventListener('blur', finish, options)
+      },
+    },
     decorations: (plugin) => plugin.decorations,
     provide: (plugin) => [
       EditorView.outerDecorations.of((view) => view.plugin(plugin)?.cells ?? Decoration.none),
