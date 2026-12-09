@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.83.1] — 2026-12-09
+
+Corrigida a exibição do ícone de aba fixada na barra lateral do aplicativo desktop. Veja os [detalhes da versão](changelog/0.83.1.md).
+
 ## [0.83.0] — 2026-12-09
 
 O painel **Administração** ganhou controles remotos em tempo real (pausar cadastros e ajustar atraso/polling de sincronização sem atualizar o app), estimativa de capacidade no plano Free, log de erros HTTP e latência por operação, ordenação de contas por uso, botão de exportar diagnóstico em JSON e resposta `404` para contas sem permissão. Corrigido também o scroll vertical externo da janela. Veja os [detalhes da versão](changelog/0.83.0.md).

@@ -8,6 +8,7 @@ import {
   Folder,
   FolderPlus,
   Pencil,
+  Pin,
   Trash2,
   CheckCircle2,
 } from 'lucide-react'
@@ -54,6 +55,7 @@ export function NoteList({
   query,
   activeId,
   openIds,
+  pinnedIds = [],
   onOpen,
   onKeep,
   onSearchOpen,
@@ -191,6 +193,7 @@ export function NoteList({
     )
   const renderNote = ({ note, result }) => {
     const preview = notePreview(note.body)
+    const pinned = pinnedIds.includes(note.id)
     return (
       <div
         className="note-list-row"
@@ -200,10 +203,13 @@ export function NoteList({
         <button
           ref={note.id === activeId ? activeNote : undefined}
           className="note-item"
-          title={note.name}
-          aria-label={displayName(note.name)}
+          title={pinned ? `${note.name} · ${t('tabs.pinned')}` : note.name}
+          aria-label={
+            pinned ? `${displayName(note.name)} · ${t('tabs.pinned')}` : displayName(note.name)
+          }
           aria-current={note.id === activeId ? 'page' : undefined}
           data-open={openIds.includes(note.id) || undefined}
+          data-pinned={pinned || undefined}
           onPointerDown={(event) => startDrag(event, note.id)}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
@@ -222,7 +228,10 @@ export function NoteList({
           onDoubleClick={() => onKeep(note.id)}
           onContextMenu={(event) => openMenu(event, { type: 'note', id: note.id })}
         >
-          <span className="note-title">{displayName(note.name)}</span>
+          <span className="note-title">
+            {pinned && <Pin size={12} className="note-pin-icon" aria-hidden="true" />}
+            <span className="note-title-text">{displayName(note.name)}</span>
+          </span>
           {result.snippet ? (
             <span className="note-preview note-search-snippet">
               {result.snippet.before}

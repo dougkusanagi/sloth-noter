@@ -2646,6 +2646,7 @@ function Workspace({ persistence, loaded }) {
                     query={sidebarQuery}
                     activeId={active?.id}
                     openIds={data.openIds}
+                    pinnedIds={data.pinnedIds ?? []}
                     onOpen={(id) => {
                       setReleaseDoc(null)
                       if (id === splitId && active) setSplitId(active.id)
