@@ -63,6 +63,7 @@ import {
   historyKeys,
   indentList,
   moveList,
+  navigateEmptyTask,
   navigateToFence,
   wrapSelectedText,
 } from './editor/keys.js'
@@ -852,6 +853,8 @@ export function VisualEditor({
         { key: 'Delete', run: (view) => moveTable(view, 'delete') },
         { key: 'Enter', run: continueList },
         { key: 'Shift-Enter', run: breakLine },
+        { key: 'ArrowDown', run: (view) => navigateEmptyTask(view, 1) },
+        { key: 'ArrowUp', run: (view) => navigateEmptyTask(view, -1) },
         { key: 'ArrowDown', run: (view) => navigateToFence(view, 1) },
         { key: 'ArrowUp', run: (view) => navigateToFence(view, -1) },
         // Ctrl+I is italic here, not "select parent syntax".

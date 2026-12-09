@@ -246,32 +246,6 @@ class TaskDateWidget extends WidgetType {
   }
 }
 
-class TaskMoveHint extends WidgetType {
-  constructor(empty = false) {
-    super()
-    this.empty = empty
-  }
-  eq(other) {
-    return this.empty === other.empty
-  }
-  toDOM() {
-    const hint = document.createElement('kbd')
-    hint.className = 'cm-task-move-hint'
-    if (this.empty) hint.dataset.empty = ''
-    hint.textContent = 'Ctrl+Shift+↑/↓'
-    hint.setAttribute('aria-label', t('task.moveHint'))
-    return hint
-  }
-  coordsAt(hint) {
-    // The shortcut shares the end position with the text, even when it wraps.
-    if (this.empty || !hint.previousSibling) return null
-    const range = hint.ownerDocument.createRange()
-    range.selectNode(hint.previousSibling)
-    const last = Array.from(range.getClientRects()).at(-1)
-    return last ? new DOMRect(last.right, last.top, 0, last.height) : null
-  }
-}
-
 export function dispatchTaskStatus(view, mark, status) {
   const text = view.state.doc.toString()
   const result = applyTaskStatusChange(text, mark, status, {
@@ -376,11 +350,7 @@ class TaskWidget extends WidgetType {
     // At the right edge of the checkbox, align the caret with the start of the task text.
     if (!pos) return null
     let next = input.nextSibling
-    while (
-      next &&
-      next.nodeType === 1 &&
-      (next.classList.contains('cm-widgetBuffer') || next.classList.contains('cm-task-move-hint'))
-    )
+    while (next && next.nodeType === 1 && next.classList.contains('cm-widgetBuffer'))
       next = next.nextSibling
     if (next) {
       const range = input.ownerDocument.createRange()
@@ -820,11 +790,28 @@ export function decorationsFor(view) {
       }
       const task = TASK_PREFIX.exec(line.text)
       if (task) {
+        const { main, ranges: selections } = view.state.selection
+        const showMoveHint =
+          platform === 'desktop' &&
+          active &&
+          selections.length === 1 &&
+          main.empty &&
+          tasks.has(number) &&
+          [-1, 1].some(
+            (direction) => moveListItems(text, line.from, line.from, direction)?.changes.length,
+          )
+        const moveHintEmpty = showMoveHint && !line.text.slice(task[0].length).trim()
         ranges.push(
           Decoration.line({
             attributes: {
               class: `cm-md-paragraph cm-md-task${active ? ' cm-md-editing' : ''}`,
               ...(listDepths.get(number) ? { style: listMargin(listDepths.get(number)) } : {}),
+              ...(showMoveHint
+                ? {
+                    'data-move-hint': 'Ctrl+Shift+↑/↓',
+                    ...(moveHintEmpty ? { 'data-move-hint-empty': '' } : {}),
+                  }
+                : {}),
             },
           }).range(line.from),
         )
@@ -855,22 +842,6 @@ export function decorationsFor(view) {
               ),
             }).range(line.from, line.from + task[0].length),
           )
-        const { main, ranges: selections } = view.state.selection
-        if (
-          platform === 'desktop' &&
-          active &&
-          selections.length === 1 &&
-          main.empty &&
-          tasks.has(number) &&
-          [-1, 1].some(
-            (direction) => moveListItems(text, line.from, line.from, direction)?.changes.length,
-          )
-        ) {
-          const empty = !line.text.slice(task[0].length).trim()
-          ranges.push(
-            Decoration.widget({ widget: new TaskMoveHint(empty), side: 1 }).range(line.to),
-          )
-        }
         const stamps = active ? [] : taskDates(line.text)
         for (const stamp of stamps)
           ranges.push(

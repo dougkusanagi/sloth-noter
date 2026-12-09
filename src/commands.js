@@ -41,6 +41,7 @@ import {
   WrapText,
   ListTree,
   QrCode,
+  Shield,
 } from 'lucide-react'
 import { t, LANGUAGES } from './i18n.js'
 import { shortcutKeys } from './shortcut-registry.js'
@@ -63,7 +64,7 @@ export function buildCommands(options) {
   ])
 }
 
-function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode }) {
+function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode, isAdmin }) {
   const noFold = !active || mode === 'source'
   const language = LANGUAGES[prefs.language] ?? LANGUAGES['pt-BR']
   return [
@@ -75,7 +76,7 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode 
         ['searchAllNotes', 'menu.searchAllNotes', Search, 'Shift+F', false, true],
         ['findInNote', 'menu.findInNote', ScanSearch, 'F', !active],
         ['replaceInNote', 'find.replace', Replace, 'H', !active],
-        ...(desktop ? [['history', 'history.title', History, undefined, !active, true]] : []),
+        ...(desktop ? [['history', 'history.title', History, 'Shift+H', !active, true]] : []),
         ['rename', 'menu.rename', Pencil, 'F2', !active || Boolean(active.external)],
         ['noteCover', 'cover.title', Image, undefined, !active || Boolean(active.external)],
         [
@@ -100,7 +101,7 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode 
           undefined,
           !active || Boolean(active.external),
         ],
-        ['archiveTasks', 'tasks.archive', Archive, undefined, !active, true],
+        ['archiveTasks', 'tasks.archive', Archive, 'Shift+A', !active, true],
         ['reopenTab', 'tabs.reopen', Undo2, 'Shift+T'],
         ['previousTab', 'tabs.previous', PanelsTopLeft, 'PageUp', !active],
         ['nextTab', 'tabs.next', PanelsTopLeft, 'PageDown', !active],
@@ -116,12 +117,12 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode 
         ['addImage', 'images.import', Plus],
         ['import', 'menu.import', FileInput, 'O', false, true],
         ['export', 'menu.export', FileOutput, 'E', !active, true],
-        ['shareQr', 'qr.send', QrCode, undefined, !active, true],
+        ['shareQr', 'qr.send', QrCode, 'Shift+Q', !active, true],
         [
           'trash',
           trashCount ? t('menu.trash', { count: trashCount }) : t('menu.trashEmpty'),
           Trash2,
-          undefined,
+          'Alt+Delete',
           false,
           true,
         ],
@@ -167,9 +168,10 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode 
         ['settings', 'menu.settings', Settings, ',', false, true],
         ['about', 'settings.about', Info, 'F1'],
         ['shortcuts', 'menu.shortcuts', Keyboard, 'Shift+/'],
-        ['welcome', 'menu.welcome', LifeBuoy, undefined, false, true],
-        ['changelog', 'settings.changelog', NotebookPen, undefined, false, true],
-        ...(desktop ? [['updates', 'updates.check', Download, undefined, false, true]] : []),
+        ['welcome', 'menu.welcome', LifeBuoy, 'Alt+H', false, true],
+        ['changelog', 'settings.changelog', NotebookPen, 'Shift+N', false, true],
+        ...(isAdmin ? [['admin', 'admin.title', Shield, 'Alt+A', false, true]] : []),
+        ...(desktop ? [['updates', 'updates.check', Download, 'Shift+U', false, true]] : []),
       ],
     ],
   ]

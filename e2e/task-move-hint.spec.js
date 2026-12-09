@@ -9,10 +9,12 @@ for (const width of [390, 1280]) {
     await page.locator('textarea').fill('# Compras\n\n- [/] Comprar café\n- [ ] Comprar pão\n\nFim')
     await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
     const coffee = page.locator('.cm-line', { hasText: 'Comprar café' })
-    const hint = page.locator('.cm-task-move-hint')
+    const hinted = page.locator('.cm-md-task[data-move-hint]')
     await coffee.click()
-    await expect(coffee.locator('.cm-task-move-hint')).toHaveText('Ctrl+Shift+↑/↓')
-    await expect(hint).toBeVisible()
+    await expect(coffee).toHaveAttribute('data-move-hint', 'Ctrl+Shift+↑/↓')
+    await expect(hinted).toHaveCount(1)
+    const afterContent = await coffee.evaluate((line) => getComputedStyle(line, '::after').content)
+    expect(afterContent).toBe('"Ctrl+Shift+↑/↓"')
     const textEnd = await coffee.evaluate(async (line) => {
       const { EditorView } = await import('/node_modules/.vite/deps/@codemirror_view.js')
       const view = EditorView.findFromDOM(line)
@@ -26,6 +28,26 @@ for (const width of [390, 1280]) {
         return Math.abs(cursor.x - textEnd)
       })
       .toBeLessThan(2)
+    // Clicking past the move hint on an empty task keeps the caret before the hint.
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    const emptyTask = page.locator('.cm-md-task[data-move-hint-empty]')
+    await expect(emptyTask).toHaveCount(1)
+    const emptyCaretStart = (await page.locator('.cm-cursor-primary').boundingBox()).x
+    const emptyLineBox = await emptyTask.boundingBox()
+    await page.mouse.click(
+      emptyLineBox.x + emptyLineBox.width - 20,
+      emptyLineBox.y + emptyLineBox.height / 2,
+    )
+    await expect
+      .poll(async () => {
+        const cursor = await page.locator('.cm-cursor-primary').boundingBox()
+        return Math.abs(cursor.x - emptyCaretStart)
+      })
+      .toBeLessThan(2)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await coffee.click()
     // Returning right from the revealed task marker (- [ ]) lands at the start of the text, not against the checkbox.
     const textStart = await coffee.evaluate(async (line) => {
       const { EditorView } = await import('/node_modules/.vite/deps/@codemirror_view.js')
@@ -49,7 +71,7 @@ for (const width of [390, 1280]) {
     await page.keyboard.press('Control+Shift+ArrowDown')
     await expect(page.locator('.cm-md-task').first()).toContainText('Comprar pão')
     await page.locator('.cm-line', { hasText: /^Fim$/ }).click()
-    await expect(hint).toHaveCount(0)
+    await expect(hinted).toHaveCount(0)
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
     const news = page.locator('.visual-editor.read-only')

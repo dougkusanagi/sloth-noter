@@ -8,6 +8,7 @@ import { moveListItems } from '../list-move.js'
 import { moveSectionBy } from '../section-move.js'
 import { foldRange, isFolded, refoldAfterMove } from './folding.js'
 import { headingSections } from '../sections.js'
+import { TASK_PREFIX } from '../tasks.js'
 
 // CodeMirror binds Ctrl+Shift+Z to redo only on Linux and macOS; every editor accepts it here.
 export const historyKeys = [
@@ -104,6 +105,23 @@ export function navigateToFence(view, direction) {
   // adjacent document line on that boundary instead of relying on its geometry.
   const column = enteringFence ? 0 : Math.min(head - line.from, target.length)
   view.dispatch({ selection: { anchor: target.from + column }, scrollIntoView: true })
+  return true
+}
+
+export function navigateEmptyTask(view, direction) {
+  if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty) return false
+  const { head } = view.state.selection.main
+  const line = view.state.doc.lineAt(head)
+  const task = TASK_PREFIX.exec(line.text)
+  if (!task || line.text.slice(task[0].length).trim()) return false
+  const next = line.number + direction
+  if (next < 1 || next > view.state.doc.lines) return false
+  const target = view.state.doc.line(next)
+  const targetTask = TASK_PREFIX.exec(target.text)
+  // An empty task line holds only non-editable widgets; WebKit's native vertical
+  // caret movement can skip sibling task lines above/below it.
+  const anchor = targetTask ? target.from + targetTask[0].length : target.from
+  view.dispatch({ selection: { anchor }, scrollIntoView: true })
   return true
 }
 

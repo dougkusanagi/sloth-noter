@@ -2,6 +2,26 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.83.0] — 2026-12-09
+
+O painel **Administração** ganhou controles remotos em tempo real (pausar cadastros e ajustar atraso/polling de sincronização sem atualizar o app), estimativa de capacidade no plano Free, log de erros HTTP e latência por operação, ordenação de contas por uso, botão de exportar diagnóstico em JSON e resposta `404` para contas sem permissão. Corrigido também o scroll vertical externo da janela. Veja os [detalhes da versão](changelog/0.83.0.md).
+
+## [0.82.0] — 2026-12-09
+
+Melhorada a barra de abas: quando há mais abas do que cabem na tela, agora há botões de rolagem, rolagem pela roda do mouse, menu com busca para listar e fechar todas as abas abertas e visual refinado com separadores sutis. A área **Administração** também passou a abrir como a primeira aba fechável. Veja os [detalhes da versão](changelog/0.82.0.md).
+
+## [0.81.1] — 2026-12-09
+
+Corrigida a navegação com as setas para cima e para baixo a partir de uma linha de tarefa vazia, evitando que o cursor pule tarefas vizinhas até a descrição da nota. Veja os [detalhes da versão](changelog/0.81.1.md).
+
+## [0.81.0] — 2026-12-09
+
+Adicionada a área **Administração** em página cheia (visível apenas para contas configuradas em `ADMIN_EMAILS` no servidor), com painel de cotas do plano grátis da Cloudflare (R2, D1 e Workers), telemetria de sincronização, geração e revogação de convites beta com etiqueta e gerenciamento de sessões de contas. Veja os [detalhes da versão](changelog/0.81.0.md).
+
+## [0.80.1] — 2026-12-09
+
+Corrigido um travamento no Linux ao criar novas linhas de tarefa com Enter em notas sem acentos e impedido que o cursor seja posicionado depois da dica `Ctrl+Shift+↑/↓` de reordenação de tarefas. Veja os [detalhes da versão](changelog/0.80.1.md).
+
 ## [0.80.0] — 2026-12-07
 
 O aplicativo Android agora conta com atualização integrada direto em Configurações → Sobre, verificando novas versões no GitHub Releases, baixando com checagem de integridade SHA-256 e abrindo o instalador do sistema sem depender da Play Store. Veja os [detalhes da versão](changelog/0.80.0.md).

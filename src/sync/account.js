@@ -189,3 +189,55 @@ export async function signOut({ server, token, fetch }) {
     // Offline or already revoked.
   }
 }
+
+/** Returns `{ id, email, name, isAdmin }` for the active session, or null on older servers. */
+export async function fetchAccountProfile({ server, token, fetch }) {
+  if (!server || !token) return null
+  try {
+    return await post(server, '/v1/account/me', null, { fetch, token, method: 'GET' })
+  } catch {
+    return null
+  }
+}
+
+/** Admin overview: Cloudflare Free tier usage, sync telemetry, invites and accounts. */
+export async function fetchAdminOverview({ server, token, fetch }) {
+  return post(server, '/v1/admin/overview', null, { fetch, token, method: 'GET' })
+}
+
+/** Generates a single-use beta tester invite code with an optional label. */
+export async function createAdminInvite({ server, token, label = '', fetch }) {
+  return post(server, '/v1/admin/invites', label ? { label } : {}, { fetch, token, method: 'POST' })
+}
+
+/** Revokes an unused invite by its SHA-256 hash. */
+export async function revokeAdminInvite({ server, token, hash, fetch }) {
+  return post(server, `/v1/admin/invites/${encodeURIComponent(hash)}`, null, {
+    fetch,
+    token,
+    method: 'DELETE',
+  })
+}
+
+/** Revokes all active sessions for an account ID. */
+export async function revokeAccountSessions({ server, token, accountId, fetch }) {
+  return post(
+    server,
+    `/v1/admin/accounts/${encodeURIComponent(accountId)}/revoke`,
+    {},
+    {
+      fetch,
+      token,
+      method: 'POST',
+    },
+  )
+}
+
+/** Updates remote server settings (signupsPaused, syncDebounceMs, syncPollMs). */
+export async function updateAdminSettings({ server, token, settings, fetch }) {
+  return post(server, '/v1/admin/settings', settings, {
+    fetch,
+    token,
+    method: 'PUT',
+  })
+}

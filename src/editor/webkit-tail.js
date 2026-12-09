@@ -1,11 +1,13 @@
 import { StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 
-// WebKitGTK 2.52 crashes when the caret lands near the end of a contenteditable
+// WebKitGTK 2.52 crashes or hangs when the caret lands near the end of a contenteditable
 // containing multi-byte UTF-8 characters after non-editable widgets (cm-widgetBuffer,
 // checkboxes, fold buttons, etc.), because an internal offset exceeds the UTF-16
-// text length. Keeping an out-of-flow editable tail with enough ASCII spaces keeps
-// the offset in bounds without changing layout or document text.
+// text length. Editor widgets (placeholders, task summaries, dates, variables, etc.)
+// can put multi-byte UTF-8 text inside the contenteditable even when the Markdown
+// document itself is pure ASCII, so always keep an out-of-flow editable tail with
+// enough ASCII spaces to keep the offset in bounds without changing layout or text.
 class WebkitTailWidget extends WidgetType {
   constructor(pad) {
     super()
@@ -48,12 +50,11 @@ export function extraUtf8Bytes(text) {
 
 export function webkitTailPadding(text) {
   const extra = extraUtf8Bytes(text)
-  return extra ? Math.ceil((extra + 64) / 64) * 64 : 0
+  return Math.ceil((extra + 128) / 64) * 64
 }
 
 function webkitTailRange(doc) {
   const pad = webkitTailPadding(doc.toString())
-  if (!pad) return Decoration.none
   return Decoration.set([
     Decoration.widget({
       widget: new WebkitTailWidget(pad),
