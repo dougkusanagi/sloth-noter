@@ -192,6 +192,10 @@ for (const width of [390, 1280]) {
     const document = page.locator('.visual-editor.read-only')
     await expect(document).toBeVisible()
     await expect(document).toContainText('Novidades')
+    await document.locator('[data-wiki^="Sloth Note 0.70.1"]').click()
+    await expect(document).toContainText('abre a seção de atualizações da loja')
+    await expect(document).toContainText('visível sem piscar')
+    await document.locator('[data-wiki^="Novidades"]').click()
     expect(
       (await new AxeBuilder({ page }).include('.visual-editor.read-only').analyze()).violations,
     ).toEqual([])
@@ -200,7 +204,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true')
     await scrollNewsTo(
       page,
-      document.getByText('O menu Aparência volta a aceitar cliques sobre o topo da nota'),
+      document.getByText('Notas fixadas no topo da lista no celular, datas de conclusão'),
     )
     // Only the newest entries are drawn before scrolling; older ones are reached below.
     await scrollNewsTo(

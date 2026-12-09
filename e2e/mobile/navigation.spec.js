@@ -304,6 +304,8 @@ test('mobile layouts and changelog remain usable with long content in both theme
     await page.getByRole('button', { name: 'Mais opções' }).tap()
     await page.getByRole('button', { name: 'Novidades', exact: true }).tap()
     const changelog = page.locator('.changelog-page')
+    await expect(changelog).toContainText('Versão 0.70.1')
+    await expect(changelog).toContainText('cursor de digitação')
     await expect(changelog).toContainText('Versão 0.4.0')
     await expect(changelog).toContainText('Colunas, blocos recolhíveis')
     await expect(changelog).not.toContainText('páginas de memória de 16 KB')

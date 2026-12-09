@@ -444,6 +444,8 @@ const messages = {
       'Não foi possível verificar atualizações. Confira sua conexão ou tente novamente mais tarde pelo menu.',
     'updates.installedOnly':
       'A atualização automática está disponível no AppImage instalado no Linux e no aplicativo instalado no Windows. No desenvolvimento, use desktop:update.',
+    'updates.storeFailed':
+      'Não foi possível abrir a Microsoft Store. Abra a loja e procure por atualizações na Biblioteca.',
     'updates.download': 'Baixar atualização',
     'updates.update': 'Atualizar',
     'updates.downloadingShort': 'Baixando {percent}%',
@@ -1708,6 +1710,8 @@ const messages = {
       'Could not check for updates. Check your connection or try again later from the menu.',
     'updates.installedOnly':
       'Automatic updates are available in the installed Linux AppImage and Windows app. During development, use desktop:update.',
+    'updates.storeFailed':
+      'Could not open the Microsoft Store. Open the Store and check for updates in the Library.',
     'updates.download': 'Download update',
     'updates.update': 'Update',
     'updates.downloadingShort': 'Downloading {percent}%',

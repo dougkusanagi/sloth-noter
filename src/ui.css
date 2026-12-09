@@ -2645,6 +2645,9 @@ html:has(
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  .cm-editor .cm-cursorLayer {
+    animation: none !important;
+  }
 }
 
 /* Compact find/replace stays open while the document remains editable. */

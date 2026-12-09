@@ -3,6 +3,22 @@ import { newDocument, STORAGE_KEY } from '../src/storage.js'
 
 const body = '---\nresponsavel: Ana\n---\n# Meu projeto\n\nPrimeira linha\n\nSegunda linha\n'
 
+test('the editor keeps a visible, steady caret when reduced motion is enabled', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.locator('.visual-editor .cm-content').focus()
+  const layer = page.locator('.visual-editor .cm-focused .cm-cursorLayer')
+  await expect(layer.locator('.cm-cursor-primary')).toBeVisible()
+  await expect(layer).toHaveCSS('animation-name', 'none')
+  await expect(layer).toHaveCSS('opacity', '1')
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(layer).toHaveCSS('animation-name', /^cm-blink2?$/)
+  await expect(layer).toHaveCSS('animation-duration', '1.2s')
+})
+
 // The cursor of the note editor, read from CodeMirror's state.
 const cursor = (page) =>
   page.evaluate(() => {

@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.70.1] — 2026-12-09
+
+**Verificar atualizações** abre a seção de atualizações da Microsoft Store quando o Sloth Note foi instalado pela loja. O cursor de digitação fica fixo quando a redução de movimento está ativada no sistema. Veja os [detalhes da versão](changelog/0.70.1.md).
+
 ## [0.70.0] — 2026-11-29
 
 Redesenho completo da página do Sloth Note no GitHub Pages com demonstração interativa em abas, seletor de tema claro/escuro/sistema, comparativo com Obsidian e Notion, seção dedicada ao Android e pacote de posts com capturas reais para divulgação no X. Veja os [detalhes da versão](changelog/0.70.0.md).

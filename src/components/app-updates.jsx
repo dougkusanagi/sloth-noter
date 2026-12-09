@@ -35,9 +35,21 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
       pending.current = request
       if (manual) toast.loading(t('updates.checking'), toastOptions)
       try {
-        const supported = await invoke('update_environment')
+        const environment = await invoke('update_environment')
         if (!mounted.current || request.cancelled) return
-        if (!supported) {
+        if (environment === 'store') {
+          if (request.manual) {
+            try {
+              await invoke('update_open_store')
+              if (mounted.current && !request.cancelled) toast.dismiss(toastOptions.id)
+            } catch {
+              if (mounted.current && !request.cancelled)
+                toast.error(t('updates.storeFailed'), toastOptions)
+            }
+          }
+          return
+        }
+        if (environment !== 'standalone') {
           if (request.manual) toast.info(t('updates.installedOnly'), toastOptions)
           return
         }

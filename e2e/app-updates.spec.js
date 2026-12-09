@@ -15,7 +15,7 @@ async function native(page, options = {}) {
         transformCallback: () => 1,
         unregisterCallback: () => {},
         invoke: async (command, args) => {
-          if (command.startsWith('plugin:updater|') || command === 'update_restart')
+          if (command.startsWith('plugin:updater|') || command.startsWith('update_'))
             window.updateCalls.push(command)
           if (command === 'read_state') return JSON.stringify(window.nativeDocument)
           if (command === 'write_state') {
@@ -26,7 +26,12 @@ async function native(page, options = {}) {
           if (command === 'vault_status') return { path: null, available: false }
           if (command === 'plugin:event|listen') return 1
           if (['image_list', 'take_opened_files'].includes(command)) return []
-          if (command === 'update_environment') return !window.updateOptions.development
+          if (command === 'update_environment') {
+            if (window.updateOptions.store) return 'store'
+            return window.updateOptions.development ? 'unsupported' : 'standalone'
+          }
+          if (command === 'update_open_store' && window.updateOptions.storeFails)
+            throw new Error('Store unavailable')
           if (command === 'plugin:updater|check') {
             if (window.updateOptions.holdCheck)
               await new Promise((resolve) => {
@@ -292,6 +297,27 @@ test('manual check while startup is pending shares the result', async ({ page })
       () => window.updateCalls.filter((call) => call === 'plugin:updater|check').length,
     ),
   ).toBe(1)
+})
+
+test('Store builds open Store updates only on request and can retry a failed launch', async ({
+  page,
+}) => {
+  await native(page, { store: true, storeFails: true })
+  await page.goto('/')
+  const calls = () => page.evaluate(() => window.updateCalls)
+  await expect.poll(calls).toContain('update_environment')
+  expect(await calls()).not.toContain('update_open_store')
+  await check(page)
+  await expect(page.locator('[data-sonner-toast]')).toContainText(
+    'Não foi possível abrir a Microsoft Store',
+  )
+  await page.evaluate(() => {
+    window.updateOptions.storeFails = false
+  })
+  await check(page)
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  expect((await calls()).filter((call) => call === 'update_open_store')).toHaveLength(2)
+  expect(await calls()).not.toContain('plugin:updater|check')
 })
 
 test('web editor does not check native updates', async ({ page }) => {

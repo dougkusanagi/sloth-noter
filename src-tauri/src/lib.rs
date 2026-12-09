@@ -672,6 +672,7 @@ pub fn run() {
             secrets::secret_set,
             secrets::secret_delete,
             updates::update_environment,
+            updates::update_open_store,
             updates::update_restart,
             history_maintain,
             history_configure,
