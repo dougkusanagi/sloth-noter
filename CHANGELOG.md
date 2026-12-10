@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.2] — 2026-12-10
+
+Corrigimos o fluxo de publicação automática das releases no GitHub para voltar a gerar os instaladores e o arquivo de atualização. Veja os [detalhes da versão](changelog/0.88.2.md).
+
 ## [0.88.1] — 2026-12-10
 
 O Modo foco agora mantém acessível o botão da biblioteca para trocar de notas sem sair do foco, e novas instalações já abrem diretamente na página Comece aqui em Modo foco. Veja os [detalhes da versão](changelog/0.88.1.md).

@@ -80,12 +80,13 @@ jobs:
           workspaces: src-tauri
           key: android-aarch64
       - name: Configurar assinatura Android (opcional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/sloth-release.keystore
-          echo "ANDROID_KEYSTORE_PATH=/tmp/sloth-release.keystore" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/sloth-release.keystore
+            echo "ANDROID_KEYSTORE_PATH=/tmp/sloth-release.keystore" >> "$GITHUB_ENV"
+          fi
       - name: Compilar APK ARM64
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
