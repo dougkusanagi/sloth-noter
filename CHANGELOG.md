@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.85.0] — 2026-12-10
+
+O desktop verifica novas versões mesmo minimizado, e o Android passou a consultar atualizações enquanto está em uso. O download acontece quando você escolhe atualizar. Veja os [detalhes da versão](changelog/0.85.0.md).
+
 ## [0.84.2] — 2026-12-09
 
 Corrigidas a seleção por arraste e a navegação com as setas no editor Padrão, especialmente nas notas de tarefas e nas linhas que quebram na tela. Veja os [detalhes da versão](changelog/0.84.2.md).

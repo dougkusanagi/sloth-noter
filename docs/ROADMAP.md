@@ -48,6 +48,9 @@ Os planos específicos guardam escopo e critérios; as ideias deste roteiro não
 ### Distribuição
 
 - CI/CD gera instalador NSIS `.exe` por usuário no Windows e `.AppImage` no Linux (feito). Falta: política de atualização e validação manual de upgrade/desinstalação preservando as notas.
+- Aprimorar o aviso de nova versão e prototipar uma animação de refração ao iniciar o download.
+  O [plano de atualizações](plans/experiencia-de-atualizacao.md) também acompanha a validação
+  nativa da consulta periódica.
 - **Decisão:** os artefatos não serão assinados (fora de escopo, sem previsão de mudar).
 - Rodada de uso real: edição longa, IME, zoom 200%, teclado, leitor de tela, nomes Unicode, pasta grande.
 

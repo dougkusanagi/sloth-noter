@@ -1,3 +1,5 @@
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000
+
 /** Download completion is not readiness: download() also verifies the signature. */
 export async function downloadUpdate(update, onProgress) {
   let total = 0
@@ -25,4 +27,30 @@ export async function saveBeforeUpdate(writer, document, history) {
   await history.flush()
   const lateFailure = await writer.whenIdle()
   if (lateFailure) throw new Error('Notes could not be saved')
+}
+export function scheduleUpdateChecks(check, { lastCheckedAt, checkWhileHidden = false }) {
+  let timer
+  function maybeCheck() {
+    clearTimeout(timer)
+    const elapsed = Date.now() - (lastCheckedAt.current ?? -UPDATE_CHECK_INTERVAL_MS)
+    if (elapsed >= UPDATE_CHECK_INTERVAL_MS) {
+      if (checkWhileHidden || document.visibilityState !== 'hidden') check()
+      timer = setTimeout(maybeCheck, UPDATE_CHECK_INTERVAL_MS)
+    } else {
+      timer = setTimeout(maybeCheck, UPDATE_CHECK_INTERVAL_MS - elapsed)
+    }
+  }
+
+  function checkOnReturn() {
+    if (document.visibilityState !== 'hidden') maybeCheck()
+  }
+
+  maybeCheck()
+  window.addEventListener('focus', checkOnReturn)
+  document.addEventListener('visibilitychange', checkOnReturn)
+  return () => {
+    clearTimeout(timer)
+    window.removeEventListener('focus', checkOnReturn)
+    document.removeEventListener('visibilitychange', checkOnReturn)
+  }
 }

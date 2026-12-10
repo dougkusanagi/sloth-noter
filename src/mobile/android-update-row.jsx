@@ -1,20 +1,22 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, Loader2, RefreshCw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { version as buildVersion } from '../../package.json'
 import { checkAndroidUpdate, getAndroidUpdaterBridge } from './android-updates.js'
 import { t } from '../i18n.js'
+import { scheduleUpdateChecks } from '../app-updates.js'
 
-/**
- * In-app Android updater row for Settings → About.
- * Checks GitHub Releases for a newer arm64 APK, downloads with streaming SHA-256 verification
- * via the native Kotlin bridge (`window.SlothUpdater`), and launches the Android installer.
- */
-export function AndroidUpdateRow() {
-  const [phase, setPhase] = useState('idle') // idle | checking | available | downloading | verifying | permission_required | installing | ready
+export function useAndroidUpdates() {
+  const [phase, setPhase] = useState('idle')
   const [percent, setPercent] = useState(0)
   const [update, setUpdate] = useState(null)
-  const [currentVersion, setCurrentVersion] = useState(buildVersion)
+  const [currentVersion, setCurrentVersion] = useState(() => {
+    return typeof window.__TAURI_INTERNALS__?.invoke === 'function' ? null : buildVersion
+  })
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
+  const pending = useRef(null)
+  const lastCheckedAt = useRef(null)
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.__TAURI_INTERNALS__?.invoke !== 'function')
@@ -23,9 +25,11 @@ export function AndroidUpdateRow() {
     import('@tauri-apps/api/app')
       .then(({ getVersion }) => getVersion())
       .then((native) => {
-        if (!cancelled && native) setCurrentVersion(native)
+        if (!cancelled) setCurrentVersion(native || buildVersion)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setCurrentVersion(buildVersion)
+      })
     return () => {
       cancelled = true
     }
@@ -36,7 +40,7 @@ export function AndroidUpdateRow() {
       if (!event || typeof event !== 'object') return
       if (typeof event.percent === 'number') setPercent(event.percent)
       if (event.phase === 'error') {
-        setPhase(update ? 'available' : 'idle')
+        setPhase('idle')
         toast.error(t('androidUpdate.failed'))
         return
       }
@@ -50,28 +54,59 @@ export function AndroidUpdateRow() {
     return () => {
       delete window.__slothAndroidUpdateEvent
     }
-  }, [update])
+  }, [])
 
-  const check = useCallback(async () => {
-    setPhase('checking')
-    try {
-      const found = await checkAndroidUpdate({ currentVersion })
-      if (found) {
+  const check = useCallback(
+    async (manual = true) => {
+      if (!currentVersion || pending.current) return
+      const request = new AbortController()
+      const timeout = setTimeout(() => request.abort('timeout'), 12000)
+      pending.current = request
+      lastCheckedAt.current = Date.now()
+      setPhase('checking')
+      try {
+        const found = await checkAndroidUpdate({ currentVersion, signal: request.signal })
+        if (request.signal.aborted) return
         setUpdate(found)
-        setPhase('available')
-        toast.success(t('androidUpdate.available', { version: found.version }))
-      } else {
-        setUpdate(null)
-        setPhase('idle')
-        toast.success(t('androidUpdate.current'))
+        if (manual)
+          toast.success(
+            found
+              ? t('androidUpdate.available', { version: found.version })
+              : t('androidUpdate.current'),
+          )
+      } catch {
+        if (pending.current === request && manual) toast.error(t('androidUpdate.failed'))
+      } finally {
+        clearTimeout(timeout)
+        if (pending.current === request) {
+          pending.current = null
+          setPhase('idle')
+        }
       }
-    } catch {
-      setPhase('idle')
-      toast.error(t('androidUpdate.failed'))
+    },
+    [currentVersion],
+  )
+
+  useEffect(() => {
+    const stopChecks =
+      currentVersion && getAndroidUpdaterBridge()
+        ? scheduleUpdateChecks(
+            () => {
+              if (phaseRef.current === 'idle') void check(false)
+            },
+            { lastCheckedAt },
+          )
+        : null
+    return () => {
+      stopChecks?.()
+      pending.current?.abort()
+      pending.current = null
+      lastCheckedAt.current = null
     }
-  }, [currentVersion])
+  }, [check, currentVersion])
 
   function handleAction() {
+    if (pending.current) return
     const bridge = getAndroidUpdaterBridge()
     if (phase === 'permission_required') {
       if (bridge?.canInstallPackages?.()) {
@@ -82,7 +117,7 @@ export function AndroidUpdateRow() {
       }
       return
     }
-    if (update && (phase === 'available' || phase === 'ready')) {
+    if (update && (phase === 'idle' || phase === 'ready')) {
       if (bridge) {
         setPercent(0)
         setPhase('downloading')
@@ -95,6 +130,10 @@ export function AndroidUpdateRow() {
     check()
   }
 
+  return { phase, percent, update, currentVersion, handleAction }
+}
+
+export function AndroidUpdateRow({ phase, percent, update, currentVersion, handleAction }) {
   const busy =
     phase === 'checking' ||
     phase === 'downloading' ||
@@ -127,7 +166,7 @@ export function AndroidUpdateRow() {
     <button
       type="button"
       className="settings-row settings-action"
-      disabled={busy}
+      disabled={busy || !currentVersion}
       onClick={handleAction}
     >
       <Icon size={20} aria-hidden="true" className={busy ? 'spin' : undefined} />

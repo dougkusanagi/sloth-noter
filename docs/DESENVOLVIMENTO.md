@@ -54,8 +54,10 @@ O workflow de release publica no GitHub com o instalador NSIS `.exe` por usuári
 ## Atualizações automáticas publicadas
 
 O desktop instalado consulta o manifesto público
-`https://github.com/dougkusanagi/sloth-noter/releases/latest/download/latest.json` ao abrir e quando
-se usa **Verificar atualizações** no menu ou na paleta. As notas não são enviadas. Falhas na consulta
+`https://github.com/dougkusanagi/sloth-noter/releases/latest/download/latest.json` ao abrir, a cada
+30 minutos enquanto está em execução (inclusive minimizado) e quando se usa **Verificar atualizações**
+no menu ou na paleta. O APK Android consulta o GitHub Releases ao abrir e a cada 30 minutos em
+primeiro plano. As consultas buscam informações da versão. As notas não são enviadas. Falhas na consulta
 automática não interrompem a edição offline; na consulta manual, o app informa o erro.
 
 **Baixar atualização** transfere o pacote dentro do app, com progresso quando o servidor informa o

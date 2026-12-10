@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, Loader2, RotateCw } from 'lucide-react'
 import { check as checkUpdate } from '@tauri-apps/plugin-updater'
 import { toast } from 'sonner'
-import { downloadUpdate } from '../app-updates.js'
+import { downloadUpdate, scheduleUpdateChecks } from '../app-updates.js'
 import { t } from '../i18n.js'
 
 const toastOptions = { id: 'app-update', position: 'bottom-right' }
-const CHECK_INTERVAL_MS = 30 * 60 * 1000
 
 export function useAppUpdates(invoke, { beforeInstall, resume }) {
   const [update, setUpdate] = useState(null)
@@ -18,7 +17,7 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
   const pending = useRef(null)
   const busy = useRef(false)
   const mounted = useRef(false)
-  const lastCheckedAt = useRef(0)
+  const lastCheckedAt = useRef(null)
   const callbacks = useRef({ beforeInstall, resume })
   callbacks.current = { beforeInstall, resume }
   const check = useCallback(
@@ -33,6 +32,7 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
       }
       const request = { manual, cancelled: false }
       pending.current = request
+      lastCheckedAt.current = Date.now()
       if (manual) toast.loading(t('updates.checking'), toastOptions)
       try {
         const environment = await invoke('update_environment')
@@ -54,7 +54,6 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
           return
         }
         const result = await checkUpdate({ timeout: 12000 })
-        lastCheckedAt.current = Date.now()
         if (!mounted.current || request.cancelled) {
           await result?.close()
           return
@@ -95,26 +94,25 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
   )
   useEffect(() => {
     mounted.current = true
-    check(false)
-    const maybeCheck = () => {
-      if (document.visibilityState === 'hidden') return
-      if (phaseRef.current === 'ready' || phaseRef.current === 'downloading') return
-      if (Date.now() - lastCheckedAt.current < CHECK_INTERVAL_MS) return
-      check(false)
-    }
-    const timer = setInterval(maybeCheck, CHECK_INTERVAL_MS)
-    document.addEventListener('visibilitychange', maybeCheck)
+    const stopChecks = invoke
+      ? scheduleUpdateChecks(
+          () => {
+            if (phaseRef.current !== 'ready' && phaseRef.current !== 'restart') check(false)
+          },
+          { lastCheckedAt, checkWhileHidden: true },
+        )
+      : null
     return () => {
       mounted.current = false
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', maybeCheck)
+      stopChecks?.()
       if (pending.current) pending.current.cancelled = true
       pending.current = null
+      lastCheckedAt.current = null
       // A download may still be finishing. Its finally block closes the resource.
       if (!busy.current) void resource.current?.close().catch(() => {})
       toast.dismiss('app-update')
     }
-  }, [check])
+  }, [check, invoke])
   async function download() {
     if (!resource.current || busy.current || pending.current) return
     busy.current = true

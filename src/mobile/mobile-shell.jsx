@@ -122,7 +122,7 @@ import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
-import { AndroidUpdateRow } from './android-update-row.jsx'
+import { AndroidUpdateRow, useAndroidUpdates } from './android-update-row.jsx'
 import { relativeTime } from '../components/trash-library.jsx'
 import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.js'
 import { ensureDocumentTitles } from '../title.js'
@@ -221,6 +221,7 @@ export function MobileShell() {
 }
 
 function MobileWorkspace({ persistence, loaded, onReload }) {
+  const androidUpdates = useAndroidUpdates()
   const [rename, setRename] = useState(null)
   const [renameError, setRenameError] = useState('')
   // Notes in the Trash waiting for the delete-forever confirmation.
@@ -2537,7 +2538,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'settings' && route.id === 'about' && (
           <section className="mobile-settings" aria-label={t('settings.about')}>
             <div className="settings-card">
-              <AndroidUpdateRow />
+              <AndroidUpdateRow {...androidUpdates} />
               <button
                 className="settings-row settings-action"
                 onClick={() => dispatch({ type: 'push', route: { name: 'changelog' } })}

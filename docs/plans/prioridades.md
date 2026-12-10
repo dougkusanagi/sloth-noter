@@ -34,6 +34,9 @@ O [roteiro](../ROADMAP.md) guarda a direção do produto, não uma segunda fila 
 Um defeito que comprometa gravação, integridade ou recuperação dos dados passa à frente da fila;
 registrar a evidência e o ajuste de prioridade antes de continuar.
 
+As [melhorias na experiência de atualização](experiencia-de-atualizacao.md) entram na prioridade 6,
+sem alterar a ordem das etapas já em andamento.
+
 ## Etapa ativa — pendências de leitura, modelos e variáveis (Prioridade 5)
 
 ### Concluído em reuso de frontend desktop ↔ mobile (R1–R4, 2026-11-24)

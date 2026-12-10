@@ -30,7 +30,7 @@ Um bloco de notas com Markdown para escrever, organizar ideias e fechar a janela
 
 ## Primeiros passos
 
-O aplicativo desktop usa **Tauri 2**. O fluxo de release prepara instaladores para **Windows** (`.exe`, NSIS) e **Linux** (`.AppImage`). Consulte as [releases do projeto](https://github.com/dougkusanagi/sloth-noter/releases) para os artefatos publicados. As atualizações usam pacotes assinados pelo projeto. No desktop instalado, o app verifica releases estáveis ao iniciar. Quando há versão nova, o botão **Atualizar** aparece na barra superior: ele baixa e verifica o pacote dentro do app; depois, **Instalar e reiniciar** salva as notas pendentes e aplica a versão. Use **Configurações → Sobre → Verificar atualizações** ou **menu principal → Verificar atualizações** para consultar novamente; sem conexão, o editor continua funcionando offline. A versão 0.17.0 trocou a chave de assinatura ([ADR 0025](docs/adr/0025-nova-chave-do-atualizador.md)): instalações anteriores precisam instalá-la manualmente uma vez. A assinatura do updater não substitui a assinatura de código reconhecida pelo Windows.
+O aplicativo desktop usa **Tauri 2**. O fluxo de release prepara instaladores para **Windows** (`.exe`, NSIS) e **Linux** (`.AppImage`). Consulte as [releases do projeto](https://github.com/dougkusanagi/sloth-noter/releases) para os artefatos publicados. As atualizações usam pacotes assinados pelo projeto. No desktop instalado, o app verifica releases estáveis ao iniciar e a cada 30 minutos enquanto estiver aberto, inclusive com a janela minimizada. Quando há versão nova, o botão **Atualizar** aparece na barra superior: ele baixa e verifica o pacote dentro do app; depois, **Instalar e reiniciar** salva as notas pendentes e aplica a versão. Use **Configurações → Sobre → Verificar atualizações** ou **menu principal → Verificar atualizações** para consultar novamente; sem conexão, o editor continua funcionando offline. A versão 0.17.0 trocou a chave de assinatura ([ADR 0025](docs/adr/0025-nova-chave-do-atualizador.md)): instalações anteriores precisam instalá-la manualmente uma vez. A assinatura do updater não substitui a assinatura de código reconhecida pelo Windows.
 
 1. Abra o app e explore a nota **Welcome**, com exemplos editáveis dos recursos de Markdown.
 2. Crie uma nota. A primeira linha com `# Título` também dá nome ao arquivo.
@@ -89,6 +89,8 @@ bun run build  # build web em dist/
 Para desenvolver o desktop, instale também Rust e os pré-requisitos do Tauri e execute `bun run desktop:dev`. Comandos de teste, instalação local, atualização e publicação estão no [guia de desenvolvimento](docs/DESENVOLVIMENTO.md).
 
 ## Android (experimental)
+
+O APK procura novas versões ao abrir e a cada 30 minutos em uso. Quando há uma atualização, **Configurações → Sobre** oferece **Baixar e instalar**. A consulta automática não baixa o APK.
 
 O botão **Menu**, no canto inferior direito, abre o menu lateral nas telas do app. No cabeçalho da nota, o lápis inicia a edição e o check encerra a edição.
 

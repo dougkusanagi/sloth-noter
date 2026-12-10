@@ -331,6 +331,41 @@ test('web editor does not check native updates', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'Verificar atualizações' })).toHaveCount(0)
 })
 
+test('a minimized desktop window finds updates without downloading until asked', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await native(page, { current: true })
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      get: () => (window.minimized ? 'hidden' : 'visible'),
+    })
+    window.minimized = true
+  })
+  await page.goto('/')
+  await expect
+    .poll(() => page.evaluate(() => window.updateCalls.filter((c) => c === 'plugin:updater|check')))
+    .toHaveLength(1)
+  await page.evaluate(() => {
+    window.updateOptions.current = false
+  })
+  await page.clock.fastForward(30 * 60 * 1000 + 1000)
+  await expect(download(page)).toBeEnabled()
+  await page.evaluate(() => {
+    window.minimized = false
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+  })
+  expect(await page.evaluate(() => window.updateCalls)).toEqual([
+    'update_environment',
+    'plugin:updater|check',
+    'update_environment',
+    'plugin:updater|check',
+  ])
+  await download(page).click()
+  await expect(install(page)).toBeEnabled()
+})
+
 test('checking again preserves the verified package and does not download it again', async ({
   page,
 }) => {

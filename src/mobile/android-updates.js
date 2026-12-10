@@ -72,10 +72,12 @@ export async function checkAndroidUpdate({
   currentVersion,
   endpoint = GITHUB_LATEST_RELEASE_URL,
   fetchImpl = globalThis.fetch,
+  signal,
 } = {}) {
   if (!fetchImpl || !currentVersion) return null
   const response = await fetchImpl(endpoint, {
     headers: { Accept: 'application/vnd.github+json' },
+    signal,
   })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const payload = await response.json()
@@ -84,7 +86,7 @@ export async function checkAndroidUpdate({
 
   if (!parsed.sha256 && parsed.sha256Url) {
     try {
-      const shaRes = await fetchImpl(parsed.sha256Url)
+      const shaRes = await fetchImpl(parsed.sha256Url, { signal })
       if (shaRes.ok) {
         const text = (await shaRes.text()).trim()
         const match = /^[a-f0-9]{64}/i.exec(text)
