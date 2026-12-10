@@ -146,7 +146,7 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
       if (!mounted.current) void resource.current?.close().catch(() => {})
     }
   }
-  async function install() {
+  async function install(waitForWave) {
     if (!resource.current || busy.current || pending.current) return
     busy.current = true
     let installationStarted = false
@@ -154,6 +154,8 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
     setPhase('saving')
     try {
       await callbacks.current.beforeInstall()
+      // Let the prismatic install wave finish before installing/restarting closes the window.
+      if (waitForWave) await waitForWave
       if (!installed) {
         installationStarted = true
         setPhase('installing')
@@ -209,9 +211,9 @@ export function UpdateButton({ update, phase, percent, download, install }) {
               : t(`updates.${phase}Short`)
   const Icon = ready ? RotateCw : phase === 'available' ? Download : Loader2
   const handleClick = (event) => {
-    triggerUpdateWaveFromEvent(event, ready ? 'install' : 'download')
+    const wave = triggerUpdateWaveFromEvent(event, ready ? 'install' : 'download')
     if (ready) {
-      install()
+      install(wave)
     } else {
       download()
     }

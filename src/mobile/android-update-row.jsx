@@ -111,9 +111,9 @@ export function useAndroidUpdates() {
     const bridge = getAndroidUpdaterBridge()
     if (phase === 'permission_required') {
       if (bridge?.canInstallPackages?.()) {
-        triggerUpdateWaveFromEvent(event, 'install')
+        const wave = triggerUpdateWaveFromEvent(event, 'install')
         setPhase('installing')
-        bridge.installDownloaded()
+        void wave.then(() => bridge.installDownloaded())
       } else {
         bridge?.openInstallPermissionSettings?.()
       }

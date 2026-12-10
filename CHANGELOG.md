@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.3] — 2026-12-10
+
+Corrigimos a animação prismática ao instalar atualizações, que agora termina de tocar antes de o aplicativo fechar ou abrir o instalador, e corrigimos a publicação do APK Android nas releases do GitHub. Veja os [detalhes da versão](changelog/0.88.3.md).
+
 ## [0.88.2] — 2026-12-10
 
 Corrigimos o fluxo de publicação automática das releases no GitHub para voltar a gerar os instaladores e o arquivo de atualização. Veja os [detalhes da versão](changelog/0.88.2.md).

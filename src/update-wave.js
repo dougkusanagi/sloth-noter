@@ -154,10 +154,11 @@ function createProgram(gl) {
 /**
  * Triggers a full-screen prismatic wave expanding from (x, y) viewport coordinates.
  * Non-blocking (pointer-events: none) and self-cleaning on completion.
+ * Returns a Promise that resolves once the wave finishes (or immediately if skipped).
  */
 export function triggerUpdateWave({ x, y, variant = 'download' } = {}) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return
-  if (prefersReducedMotion()) return
+  if (typeof window === 'undefined' || typeof document === 'undefined') return Promise.resolve()
+  if (prefersReducedMotion()) return Promise.resolve()
 
   activeCleanup?.()
 
@@ -193,13 +194,19 @@ export function triggerUpdateWave({ x, y, variant = 'download' } = {}) {
 
   let fallbackEl = null
   let rafId = 0
+  let safetyTimer = 0
   let finished = false
   let buffer = null
+  let resolveWave = null
+  const done = new Promise((resolve) => {
+    resolveWave = resolve
+  })
 
   const cleanup = () => {
     if (finished) return
     finished = true
     if (rafId) cancelAnimationFrame(rafId)
+    if (safetyTimer) clearTimeout(safetyTimer)
     if (gl && program) {
       if (buffer) gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
@@ -211,6 +218,7 @@ export function triggerUpdateWave({ x, y, variant = 'download' } = {}) {
       delete document.documentElement.dataset.updateWave
     }
     if (activeCleanup === cleanup) activeCleanup = null
+    resolveWave?.()
   }
   activeCleanup = cleanup
 
@@ -274,6 +282,8 @@ export function triggerUpdateWave({ x, y, variant = 'download' } = {}) {
       }
     }
     rafId = requestAnimationFrame(tick)
+    // Guarantee completion even if rAF is throttled by the OS/WebView.
+    safetyTimer = setTimeout(cleanup, duration + 250)
   } else {
     // Pure CSS fallback when WebGL is unavailable in the WebView.
     fallbackEl = document.createElement('div')
@@ -284,8 +294,10 @@ export function triggerUpdateWave({ x, y, variant = 'download' } = {}) {
     fallbackEl.style.setProperty('--wave-max', `${Math.round(maxRadiusPx * 1.15)}px`)
     document.body.appendChild(fallbackEl)
     refract.classList.add('is-fallback')
-    setTimeout(cleanup, duration)
+    safetyTimer = setTimeout(cleanup, duration)
   }
+
+  return done
 }
 
 /** Convenience helper that resolves the origin from a click/tap event or element. */
@@ -293,5 +305,5 @@ export function triggerUpdateWaveFromEvent(event, variant = 'download') {
   const rect = event?.currentTarget?.getBoundingClientRect?.()
   const x = rect ? rect.left + rect.width / 2 : event?.clientX
   const y = rect ? rect.top + rect.height / 2 : event?.clientY
-  triggerUpdateWave({ x, y, variant })
+  return triggerUpdateWave({ x, y, variant })
 }
