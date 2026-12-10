@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.7] — 2026-12-10
+
+Corrigimos a execução do script de mesclagem do `latest.json` no Windows para concluir a publicação automática do instalador Windows nas releases. Veja os [detalhes da versão](changelog/0.88.7.md).
+
 ## [0.88.6] — 2026-12-10
 
 O script de release híbrida (`bun run release:local`) agora carrega automaticamente a chave local do atualizador em `.credenciais/updater.key`. Veja os [detalhes da versão](changelog/0.88.6.md).
