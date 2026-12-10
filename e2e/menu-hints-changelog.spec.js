@@ -192,7 +192,9 @@ for (const width of [390, 1280]) {
     const document = page.locator('.visual-editor.read-only')
     await expect(document).toBeVisible()
     await expect(document).toContainText('Novidades')
-    await document.locator('[data-wiki^="Sloth Note 0.84.2"]').click()
+    const selectionRelease = document.locator('[data-wiki^="Sloth Note 0.84.2"]')
+    await scrollNewsTo(page, selectionRelease)
+    await selectionRelease.click()
     await expect(document).toContainText('arrastar sobre tarefas e links')
     const selectionComparison = document.getByRole('img', { name: /^Mesmo arraste/ })
     await scrollNewsTo(page, selectionComparison)
@@ -200,7 +202,9 @@ for (const width of [390, 1280]) {
       .poll(() => selectionComparison.evaluate((image) => image.naturalWidth))
       .toBeGreaterThan(0)
     await document.locator('[data-wiki^="Novidades"]').click()
-    await document.locator('[data-wiki^="Sloth Note 0.84.1"]').click()
+    const siteRelease = document.locator('[data-wiki^="Sloth Note 0.84.1"]')
+    await scrollNewsTo(page, siteRelease)
+    await siteRelease.click()
     await expect(document).toContainText('abre a seção de atualizações da loja')
     await expect(document).toContainText('visível sem piscar')
     const siteComparison = document.getByRole('img', {
@@ -247,13 +251,7 @@ for (const width of [390, 1280]) {
     await document.locator('[data-wiki^="Novidades"]').click()
     await page.context().setOffline(true)
     const release = document.locator('[data-wiki^="Sloth Note 0.4.0"]')
-    await document.hover()
-    await expect
-      .poll(async () => (await release.count()) || (await page.mouse.wheel(0, 800), 0), {
-        intervals: [100],
-        timeout: 20000,
-      })
-      .toBe(1)
+    await scrollNewsTo(page, release)
     await expect(document).toContainText('Versão 0.4.0')
     await expect(document).toContainText('Colunas, blocos recolhíveis')
     await expect(document).not.toContainText('páginas de memória de 16 KB')
