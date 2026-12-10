@@ -5,6 +5,7 @@ import { version as buildVersion } from '../../package.json'
 import { checkAndroidUpdate, getAndroidUpdaterBridge } from './android-updates.js'
 import { t } from '../i18n.js'
 import { scheduleUpdateChecks } from '../app-updates.js'
+import { triggerUpdateWaveFromEvent } from '../update-wave.js'
 
 export function useAndroidUpdates() {
   const [phase, setPhase] = useState('idle')
@@ -105,11 +106,12 @@ export function useAndroidUpdates() {
     }
   }, [check, currentVersion])
 
-  function handleAction() {
+  function handleAction(event) {
     if (pending.current) return
     const bridge = getAndroidUpdaterBridge()
     if (phase === 'permission_required') {
       if (bridge?.canInstallPackages?.()) {
+        triggerUpdateWaveFromEvent(event, 'install')
         setPhase('installing')
         bridge.installDownloaded()
       } else {
@@ -118,6 +120,7 @@ export function useAndroidUpdates() {
       return
     }
     if (update && (phase === 'idle' || phase === 'ready')) {
+      triggerUpdateWaveFromEvent(event, phase === 'ready' ? 'install' : 'download')
       if (bridge) {
         setPercent(0)
         setPhase('downloading')
@@ -130,10 +133,10 @@ export function useAndroidUpdates() {
     check()
   }
 
-  return { phase, percent, update, currentVersion, handleAction }
+  return { phase, percent, update, currentVersion, check, handleAction }
 }
 
-export function AndroidUpdateRow({ phase, percent, update, currentVersion, handleAction }) {
+export function AndroidUpdateRow({ phase, percent, update, currentVersion, check, handleAction }) {
   const busy =
     phase === 'checking' ||
     phase === 'downloading' ||
@@ -161,6 +164,48 @@ export function AndroidUpdateRow({ phase, percent, update, currentVersion, handl
               : update
                 ? t('androidUpdate.downloadInstall', { version: update.version })
                 : t('androidUpdate.check')
+
+  if (update) {
+    return (
+      <div className="mobile-update-banner" data-phase={phase}>
+        <button
+          type="button"
+          className="mobile-update-cta"
+          disabled={busy || !currentVersion}
+          onClick={handleAction}
+        >
+          <span className="mobile-update-cta-icon" aria-hidden="true">
+            <Icon size={18} className={busy ? 'spin' : undefined} />
+          </span>
+          <span className="mobile-update-cta-label">{label}</span>
+        </button>
+        {check && (
+          <button
+            type="button"
+            className="mobile-update-recheck"
+            aria-label={t('androidUpdate.check')}
+            title={t('androidUpdate.check')}
+            disabled={busy || !currentVersion}
+            onClick={() => check(true)}
+          >
+            <RefreshCw
+              size={18}
+              aria-hidden="true"
+              className={phase === 'checking' ? 'spin' : undefined}
+            />
+          </button>
+        )}
+        {phase === 'downloading' && (
+          <progress
+            className="mobile-update-progress"
+            aria-label={t('updates.progress')}
+            max="100"
+            value={percent}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
     <button

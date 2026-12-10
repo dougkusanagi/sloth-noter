@@ -395,3 +395,20 @@ test('download without a reported size remains indeterminate and can finish', as
   await page.evaluate(() => window.finishDownload())
   await expect(install(page)).toBeEnabled()
 })
+
+test('clicking update triggers a non-blocking prismatic wave and cleans up after finishing', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await native(page, { holdDownload: true })
+  await page.goto('/')
+  await download(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-update-wave', 'download')
+  await expect(page.locator('.update-wave-refract')).toHaveCSS('pointer-events', 'none')
+  // User can keep interacting while the wave runs.
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await page.locator('textarea').fill('# Onda ativa\n\nEditando normalmente.')
+  await expect(page.locator('html')).not.toHaveAttribute('data-update-wave', { timeout: 3000 })
+  await page.evaluate(() => window.finishDownload())
+  await expect(install(page)).toBeEnabled()
+})

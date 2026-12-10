@@ -3,6 +3,7 @@ import { Download, Loader2, RotateCw } from 'lucide-react'
 import { check as checkUpdate } from '@tauri-apps/plugin-updater'
 import { toast } from 'sonner'
 import { downloadUpdate, scheduleUpdateChecks } from '../app-updates.js'
+import { triggerUpdateWaveFromEvent } from '../update-wave.js'
 import { t } from '../i18n.js'
 
 const toastOptions = { id: 'app-update', position: 'bottom-right' }
@@ -207,15 +208,28 @@ export function UpdateButton({ update, phase, percent, download, install }) {
               ? t('updates.install')
               : t(`updates.${phase}Short`)
   const Icon = ready ? RotateCw : phase === 'available' ? Download : Loader2
+  const handleClick = (event) => {
+    triggerUpdateWaveFromEvent(event, ready ? 'install' : 'download')
+    if (ready) {
+      install()
+    } else {
+      download()
+    }
+  }
   return (
-    <div className="update-button" role="group" aria-label={t('updates.title')}>
+    <div className="update-button" data-phase={phase} role="group" aria-label={t('updates.title')}>
       <button
+        type="button"
         className={phase === 'available' ? 'button primary' : 'button primary compact'}
         disabled={locked}
         title={status}
-        onClick={ready ? install : download}
+        onClick={handleClick}
       >
-        <Icon size={15} aria-hidden="true" className={locked ? 'spin' : undefined} />
+        <Icon
+          size={15}
+          aria-hidden="true"
+          className={locked ? 'update-button-icon spin' : 'update-button-icon'}
+        />
         <span className="update-button-label">{label}</span>
       </button>
       {phase === 'downloading' && percent !== null && (

@@ -88,3 +88,56 @@ test('checkAndroidUpdate resolves optional sha256 asset', async () => {
   assert.equal(update.version, '0.81.0')
   assert.equal(update.sha256, hash)
 })
+
+test('checkAndroidUpdate falls back to recent releases when latest has no APK yet', async () => {
+  const calls = []
+  const fetchImpl = async (url) => {
+    calls.push(url)
+    if (url.endsWith('/releases/latest')) {
+      return {
+        ok: true,
+        json: async () => ({
+          tag_name: 'v0.86.0',
+          assets: [
+            {
+              name: 'Sloth.Note_0.86.0_amd64.AppImage',
+              browser_download_url: 'https://example.com/app.AppImage',
+            },
+          ],
+        }),
+      }
+    }
+    return {
+      ok: true,
+      json: async () => [
+        { tag_name: 'v0.86.0', draft: false, prerelease: false, assets: [] },
+        {
+          tag_name: 'v0.85.9',
+          draft: false,
+          prerelease: true,
+          assets: [
+            {
+              name: 'sloth-note-0.85.9-android-arm64.apk',
+              browser_download_url: 'https://example.com/pre.apk',
+            },
+          ],
+        },
+        {
+          tag_name: 'v0.85.5',
+          draft: false,
+          prerelease: false,
+          assets: [
+            {
+              name: 'sloth-note-0.85.5-android-arm64.apk',
+              browser_download_url: 'https://example.com/0.85.5.apk',
+            },
+          ],
+        },
+      ],
+    }
+  }
+  const update = await checkAndroidUpdate({ currentVersion: '0.85.0', fetchImpl })
+  assert.equal(update.version, '0.85.5')
+  assert.equal(update.url, 'https://example.com/0.85.5.apk')
+  assert.equal(calls.length, 2)
+})

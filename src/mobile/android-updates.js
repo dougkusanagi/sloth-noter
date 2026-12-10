@@ -1,5 +1,7 @@
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/dougkusanagi/sloth-noter/releases/latest'
+const GITHUB_RELEASES_LIST_URL =
+  'https://api.github.com/repos/dougkusanagi/sloth-noter/releases?per_page=10'
 
 /** Compares two SemVer strings (`X.Y.Z`, optional leading `v`). Returns -1, 0, or 1. */
 export function compareSemver(a, b) {
@@ -71,22 +73,54 @@ export function parseAndroidUpdatePayload(payload, currentVersion) {
 export async function checkAndroidUpdate({
   currentVersion,
   endpoint = GITHUB_LATEST_RELEASE_URL,
+  fallbackEndpoint = GITHUB_RELEASES_LIST_URL,
   fetchImpl = globalThis.fetch,
   signal,
 } = {}) {
   if (!fetchImpl || !currentVersion) return null
-  const response = await fetchImpl(endpoint, {
+  const fetchOptions = {
     headers: { Accept: 'application/vnd.github+json' },
+    cache: 'no-store',
     signal,
-  })
+  }
+  const response = await fetchImpl(endpoint, fetchOptions)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const payload = await response.json()
-  const parsed = parseAndroidUpdatePayload(payload, currentVersion)
+  let parsed = parseAndroidUpdatePayload(payload, currentVersion)
+
+  // If the latest release has no APK yet (e.g. desktop published before Android CI finished),
+  // scan recent published releases for the newest available Android APK.
+  if (
+    !parsed &&
+    fallbackEndpoint &&
+    endpoint === GITHUB_LATEST_RELEASE_URL &&
+    payload &&
+    typeof payload === 'object' &&
+    !payload.platforms
+  ) {
+    try {
+      const listRes = await fetchImpl(fallbackEndpoint, fetchOptions)
+      if (listRes.ok) {
+        const releases = await listRes.json()
+        if (Array.isArray(releases)) {
+          for (const release of releases) {
+            if (release?.draft || release?.prerelease) continue
+            const candidate = parseAndroidUpdatePayload(release, currentVersion)
+            if (candidate && (!parsed || compareSemver(candidate.version, parsed.version) > 0)) {
+              parsed = candidate
+            }
+          }
+        }
+      }
+    } catch {
+      // Fallback lookup is best-effort; keep null if unavailable.
+    }
+  }
   if (!parsed) return null
 
   if (!parsed.sha256 && parsed.sha256Url) {
     try {
-      const shaRes = await fetchImpl(parsed.sha256Url, { signal })
+      const shaRes = await fetchImpl(parsed.sha256Url, { cache: 'no-store', signal })
       if (shaRes.ok) {
         const text = (await shaRes.text()).trim()
         const match = /^[a-f0-9]{64}/i.exec(text)

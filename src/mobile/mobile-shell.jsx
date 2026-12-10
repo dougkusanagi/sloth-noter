@@ -2361,7 +2361,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   id: 'about',
                   icon: Info,
                   title: t('settings.about'),
-                  subtitle: `${t('settings.changelog')} · ${t('menu.welcome')}`,
+                  subtitle: androidUpdates.update
+                    ? t('androidUpdate.available', { version: androidUpdates.update.version })
+                    : `${t('settings.changelog')} · ${t('menu.welcome')}`,
                 },
               ].map((item) => {
                 const Icon = item.icon
@@ -2740,6 +2742,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           >
             <span className="mobile-bottom-icon">
               <Menu size={20} aria-hidden="true" />
+              {androidUpdates.update && <span className="mobile-update-dot" aria-hidden="true" />}
             </span>
             <span className="mobile-bottom-label">{t('mobile.more').split(' ')[0]}</span>
           </button>
