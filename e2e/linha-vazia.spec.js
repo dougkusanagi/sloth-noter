@@ -84,12 +84,14 @@ test('Enter no último parágrafo não mostra linha vazia a mais', async ({ page
   await page.locator('.cm-line', { hasText: 'bbb' }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
-  const rows = await page.locator('.cm-content > *').evaluateAll((elements) =>
-    elements.slice(-4).map((element) => ({
-      kind: element.classList.contains('cm-block-gap') ? 'gap' : element.textContent,
-      height: Math.round(element.getBoundingClientRect().height),
-    })),
-  )
+  const rows = await page
+    .locator('.cm-content > :is(.cm-line, .cm-block-gap)')
+    .evaluateAll((elements) =>
+      elements.slice(-4).map((element) => ({
+        kind: element.classList.contains('cm-block-gap') ? 'gap' : element.textContent,
+        height: Math.round(element.getBoundingClientRect().height),
+      })),
+    )
   // bbb, the standard gap (not a line), the new paragraph, the file's final line break.
   expect(rows.map((row) => row.kind)).toEqual(['bbb', 'gap', '', ''])
   expect(rows[2].height).toBeGreaterThan(25)

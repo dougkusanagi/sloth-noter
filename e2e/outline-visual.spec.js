@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { scrollNewsTo } from './changelog-helpers.js'
 test('outline visual verification', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
@@ -22,50 +23,11 @@ test('outline visual verification', async ({ page }) => {
   await page.getByRole('menuitem', { name: /Novidades/ }).click()
   const entry = page.locator('.visual-editor.read-only')
   const release = entry.locator('[data-wiki^="Sloth Note 0.10.0|"]').first()
-  await entry.hover()
-  await expect
-    .poll(async () => (await release.count()) || (await page.mouse.wheel(0, 800), 0), {
-      intervals: [100],
-      timeout: 20000,
-    })
-    .toBe(1)
+  await scrollNewsTo(page, release)
   await release.click()
-  await entry.hover()
-  // The release entry is long: scroll until each passage is drawn.
-  await expect
-    .poll(
-      async () => {
-        if (
-          (await page.locator('.cm-content').textContent()).includes(
-            'O editor agora oferece um sumário',
-          )
-        )
-          return true
-        await page.mouse.wheel(0, 400)
-        return false
-      },
-      { intervals: [100], timeout: 20000 },
-    )
-    .toBe(true)
-  await expect
-    .poll(
-      async () => {
-        if ((await page.locator('.cm-content').textContent()).includes('Exportar XLSX')) return true
-        await page.mouse.wheel(0, 400)
-        return false
-      },
-      { intervals: [100], timeout: 20000 },
-    )
-    .toBe(true)
-  await expect
-    .poll(
-      async () => {
-        const image = page.locator('img[src*="tabela-dimensoes"]')
-        if (await image.count()) return image.evaluate((el) => el.complete && el.naturalWidth > 0)
-        await page.mouse.wheel(0, 300)
-        return false
-      },
-      { intervals: [100], timeout: 20000 },
-    )
-    .toBe(true)
+  await scrollNewsTo(page, entry.getByText(/O editor agora oferece um sumário/))
+  await scrollNewsTo(page, entry.getByText('Exportar XLSX', { exact: true }))
+  const image = entry.locator('img[src*="tabela-dimensoes"]')
+  await scrollNewsTo(page, image)
+  await expect.poll(() => image.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0)
 })

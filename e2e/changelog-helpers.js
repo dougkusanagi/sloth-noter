@@ -21,8 +21,8 @@ export async function scrollNewsTo(page, locator) {
 
 /** Finds `text` in the Novidades hub, opens `version` and returns the editor locator. */
 export async function openRelease(page, news, text, version) {
-  await scrollNewsTo(page, news.getByText(text))
-  const link = news.locator(`[data-wiki^="Sloth Note ${version}"]`)
-  await scrollNewsTo(page, link)
-  await link.first().click()
+  const release = news.locator('[data-wiki^="Sloth Note ' + version + '|"]').first()
+  await scrollNewsTo(page, release)
+  await expect(news.getByText(text)).toBeAttached()
+  await release.click()
 }

@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.85.1] — 2026-12-10
+
+O editor voltou a acompanhar a rolagem da nota, e os controles ficam acessíveis em janelas estreitas. Veja os [detalhes da versão](changelog/0.85.1.md).
+
 ## [0.85.0] — 2026-12-10
 
 O desktop verifica novas versões mesmo minimizado, e o Android passou a consultar atualizações enquanto está em uso. O download acontece quando você escolhe atualizar. Veja os [detalhes da versão](changelog/0.85.0.md).

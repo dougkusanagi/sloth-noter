@@ -348,7 +348,8 @@ function Workspace({ persistence, loaded }) {
   const active = data.notes.find((note) => note.id === data.activeId) ?? null
   useEffect(() => setReleaseDoc(null), [active?.id])
   useLayoutEffect(() => {
-    if (releaseDoc) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    if (releaseDoc)
+      document.querySelector('.release-doc')?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [releaseDoc])
   const splitNote =
     active && data.notes.find((note) => note.id === splitId && note.id !== data.activeId)
@@ -2393,6 +2394,7 @@ function Workspace({ persistence, loaded }) {
   return (
     <main
       className={focusMode ? 'app focus-mode' : 'app'}
+      data-scroll-panel={adminActive || releaseDoc ? '' : undefined}
       data-native-window={persistence.invoke ? (mac ? 'mac' : 'other') : undefined}
       style={{
         '--editor-size': `${prefs.fontSize}px`,

@@ -36,7 +36,7 @@ test('the insert button follows only the typing cursor, including mouse movement
 test('the insert button hides on selection, typing and blur, and inserts at the active blank line', async ({
   page,
 }) => {
-  await openNote(page, '# Inserção\n\n\nPrimeiro parágrafo\n\nÚltimo parágrafo\n\n')
+  await openNote(page, '# Inserção\nDescrição\n\n\nPrimeiro parágrafo\n\nÚltimo parágrafo\n\n')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await expect(trigger(page)).toBeVisible()
@@ -62,7 +62,9 @@ test('the insert button hides on selection, typing and blur, and inserts at the 
   await page.keyboard.type('/')
   await page.getByRole('button', { name: 'Título 2', exact: true }).click()
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
-  await expect(page.locator('textarea')).toHaveValue(/^# Inserção\n\n## .*\nPrimeiro parágrafo/)
+  await expect(page.locator('textarea')).toHaveValue(
+    /^# Inserção\nDescrição\n\n## .*\nPrimeiro parágrafo/,
+  )
 })
 
 test('the fixed insert button tracks document scrolling', async ({ page }) => {

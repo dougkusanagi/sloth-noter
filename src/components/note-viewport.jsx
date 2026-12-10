@@ -8,6 +8,8 @@ export function NoteViewport({ noteId, mode, positions, visualRef, editorRef, ch
     const view = mode !== 'source' ? visualRef.current : null
     const field = mode === 'source' ? editorRef.current : null
     const scroller = view?.scrollDOM ?? field
+    const initialDocument = view?.state.doc
+    let restoredOffset
     let disposed = false
     const restoreScroll = () => {
       if (disposed) return
@@ -24,6 +26,7 @@ export function NoteViewport({ noteId, mode, positions, visualRef, editorRef, ch
         const block = view.lineBlockAt(Math.min(saved.anchor.from, view.state.doc.length))
         window.scrollBy(0, view.documentTop + block.top - saved.anchor.top)
       }
+      restoredOffset = { windowTop: window.scrollY, top: scroller?.scrollTop ?? 0 }
     }
     if (view && saved?.selection) {
       const clamp = (position) => Math.min(view.state.doc.length, Math.max(2, position))
@@ -69,6 +72,18 @@ export function NoteViewport({ noteId, mode, positions, visualRef, editorRef, ch
                 direction: field.selectionDirection,
               }
             : null,
+      }
+      // Reopening a tab can shift the measured layout a few pixels. Keep the
+      // saved target until the user edits or scrolls, so those offsets do not accumulate.
+      if (
+        view &&
+        saved?.anchor &&
+        restoredOffset &&
+        view.state.doc === initialDocument &&
+        restoredOffset.windowTop === position.windowTop &&
+        restoredOffset.top === position.top
+      ) {
+        return { ...saved, selection: position.selection }
       }
       return position
     }

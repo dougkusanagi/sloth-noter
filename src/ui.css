@@ -2783,6 +2783,12 @@ html:has(
   .app-header {
     padding: 0 8px;
   }
+  .tabs .tab-scroll-btn {
+    display: none;
+  }
+  .tabs + .window-drag-space {
+    min-width: 0;
+  }
   .notes-sidebar {
     position: fixed;
     left: 0;
