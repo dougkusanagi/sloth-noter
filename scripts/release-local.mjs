@@ -97,9 +97,25 @@ if (dryRun) {
   process.exit(0)
 }
 
+const homeDir = process.env.HOME || process.env.USERPROFILE || ''
+const defaultKeyCandidates = [
+  path.join(root, '.credenciais', 'updater.key'),
+  homeDir && path.join(homeDir, 'sloth-note-credenciais', 'updater.key'),
+  homeDir && path.join(homeDir, '.tauri', 'updater.key'),
+].filter(Boolean)
+
+if (!process.env.TAURI_SIGNING_PRIVATE_KEY) {
+  const foundKey = defaultKeyCandidates.find((candidate) => existsSync(candidate))
+  if (foundKey) {
+    process.env.TAURI_SIGNING_PRIVATE_KEY = (await readFile(foundKey, 'utf8')).trim()
+    process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ??= ''
+    console.log(`Chave do atualizador carregada de: ${foundKey}`)
+  }
+}
+
 if (!process.env.TAURI_SIGNING_PRIVATE_KEY) {
   console.error(
-    'Erro: defina TAURI_SIGNING_PRIVATE_KEY (e TAURI_SIGNING_PRIVATE_KEY_PASSWORD se houver) para assinar o artefato do atualizador.',
+    'Erro: defina TAURI_SIGNING_PRIVATE_KEY (ou salve a chave em .credenciais/updater.key) para assinar o artefato do atualizador.',
   )
   process.exit(1)
 }
