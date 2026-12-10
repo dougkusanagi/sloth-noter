@@ -1,7 +1,7 @@
 import { t } from '../i18n.js'
 import { shortcutKeys } from '../shortcut-registry.js'
 import { useEffect, useState } from 'react'
-import { ListTree, ChevronsLeft, ChevronRight } from 'lucide-react'
+import { ListTree, ChevronsRight, ChevronRight } from 'lucide-react'
 import { ShortcutButton } from './shortcut-button.jsx'
 import { markdownTree } from '../markdown-model.js'
 
@@ -24,9 +24,10 @@ export function DocumentOutline({
   }, [])
   const headings = markdownTree(body).children.filter((node) => node.type === 'heading')
   const hiddenDepths = []
+  const previewTicks = headings.slice(0, 12)
   return (
     <nav
-      className={`document-outline${className ? ` ${className}` : ''}${open ? ' is-open' : ''}`}
+      className={`document-outline${className ? ` ${className}` : ''}${open ? ' is-open' : ''}${!headings.length && !open ? ' is-empty' : ''}`}
       aria-label={t('outline.label')}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
@@ -37,13 +38,27 @@ export function DocumentOutline({
       }}
     >
       <ShortcutButton
+        className="document-outline-trigger"
         keys={shortcutKeys('outline')}
         type="button"
         label={t(open ? 'outline.close' : 'outline.open')}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? <ChevronsLeft size={iconSize} /> : <ListTree size={iconSize} />}
+        {open ? (
+          <ChevronsRight size={iconSize} />
+        ) : previewTicks.length > 0 ? (
+          <span className="outline-ticks" aria-hidden="true">
+            {previewTicks.map((heading) => (
+              <span
+                key={heading.position.start.offset}
+                className={`outline-tick depth-${Math.min(heading.depth, 3)}`}
+              />
+            ))}
+          </span>
+        ) : (
+          <ListTree size={iconSize} />
+        )}
       </ShortcutButton>
       {open && (
         <div className="document-outline-list">

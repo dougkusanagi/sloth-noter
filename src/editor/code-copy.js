@@ -167,8 +167,8 @@ export const stickyCodeCopy = ViewPlugin.fromClass(
         this.inlineButton.replaceWith(button)
         this.inlineButton = button
         const rect = token.getBoundingClientRect()
-        button.style.top = `${rect.top}px`
-        button.style.left = `${Math.min(rect.right - 2, window.innerWidth - 28)}px`
+        button.style.top = `${Math.round(rect.top + rect.height / 2)}px`
+        button.style.left = `${Math.min(Math.round(rect.right + 4), window.innerWidth - 28)}px`
       }
       this.leave = () => {
         this.inlineButton.hidden = true

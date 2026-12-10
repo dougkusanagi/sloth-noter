@@ -1184,9 +1184,10 @@ textarea:focus-visible {
 .visual-editor .cm-md-inline-code,
 .markdown code {
   font: 0.85em var(--mono);
-  background: color-mix(in srgb, var(--soft) 65%, transparent);
-  padding: 0.1em 0.3em;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--soft) 68%, transparent);
+  border: 1px solid var(--edge);
+  padding: 0.1em 0.42em;
+  border-radius: 5px;
 }
 .visual-editor .cm-md-inline-link,
 .markdown a {
@@ -2576,39 +2577,86 @@ body.cm-section-dragging * {
   height: 16px;
 }
 
-/* Document navigation stays outside the writing measure. The dock takes no room and sticks
-   below the header, so the outline stays in view while the note scrolls. */
+/* Document navigation stays outside the writing measure on the right margin as subtle ticks. */
 .document-outline-dock {
   position: sticky;
   top: 46px;
   z-index: 4;
   height: 0;
 }
+.app[data-tabs-hidden] .document-outline-dock {
+  top: 52px;
+}
 .document-outline {
   position: absolute;
-  left: 12px;
-  top: 12px;
+  right: 14px;
+  top: 16px;
   z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   max-width: min(240px, calc(100vw - 24px));
   color: var(--muted);
 }
+.document-outline.is-empty {
+  opacity: 0;
+  pointer-events: none;
+}
 .document-outline.is-open {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--popover);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
   padding: 8px;
+  box-shadow: var(--shadow-pop);
 }
 .document-outline button {
   background: transparent;
   color: inherit;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   min-height: 28px;
   cursor: pointer;
 }
 .document-outline button:hover {
   color: var(--ink);
   background: var(--hover);
+}
+.document-outline-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 6px;
+}
+.outline-ticks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.outline-tick {
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 46%, transparent);
+  transition:
+    background var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
+}
+.outline-tick.depth-1 {
+  width: 18px;
+  background: color-mix(in srgb, var(--muted) 68%, transparent);
+}
+.outline-tick.depth-2 {
+  width: 13px;
+}
+.outline-tick.depth-3 {
+  width: 8px;
+}
+.document-outline-trigger:hover .outline-tick {
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+.document-outline-trigger:hover .outline-tick.depth-1 {
+  background: var(--accent);
 }
 .document-outline-list {
   width: 220px;

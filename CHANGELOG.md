@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.87.0] — 2026-12-10
+
+O topo agora libera mais espaço de leitura quando as abas estão ocultas, o sumário passou a aparecer como tracinhos discretos na margem direita e o botão de copiar no código em linha ficou alinhado à pílula. Veja os [detalhes da versão](changelog/0.87.0.md).
+
 ## [0.86.0] — 2026-12-10
 
 O botão de atualização ganhou visual renovado e uma onda prismática de luz ao baixar ou instalar, e o Android passou a receber o APK automaticamente nas novas versões. Veja os [detalhes da versão](changelog/0.86.0.md).

@@ -486,6 +486,47 @@ html:has(
 :root[data-theme='dark'] .app-header {
   box-shadow: 0 1px 0 rgb(255 255 255 / 3%) inset;
 }
+.header-window-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  flex: none;
+  background: var(--line);
+}
+.window-controls .window-close:hover {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+/* When tabs are hidden, let the header float cleanly over the canvas to reclaim vertical reading space. */
+.app[data-tabs-hidden]:not(.focus-mode) {
+  position: relative;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .app-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 42px;
+  border-bottom: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .app-header > * {
+  pointer-events: auto;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .notes-sidebar {
+  padding-top: 42px;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .note-header {
+  height: 28px;
+  margin-top: 8px;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .reading {
+  padding-top: 14px;
+}
 .main-menu-wrap,
 .display-menu-wrap {
   position: relative;
@@ -2949,22 +2990,42 @@ html:has(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--ink);
-  background: var(--paper);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--edge-strong);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--control);
+  box-shadow: var(--bevel), var(--lift);
   cursor: pointer;
+  transition:
+    color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    opacity var(--fast) var(--ease);
+}
+.copy-inline-code svg {
+  width: 12px;
+  height: 12px;
 }
 .inline-code-wrap .copy-inline-code {
   position: absolute;
-  right: 0;
-  top: -20px;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 2;
   opacity: 0;
   pointer-events: none;
+}
+.inline-code-wrap .copy-inline-code::before,
+.cm-copy-inline-code::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: -4px;
+  bottom: -4px;
+  width: 8px;
 }
 .inline-code-wrap:hover .copy-inline-code,
 .inline-code-wrap:focus-within .copy-inline-code {
@@ -2974,10 +3035,13 @@ html:has(
 .cm-copy-inline-code {
   position: fixed;
   z-index: 40;
+  transform: translateY(-50%);
   pointer-events: auto;
 }
 .copy-inline-code:hover {
-  color: var(--accent);
+  color: var(--ink);
+  background: var(--control-hover);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--edge-strong));
 }
 .copy-inline-code:focus-visible {
   outline: 2px solid var(--accent);
