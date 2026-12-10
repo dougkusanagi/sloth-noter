@@ -264,7 +264,7 @@ export function SettingsDialog({
             <AboutPanel
               updates={updates}
               onOpenChangelog={() => setSection('changelog')}
-              onOpenGuide={() => onRun('welcome')}
+              onOpenGuide={() => onRun('tutorial')}
             />
           )}
         </div>

@@ -966,6 +966,60 @@
           flex-shrink: 0;
         }
       }
+
+      .tutorial-frame {
+        margin-top: 28px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--surface);
+        box-shadow: var(--shadow-lg);
+        overflow: hidden;
+      }
+
+      .tutorial-video {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #171715;
+      }
+
+      .tutorial-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 20px;
+        border-top: 1px solid var(--line);
+        background: var(--surface-tint);
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+
+      .tutorial-transcript {
+        margin-top: 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        padding: 14px 18px;
+      }
+
+      .tutorial-transcript summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .tutorial-transcript ol {
+        margin: 12px 0 0;
+        padding-left: 20px;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+
+      .tutorial-transcript li + li {
+        margin-top: 6px;
+      }
     </style>
   </head>
   <body>
@@ -977,6 +1031,7 @@
         </a>
 
         <nav class="nav-links" aria-label="Principal">
+          <a href="#tutorial">Tutorial</a>
           <a href="#recursos">Recursos</a>
           <a href="#comparativo">Comparativo</a>
           <a href="#android">Android</a>
@@ -1181,6 +1236,81 @@
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="tutorial" class="alt">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Tour em vídeo</span>
+            <h2 style="margin-top: 12px">Do Modo foco ao Quadro e orçamento em um minuto</h2>
+            <p>
+              Veja o mesmo exemplo do guia <strong>Comece aqui</strong> rodando offline e sem conta:
+              escreva sem distrações, organize tarefas em colunas e some valores com fórmulas na
+              própria nota Markdown.
+            </p>
+          </div>
+
+          <div class="tutorial-frame">
+            <video
+              class="tutorial-video"
+              controls
+              preload="metadata"
+              playsinline
+              poster="video/tutorial-poster.png"
+            >
+              <source src="video/tutorial-sloth-note.mp4" type="video/mp4" />
+              <track
+                kind="captions"
+                srclang="pt-BR"
+                label="Português (Brasil)"
+                src="video/tutorial-sloth-note.pt-BR.vtt"
+                default
+              />
+              Seu navegador não suporta vídeo HTML5. Leia a transcrição abaixo.
+            </video>
+            <div class="tutorial-meta">
+              <span>
+                Quer praticar com esta mesma nota? No app, abra
+                <strong>Configurações → Sobre → Documentação</strong> (ou a pasta
+                <strong>Docs → Comece aqui</strong>) e clique em
+                <strong>Experimentar o modo foco</strong>.
+              </span>
+            </div>
+          </div>
+
+          <details class="tutorial-transcript">
+            <summary>Ler transcrição do vídeo</summary>
+            <ol>
+              <li>
+                Abra o guia <strong>Comece aqui</strong> na pasta <strong>Docs</strong> para
+                praticar offline e sem conta.
+              </li>
+              <li>
+                Clique em <strong>Experimentar o modo foco</strong> para abrir a nota de exemplo
+                <em>Viagem a Paraty</em> sem distrações.
+              </li>
+              <li>
+                Escreva sua primeira ideia — tudo é salvo automaticamente no seu dispositivo.
+              </li>
+              <li>
+                Saia do Modo foco com <code>Esc</code> ou pelo botão no topo para revelar toda a
+                interface, mantendo o texto intacto.
+              </li>
+              <li>
+                Alterne para o modo <strong>Quadro</strong> e organize as tarefas da própria nota em
+                colunas.
+              </li>
+              <li>
+                Na mesma nota, confira a tabela de orçamento somando automaticamente os valores com
+                <code>=SUM(B2:B4)</code>.
+              </li>
+              <li>
+                Abra o modo <strong>Código</strong> para ver que tudo continua sendo Markdown puro
+                sob seu controle.
+              </li>
+            </ol>
+          </details>
         </div>
       </section>
 

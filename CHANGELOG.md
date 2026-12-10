@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.87.0] — 2026-12-10
+
+As atualizações no Ubuntu voltaram a reabrir o aplicativo sozinhas, a página Novidades agora abre como aba e o guia prático Comece aqui chegou com nota de exemplo e vídeo no site. Veja os [detalhes da versão](changelog/0.87.0.md).
+
 ## [0.86.0] — 2026-12-10
 
 O botão de atualização ganhou visual renovado e uma onda prismática de luz ao baixar ou instalar, e o Android passou a receber o APK automaticamente nas novas versões. Veja os [detalhes da versão](changelog/0.86.0.md).

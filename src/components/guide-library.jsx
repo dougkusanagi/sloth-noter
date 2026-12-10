@@ -2,14 +2,17 @@ import { ChevronRight, FileText, Folder } from 'lucide-react'
 import { currentLanguage, t } from '../i18n.js'
 import { headingSections } from '../sections.js'
 import { WELCOME_IMAGE, welcomeBody } from '../welcome.js'
+import { tutorialGuideBody } from '../tutorial.js'
 
 const guides = {
+  tutorial: { label: 'guide.tutorial' },
   start: { label: 'guide.start', sections: [0, 12] },
   markdown: { label: 'guide.markdown', sections: [1, 2, 3, 4, 5, 7, 8, 9, 10] },
   tasks: { label: 'guide.tasks', sections: [6, 11] },
 }
 
 export function guideDocument(id) {
+  if (id === 'tutorial') return tutorialGuideBody(currentLanguage())
   const guide = guides[id] ?? guides.start
   const body = welcomeBody(currentLanguage())
   const lines = body.split('\n')
@@ -59,6 +62,7 @@ export function GuideLibrary({ onOpen }) {
   }
   return (
     <GuideFolder label="guide.folder">
+      {page('tutorial')}
       {page('start')}
       <GuideFolder label="guide.examples">
         {page('markdown')}

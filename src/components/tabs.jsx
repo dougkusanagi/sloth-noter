@@ -38,6 +38,7 @@ export function useTabs({
   tabsVisible,
   previewId,
   leadingTab = null,
+  leadingTabs = null,
   open,
   keep,
   rename,
@@ -61,6 +62,11 @@ export function useTabs({
   const activeTabRef = useRef(null)
   const tabMenuFirst = useRef(null)
   const overflowFilterRef = useRef(null)
+  const extraTabs = (leadingTabs ?? (leadingTab ? [leadingTab] : [])).filter((tab) => tab?.open)
+  const anyExtraActive = extraTabs.some((tab) => tab.active)
+  const extraTabsKey = extraTabs
+    .map((tab) => `${tab.id ?? tab.label}:${tab.active ? 1 : 0}`)
+    .join('|')
   function startTabDrag(event, id) {
     if (event.button !== 0) return
     suppressTabClick.current = false
@@ -191,14 +197,7 @@ export function useTabs({
       list.removeEventListener('scroll', updateOverflow)
       window.removeEventListener('resize', updateOverflow)
     }
-  }, [
-    data.activeId,
-    activeNoteName,
-    data.openIds,
-    tabsVisible,
-    leadingTab?.open,
-    leadingTab?.active,
-  ])
+  }, [data.activeId, activeNoteName, data.openIds, tabsVisible, extraTabsKey])
   useEffect(() => {
     if (!overflowMenu) return
     const onPointer = (event) => {
@@ -245,7 +244,7 @@ export function useTabs({
   }, [tabMenu])
 
   const hasOverflow = overflow.left || overflow.right
-  const totalTabs = data.openIds.length + (leadingTab?.open ? 1 : 0)
+  const totalTabs = data.openIds.length + extraTabs.length
   const scrollTabsBy = (delta) => {
     tabListRef.current?.scrollBy({ left: delta, behavior: 'smooth' })
   }
@@ -262,7 +261,7 @@ export function useTabs({
     })
   }
 
-  const tabStrip = tabsVisible && (data.openIds.length > 0 || leadingTab?.open) && (
+  const tabStrip = tabsVisible && (data.openIds.length > 0 || extraTabs.length > 0) && (
     <nav className="tabs" aria-label={t('tabs.label')}>
       {hasOverflow && (
         <button
@@ -289,38 +288,40 @@ export function useTabs({
           }
         }}
       >
-        {leadingTab?.open && (
-          <div className={leadingTab.active ? 'tab-wrap active' : 'tab-wrap'}>
+        {extraTabs.map((tab) => (
+          <div
+            key={tab.id ?? tab.label}
+            ref={tab.active ? activeTabRef : null}
+            className={tab.active ? 'tab-wrap active' : 'tab-wrap'}
+          >
             <ShortcutButton
-              label={leadingTab.label}
-              className={leadingTab.active ? 'tab active' : 'tab'}
-              onClick={leadingTab.onSelect}
+              label={tab.label}
+              className={tab.active ? 'tab active' : 'tab'}
+              onClick={tab.onSelect}
               onAuxClick={(event) => {
                 if (event.button === 1) {
                   event.preventDefault()
-                  leadingTab.onClose()
+                  tab.onClose()
                 }
               }}
               onMouseDown={(event) => {
                 if (event.button === 0 || event.button === 1) event.preventDefault()
               }}
             >
-              {leadingTab.Icon && (
-                <leadingTab.Icon size={13} className="tab-pin-icon" aria-hidden="true" />
-              )}
-              <span>{leadingTab.label}</span>
+              {tab.Icon && <tab.Icon size={13} className="tab-pin-icon" aria-hidden="true" />}
+              <span>{tab.label}</span>
             </ShortcutButton>
             <ShortcutButton
               className="tab-close"
-              label={`${t('tabs.close')}: ${leadingTab.label}`}
-              onClick={leadingTab.onClose}
+              label={`${t('tabs.close')}: ${tab.label}`}
+              onClick={tab.onClose}
             >
               <X size={13} />
             </ShortcutButton>
           </div>
-        )}
+        ))}
         {data.openIds.map((id, index) => {
-          const isNoteActive = id === data.activeId && !leadingTab?.active
+          const isNoteActive = id === data.activeId && !anyExtraActive
           const pinned = data.pinnedIds?.includes(id)
           const note = data.notes.find((item) => item.id === id)
           const tabTitle = pinned
@@ -588,36 +589,39 @@ export function useTabs({
           </div>
         )}
         <div className="tabs-overflow-list">
-          {leadingTab?.open &&
-            (!tabFilter.trim() ||
-              leadingTab.label.toLowerCase().includes(tabFilter.trim().toLowerCase())) && (
+          {extraTabs
+            .filter(
+              (tab) =>
+                !tabFilter.trim() ||
+                tab.label.toLowerCase().includes(tabFilter.trim().toLowerCase()),
+            )
+            .map((tab) => (
               <div
-                className={leadingTab.active ? 'tabs-overflow-item active' : 'tabs-overflow-item'}
+                key={tab.id ?? tab.label}
+                className={tab.active ? 'tabs-overflow-item active' : 'tabs-overflow-item'}
               >
                 <button
                   type="button"
                   role="menuitem"
                   className="tabs-overflow-select"
                   onClick={() => {
-                    leadingTab.onSelect()
+                    tab.onSelect()
                     setOverflowMenu(null)
                   }}
                 >
-                  {leadingTab.Icon && (
-                    <leadingTab.Icon size={13} className="tab-pin-icon" aria-hidden="true" />
-                  )}
-                  <span>{leadingTab.label}</span>
+                  {tab.Icon && <tab.Icon size={13} className="tab-pin-icon" aria-hidden="true" />}
+                  <span>{tab.label}</span>
                 </button>
                 <button
                   type="button"
                   className="tabs-overflow-close"
-                  aria-label={`${t('tabs.close')}: ${leadingTab.label}`}
-                  onClick={() => leadingTab.onClose()}
+                  aria-label={`${t('tabs.close')}: ${tab.label}`}
+                  onClick={() => tab.onClose()}
                 >
                   <X size={13} aria-hidden="true" />
                 </button>
               </div>
-            )}
+            ))}
           {data.openIds
             .map((id) => data.notes.find((item) => item.id === id))
             .filter(
@@ -628,7 +632,7 @@ export function useTabs({
             )
             .map((note) => {
               const pinned = data.pinnedIds?.includes(note.id)
-              const isCurrent = note.id === data.activeId && !leadingTab?.active
+              const isCurrent = note.id === data.activeId && !anyExtraActive
               return (
                 <div
                   key={note.id}

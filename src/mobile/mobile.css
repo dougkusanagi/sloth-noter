@@ -2984,3 +2984,12 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   margin: 0;
   border-radius: 4px;
 }
+
+[data-platform='mobile'] .mobile-guide-cta {
+  display: flex;
+  padding: 12px 16px 4px;
+}
+[data-platform='mobile'] .mobile-guide-cta .button {
+  width: 100%;
+  min-height: 44px;
+}

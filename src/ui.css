@@ -3243,7 +3243,13 @@ html:has(
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.external-bar button {
+.external-bar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.external-bar button:not(.button) {
   flex: none;
   min-height: 32px;
   padding: 4px 10px;

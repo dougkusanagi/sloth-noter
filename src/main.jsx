@@ -94,6 +94,7 @@ import {
 import { currentLanguage, t } from './i18n.js'
 import { wrapSelection } from './wrap-selection.js'
 import { GuideLibrary, guideDocument, guideTarget } from './components/guide-library.jsx'
+import { tutorialPracticeNote } from './tutorial.js'
 import { frontmatterEnd, titleEnd as noteTitleEnd } from './frontmatter.js'
 import { setOwnTemplates, setTemplateProfile } from './templates.js'
 import { SyncStatusButton } from './components/sync-status-button.jsx'
@@ -139,6 +140,7 @@ import {
   CheckCircle2,
   Minimize2,
   Shield,
+  Sparkles,
   X,
 } from 'lucide-react'
 import { platform } from './platform.js'
@@ -196,6 +198,8 @@ function Workspace({ persistence, loaded }) {
   const [splitId, setSplitId] = useState(null)
   const [releaseDoc, setReleaseDoc] = useState(null)
   const [adminTab, setAdminTab] = useState('closed')
+  const [changelogTab, setChangelogTab] = useState('closed')
+  const [changelogDoc, setChangelogDoc] = useState('hub')
   const guideId = releaseDoc?.startsWith('guide:') ? releaseDoc.slice(6) : null
   const [importError, setImportError] = useState('')
   const {
@@ -346,11 +350,15 @@ function Workspace({ persistence, loaded }) {
   const [middleClickPasteGuard] = useState(createMiddleClickPasteGuard)
   const returnFocus = useRef(null)
   const active = data.notes.find((note) => note.id === data.activeId) ?? null
-  useEffect(() => setReleaseDoc(null), [active?.id])
+  useEffect(() => {
+    setReleaseDoc(null)
+    setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+    setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+  }, [active?.id])
   useLayoutEffect(() => {
-    if (releaseDoc)
+    if (releaseDoc || changelogTab === 'active')
       document.querySelector('.release-doc')?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  }, [releaseDoc])
+  }, [releaseDoc, changelogTab, changelogDoc])
   const splitNote =
     active && data.notes.find((note) => note.id === splitId && note.id !== data.activeId)
   const choices = useMemo(
@@ -418,26 +426,48 @@ function Workspace({ persistence, loaded }) {
     }
   }
   const adminActive = adminTab === 'active' && sync.isAdmin
+  const changelogActive = changelogTab === 'active'
   const { tabStrip, tabContextMenu } = useTabs({
     data,
     current,
     commit,
     tabsVisible: prefs.tabsVisible,
     previewId,
-    leadingTab: {
-      open: adminTab !== 'closed' && sync.isAdmin,
-      active: adminActive,
-      label: t('admin.title'),
-      Icon: Shield,
-      onSelect: () => {
-        setReleaseDoc(null)
-        setAdminTab('active')
+    leadingTabs: [
+      {
+        id: 'admin',
+        open: adminTab !== 'closed' && sync.isAdmin,
+        active: adminActive,
+        label: t('admin.title'),
+        Icon: Shield,
+        onSelect: () => {
+          setReleaseDoc(null)
+          setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+          setAdminTab('active')
+        },
+        onClose: () => setAdminTab('closed'),
       },
-      onClose: () => setAdminTab('closed'),
-    },
+      {
+        id: 'changelog',
+        open: changelogTab !== 'closed',
+        active: changelogActive,
+        label: t('settings.changelog'),
+        Icon: Sparkles,
+        onSelect: () => {
+          setReleaseDoc(null)
+          setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+          setChangelogTab('active')
+        },
+        onClose: () => {
+          setChangelogTab('closed')
+          setChangelogDoc('hub')
+        },
+      },
+    ],
     open: (id) => {
       setReleaseDoc(null)
       setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+      setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
       if (id === splitId && active) setSplitId(active.id)
       openNote(id)
     },
@@ -2222,7 +2252,14 @@ function Workspace({ persistence, loaded }) {
     reopenTab: () => runMenu(reopenTab, false),
     previousTab: () => runMenu(() => selectAdjacentTab(-1), false),
     nextTab: () => runMenu(() => selectAdjacentTab(1), false),
-    closeTab: () => (guideId ? setReleaseDoc(null) : active && runMenu(() => closeTab(active.id))),
+    closeTab: () =>
+      changelogActive
+        ? (setChangelogTab('closed'), setChangelogDoc('hub'))
+        : adminActive
+          ? setAdminTab('closed')
+          : guideId
+            ? setReleaseDoc(null)
+            : active && runMenu(() => closeTab(active.id)),
     trashMove: () => !guideId && active && runMenu(deleteNote, false),
     undoDelete: () =>
       data.trash.length && runMenu(() => restoreNote(data.trash.at(-1).note.id), false),
@@ -2276,16 +2313,30 @@ function Workspace({ persistence, loaded }) {
     archiveTasks: () => active && runMenu(archiveTasks, false),
     foldAll: () => active && runMenu(() => foldSections(true), false),
     unfoldAll: () => active && runMenu(() => foldSections(false), false),
-    welcome: () => runMenu(() => setReleaseDoc('guide:start'), false),
+    welcome: () =>
+      runMenu(() => {
+        setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+        setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+        setReleaseDoc('guide:start')
+      }, false),
+    tutorial: () =>
+      runMenu(() => {
+        setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+        setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+        setReleaseDoc('guide:tutorial')
+      }, false),
     updates: () => runMenu(() => appUpdates.check(), false),
     changelog: () =>
       runMenu(() => {
+        setReleaseDoc(null)
         setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
-        setReleaseDoc('hub')
+        setChangelogDoc((prev) => (changelogTab === 'closed' ? 'hub' : prev))
+        setChangelogTab('active')
       }, false),
     admin: () =>
       runMenu(() => {
         setReleaseDoc(null)
+        setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
         setAdminTab('active')
       }, false),
     history: () =>
@@ -2394,7 +2445,7 @@ function Workspace({ persistence, loaded }) {
   return (
     <main
       className={focusMode ? 'app focus-mode' : 'app'}
-      data-scroll-panel={adminActive || releaseDoc ? '' : undefined}
+      data-scroll-panel={adminActive || changelogActive || releaseDoc ? '' : undefined}
       data-native-window={persistence.invoke ? (mac ? 'mac' : 'other') : undefined}
       style={{
         '--editor-size': `${prefs.fontSize}px`,
@@ -2634,7 +2685,13 @@ function Workspace({ persistence, loaded }) {
                     </button>
                   )}
                   {!sidebarQuery.trim() && !imageNoteFilter && (
-                    <GuideLibrary onOpen={(id) => setReleaseDoc(`guide:${id}`)} />
+                    <GuideLibrary
+                      onOpen={(id) => {
+                        setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+                        setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+                        setReleaseDoc(`guide:${id}`)
+                      }}
+                    />
                   )}
                   <NoteList
                     notes={data.notes.filter((note) =>
@@ -2651,6 +2708,8 @@ function Workspace({ persistence, loaded }) {
                     pinnedIds={data.pinnedIds ?? []}
                     onOpen={(id) => {
                       setReleaseDoc(null)
+                      setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+                      setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
                       if (id === splitId && active) setSplitId(active.id)
                       previewNote(id)
                     }}
@@ -2756,7 +2815,7 @@ function Workspace({ persistence, loaded }) {
           </aside>
         )}
         <section
-          className={releaseDoc ? 'editor-shell release-open' : 'editor-shell'}
+          className={releaseDoc || changelogActive ? 'editor-shell release-open' : 'editor-shell'}
           tabIndex={-1}
           onMouseDownCapture={middleClickPasteGuard.mouse}
           onMouseUpCapture={middleClickPasteGuard.mouse}
@@ -2825,6 +2884,7 @@ function Workspace({ persistence, loaded }) {
               {active &&
                 !releaseDoc &&
                 !adminActive &&
+                !changelogActive &&
                 reviewingConflictId !== active.id &&
                 (mode === 'visual' || mode === 'reading') && (
                   <div className="note-top">
@@ -2871,6 +2931,7 @@ function Workspace({ persistence, loaded }) {
               {active &&
                 !releaseDoc &&
                 !adminActive &&
+                !changelogActive &&
                 reviewingConflictId !== active.id &&
                 (mode === 'visual' || mode === 'reading') && (
                   <PropertiesDock
@@ -2882,6 +2943,7 @@ function Workspace({ persistence, loaded }) {
               {active &&
               !releaseDoc &&
               !adminActive &&
+              !changelogActive &&
               reviewingConflictId === active.id &&
               data.sync?.conflicts?.[active.id] ? (
                 <InlineConflictReview
@@ -2901,40 +2963,106 @@ function Workspace({ persistence, loaded }) {
                 />
               ) : adminActive ? (
                 <AdminDashboard client={sync.adminClient()} />
-              ) : releaseDoc ? (
+              ) : changelogActive ? (
                 <div className="release-doc">
-                  <div className="external-bar">
-                    <span className="external-path">
-                      {t(guideId ? 'menu.welcome' : 'settings.changelog')} ·{' '}
-                      {t('changelog.readOnly')}
-                    </span>
-                    <button type="button" onClick={() => setReleaseDoc(null)}>
-                      {t(guideId ? 'guide.close' : 'changelog.close')}
-                    </button>
-                  </div>
+                  {!prefs.tabsVisible && (
+                    <div className="external-bar">
+                      <span className="external-path">
+                        {t('settings.changelog')} · {t('changelog.readOnly')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChangelogTab('closed')
+                          setChangelogDoc('hub')
+                        }}
+                      >
+                        {t('changelog.close')}
+                      </button>
+                    </div>
+                  )}
                   <VisualEditor
-                    key={`changelog:${releaseDoc}:${prefs.language}`}
-                    noteId={`changelog:${releaseDoc}`}
+                    key={`changelog:${changelogDoc}:${prefs.language}`}
+                    noteId={`changelog:${changelogDoc}`}
                     notes={data.notes}
-                    body={
-                      guideId
-                        ? guideDocument(guideId)
-                        : changelogDocument(releaseDoc === 'hub' ? null : releaseDoc)
-                    }
+                    body={changelogDocument(changelogDoc === 'hub' ? null : changelogDoc)}
                     readOnly
                     bundled
                     wrapLines
                     wrapPage
                     onCopy={copyCode}
                     onOpenWiki={(target) => {
-                      if (guideId) {
-                        const next = guideTarget(target)
-                        if (next) setReleaseDoc(`guide:${next}`)
-                        return
-                      }
                       const next = changelogTarget(target)
-                      if (next) setReleaseDoc(next)
+                      if (next) setChangelogDoc(next)
                       else openWiki(target)
+                    }}
+                    onChange={() => {}}
+                    onReady={() => {}}
+                  />
+                </div>
+              ) : releaseDoc ? (
+                <div className="release-doc">
+                  <div className="external-bar">
+                    <span className="external-path">
+                      {t(guideId === 'tutorial' ? 'guide.tutorial' : 'menu.welcome')} ·{' '}
+                      {t('changelog.readOnly')}
+                    </span>
+                    <div className="external-bar-actions">
+                      {guideId === 'tutorial' && (
+                        <>
+                          <button
+                            type="button"
+                            className="button primary small"
+                            onClick={() => {
+                              const body = tutorialPracticeNote(prefs.language)
+                              const title =
+                                prefs.language === 'en'
+                                  ? 'Trip to Paraty (example).md'
+                                  : 'Viagem a Paraty (exemplo).md'
+                              setReleaseDoc(null)
+                              setMode('visual')
+                              createNote(title, body)
+                              setFocusMode(true)
+                            }}
+                          >
+                            {t('guide.tryFocus')}
+                          </button>
+                          <button
+                            type="button"
+                            className="button small"
+                            onClick={() => {
+                              const body = tutorialPracticeNote(prefs.language)
+                              const title =
+                                prefs.language === 'en'
+                                  ? 'Trip to Paraty (example).md'
+                                  : 'Viagem a Paraty (exemplo).md'
+                              setReleaseDoc(null)
+                              setMode('visual')
+                              createNote(title, body)
+                            }}
+                          >
+                            {t('guide.openExample')}
+                          </button>
+                        </>
+                      )}
+                      <button type="button" onClick={() => setReleaseDoc(null)}>
+                        {t('guide.close')}
+                      </button>
+                    </div>
+                  </div>
+                  <VisualEditor
+                    key={`changelog:${releaseDoc}:${prefs.language}`}
+                    noteId={`changelog:${releaseDoc}`}
+                    notes={data.notes}
+                    body={guideDocument(guideId)}
+                    readOnly
+                    bundled
+                    wrapLines
+                    wrapPage
+                    onCopy={copyCode}
+                    onOpenWiki={(target) => {
+                      const next = guideTarget(target)
+                      if (next) setReleaseDoc(`guide:${next}`)
                     }}
                     onChange={() => {}}
                     onReady={() => {}}
@@ -3104,7 +3232,7 @@ function Workspace({ persistence, loaded }) {
               </aside>
             )}
           </div>
-          {!adminActive && (
+          {!adminActive && !changelogActive && (
             <footer className="document-info">
               <fieldset className="mode-switch">
                 <legend className="sr-only">{t('mode.legend')}</legend>
