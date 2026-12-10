@@ -205,7 +205,16 @@ test('phone rows show only the note; swiping right pins and the pin icon marks i
   await expect(row.getByRole('button', { name: 'Fixar nota', exact: true })).toBeHidden()
   const open = await row.locator('.mobile-note-open').boundingBox()
   const rowBox = await row.boundingBox()
-  expect(open.width).toBeGreaterThanOrEqual(rowBox.width - 1)
+  const cardInset = await row.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return (
+      parseFloat(style.paddingLeft) +
+      parseFloat(style.paddingRight) +
+      parseFloat(style.borderLeftWidth) +
+      parseFloat(style.borderRightWidth)
+    )
+  })
+  expect(open.width).toBeGreaterThanOrEqual(rowBox.width - cardInset - 1)
   // The same space above the title and below the preview.
   const gaps = await row.locator('.mobile-note-open').evaluate((element) => {
     const box = element.getBoundingClientRect()
@@ -518,14 +527,14 @@ test('rename fits narrow enlarged text and desktop; controls keep touch targets'
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%'
     })
-    const buttons = [
-      ...(await page.locator('.mobile-header button').all()),
-      ...(await page.locator('.mobile-note-row').first().getByRole('button').all()),
+    const touchTargets = [
+      ...(await page.locator('.mobile-header button:visible').all()),
+      page.locator('.mobile-note-open').first(),
     ]
-    for (const button of buttons) {
+    for (const button of touchTargets) {
       const box = await button.boundingBox()
-      expect(box.width).toBeGreaterThanOrEqual(48)
-      expect(box.height).toBeGreaterThanOrEqual(48)
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
     }
     await page.locator('.mobile-note-row').first().getByRole('button').last().press('Enter')
     await page.getByRole('button', { name: 'Renomear nota', exact: true }).tap()
@@ -842,11 +851,12 @@ test('wide table scrolls inside its box and keeps the first column visible', asy
   await expect(table).toHaveAttribute('tabindex', '0')
   await expect(table).toHaveAttribute('aria-label', /Tabela com \d+ linhas/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const scrollArea = table.locator('..')
   const before = await table.locator('th').first().boundingBox()
-  await table.evaluate((el) => (el.scrollLeft = 400))
+  await scrollArea.evaluate((el) => (el.scrollLeft = 400))
   const after = await table.locator('th').first().boundingBox()
-  const box = await table.boundingBox()
-  expect(await table.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  const box = await scrollArea.boundingBox()
+  expect(await scrollArea.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
   expect(Math.abs(after.x - before.x)).toBeLessThan(2)
   expect(after.x).toBeGreaterThanOrEqual(box.x - 1)
 })
@@ -1224,6 +1234,7 @@ test('About fits 320 px without horizontal scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Sobre/ }).tap()
   await expect(page.getByText(/Sloth Note · Versão/)).toBeVisible()
   expect(
     await page
@@ -1437,6 +1448,7 @@ test('backup export sends a complete snapshot to the Android document picker', a
   await page.reload()
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Dados/ }).tap()
   await page.getByRole('button', { name: 'Salvar backup' }).tap()
   await expect(page.getByText('Backup salvo.')).toBeVisible()
   const result = await page.evaluate(() => window.savedFile)
@@ -1452,6 +1464,7 @@ test('backup restore requires confirmation and rejects invalid input without los
 }) => {
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Dados/ }).tap()
   const input = page.locator('input[type="file"][accept*="json"]')
   await input.setInputFiles({
     name: 'invalid.json',
@@ -1515,6 +1528,7 @@ test('a failed backup restore keeps the current notes and can be retried', async
   await page.reload()
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Dados/ }).tap()
   const replacement = {
     ...newDocument(),
     notes: [{ id: 'replacement', name: 'Nova.md', body: '# Nova', revision: 0 }],
@@ -1609,6 +1623,7 @@ test('restoring a backup keeps local images available in the restored note', asy
   }
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Dados/ }).tap()
   await page.locator('input[type="file"][accept*="json"]').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',

@@ -49,7 +49,7 @@ export function safeHref(value) {
 }
 const InlineImageContext = createContext(false)
 
-function Paragraph({ children }) {
+function Paragraph({ children, className }) {
   const meaningful = React.Children.toArray(children).filter(
     (child) => !(typeof child === 'string' && !child.trim()),
   )
@@ -58,7 +58,7 @@ function Paragraph({ children }) {
     React.isValidElement(meaningful[0]) &&
     (meaningful[0].type === Image || meaningful[0].props?.node?.tagName === 'img')
   return (
-    <p>
+    <p className={className}>
       <InlineImageContext.Provider value={!isStandaloneImage}>
         {children}
       </InlineImageContext.Provider>

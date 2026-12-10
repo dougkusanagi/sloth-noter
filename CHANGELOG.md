@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.85.3] — 2026-12-10
+
+A leitura no Android mantém visível a primeira coluna de tabelas largas e destaca os títulos dos avisos. Veja os [detalhes da versão](changelog/0.85.3.md).
+
 ## [0.85.2] — 2026-12-10
 
 Imagens inseridas no título passam para a linha seguinte. Veja os [detalhes da versão](changelog/0.85.2.md).

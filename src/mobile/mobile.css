@@ -1353,6 +1353,14 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   min-width: 104px;
   max-width: 220px;
 }
+[data-platform='mobile'] .markdown .mobile-table-wrap[data-wide] :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+[data-platform='mobile'] .markdown .mobile-table-wrap[data-wide] th:first-child {
+  background: color-mix(in srgb, var(--soft) 55%, var(--paper));
+}
 [data-platform='mobile'] .markdown .mobile-table-wrap th:last-child,
 [data-platform='mobile'] .markdown .mobile-table-wrap td:last-child {
   border-right: 0;
