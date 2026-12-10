@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.5] — 2026-12-10
+
+Corrigimos o clique no botão de opções da nota no Modo foco, mantivemos o Modo foco ativo ao abrir o menu e a busca, tornamos o fechamento da janela confiável mesmo em travamentos, aprimoramos a onda prismática bidirecional do atualizador e corrigimos a reabertura automática no Ubuntu. Veja os [detalhes da versão](changelog/0.88.5.md).
+
 ## [0.88.4] — 2026-12-10
 
 Adicionamos o fluxo híbrido de publicação de releases (`bun run release:local`), compilando localmente o desktop do sistema atual e o APK Android enquanto o GitHub Actions compila apenas a outra plataforma desktop. Veja os [detalhes da versão](changelog/0.88.4.md).

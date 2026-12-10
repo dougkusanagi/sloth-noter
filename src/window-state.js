@@ -68,16 +68,26 @@ export async function restoreWindowState() {
       // Saving the window geometry is best effort.
     }
   }
+  // Debounce move/resize persistence so rapid unmaximize/drag events never flood IPC.
+  let saveTimer = null
+  const scheduleSave = () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      void save()
+    }, 250)
+  }
   // No onCloseRequested listener: Tauri then destroys the window from JS, which would
   // need an extra permission, and moves/resizes already keep the geometry saved.
   const registrations = await Promise.allSettled([
-    appWindow.onMoved(save),
-    appWindow.onResized(save),
+    appWindow.onMoved(scheduleSave),
+    appWindow.onResized(scheduleSave),
   ])
   const unlisten = registrations
     .filter((result) => result.status === 'fulfilled')
     .map((result) => result.value)
-  return () =>
+  return () => {
+    if (saveTimer) clearTimeout(saveTimer)
     unlisten.forEach((stop) => {
       try {
         stop()
@@ -85,4 +95,5 @@ export async function restoreWindowState() {
         // The listener may already be gone when the window closes.
       }
     })
+  }
 }

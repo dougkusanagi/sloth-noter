@@ -54,7 +54,13 @@ const APPIMAGE_ENV_VARS: &[&str] = &[
 ];
 
 #[cfg(target_os = "linux")]
-const PATH_LIST_ENV_VARS: &[&str] = &["LD_LIBRARY_PATH", "XDG_DATA_DIRS", "PATH", "GI_TYPELIB_PATH"];
+const PATH_LIST_ENV_VARS: &[&str] = &[
+    "LD_LIBRARY_PATH",
+    "XDG_DATA_DIRS",
+    "XDG_CONFIG_DIRS",
+    "PATH",
+    "GI_TYPELIB_PATH",
+];
 
 /// Strips environment variables injected by the old AppImage FUSE mount so the
 /// updated AppImage boots cleanly with its own mount point.
@@ -106,14 +112,30 @@ fn relaunch_linux_appimage(
     appimage: &std::ffi::OsStr,
     pid: u32,
 ) -> Result<(), String> {
+    use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
+
+    let workdir = std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| std::ffi::OsString::from("/"));
+
+    let script = concat!(
+        "pid=\"$1\"; bin=\"$2\"; ",
+        "i=0; while kill -0 \"$pid\" 2>/dev/null && [ \"$i\" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done; ",
+        "sleep 0.45; ",
+        "[ -x \"$bin\" ] || chmod +x \"$bin\" 2>/dev/null || true; ",
+        "if command -v setsid >/dev/null 2>&1; then exec setsid \"$bin\" </dev/null >/dev/null 2>&1; ",
+        "else exec \"$bin\" </dev/null >/dev/null 2>&1; fi"
+    );
 
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-c")
-        .arg("pid=\"$1\"; bin=\"$2\"; i=0; while kill -0 \"$pid\" 2>/dev/null && [ \"$i\" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done; exec \"$bin\"")
+        .arg(script)
         .arg("sloth-relaunch")
         .arg(pid.to_string())
         .arg(appimage)
+        .current_dir(workdir)
+        .process_group(0)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -133,7 +155,15 @@ pub fn update_restart(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if let Some(appimage) = app.env().appimage.clone() {
         relaunch_linux_appimage(&appimage, std::process::id())?;
-        app.exit(0);
+        // Return Ok to IPC first, then exit cleanly (with a hard-exit fallback so
+        // the relaunch helper never stalls waiting for this PID to disappear).
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            handle.exit(0);
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            std::process::exit(0);
+        });
         return Ok(());
     }
     app.restart();

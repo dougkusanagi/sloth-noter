@@ -1605,10 +1605,7 @@ function Workspace({ persistence, loaded }) {
   function toggleMainMenu() {
     if (document.querySelector('[aria-modal="true"]')) return
     if (menuOpen) closeMenu()
-    else {
-      setFocusMode(false)
-      setMenuOpen(true)
-    }
+    else setMenuOpen(true)
   }
   useLayoutEffect(() => {
     const view = mode !== 'source' ? visualRef.current : null
@@ -1635,9 +1632,9 @@ function Workspace({ persistence, loaded }) {
     setFindOptions((options) => ({ ...options, scope: { from: selection.from, to: selection.to } }))
   }
   function searchAllNotes() {
-    updatePrefs({ sidebarVisible: true })
+    if (focusMode) setFocusSidebarOpen(true)
+    else updatePrefs({ sidebarVisible: true })
     setSidebarSection('notes')
-    setFocusMode(false)
     setTimeout(() => {
       sidebarSearchRef.current?.focus()
       sidebarSearchRef.current?.select()

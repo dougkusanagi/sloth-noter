@@ -3,7 +3,7 @@ import { Download, Loader2, RotateCw } from 'lucide-react'
 import { check as checkUpdate } from '@tauri-apps/plugin-updater'
 import { toast } from 'sonner'
 import { downloadUpdate, scheduleUpdateChecks } from '../app-updates.js'
-import { triggerUpdateWaveFromEvent } from '../update-wave.js'
+import { triggerUpdateWaveFromElement, triggerUpdateWaveFromEvent } from '../update-wave.js'
 import { t } from '../i18n.js'
 
 const toastOptions = { id: 'app-update', position: 'bottom-right' }
@@ -191,6 +191,24 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
  * version stays in the tooltip and is announced to screen readers.
  */
 export function UpdateButton({ update, phase, percent, download, install }) {
+  const buttonRef = useRef(null)
+  const announcedVersionRef = useRef(null)
+
+  useEffect(() => {
+    if (!update?.version || phase !== 'available') return
+    if (announcedVersionRef.current === update.version) return
+    announcedVersionRef.current = update.version
+    const frame = requestAnimationFrame(() => {
+      if (buttonRef.current) {
+        triggerUpdateWaveFromElement(buttonRef.current, {
+          variant: 'download',
+          direction: 'inward',
+        })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [update?.version, phase])
+
   if (!update) return null
   const locked = ['downloading', 'verifying', 'saving', 'installing', 'restarting'].includes(phase)
   const ready = phase === 'ready' || phase === 'restart'
@@ -211,16 +229,18 @@ export function UpdateButton({ update, phase, percent, download, install }) {
               : t(`updates.${phase}Short`)
   const Icon = ready ? RotateCw : phase === 'available' ? Download : Loader2
   const handleClick = (event) => {
-    const wave = triggerUpdateWaveFromEvent(event, ready ? 'install' : 'download')
     if (ready) {
+      const wave = triggerUpdateWaveFromEvent(event, 'install', 'outward')
       install(wave)
     } else {
+      triggerUpdateWaveFromEvent(event, 'download', 'inward')
       download()
     }
   }
   return (
     <div className="update-button" data-phase={phase} role="group" aria-label={t('updates.title')}>
       <button
+        ref={buttonRef}
         type="button"
         className={phase === 'available' ? 'button primary' : 'button primary compact'}
         disabled={locked}

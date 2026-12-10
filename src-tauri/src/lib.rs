@@ -661,8 +661,23 @@ pub fn run() {
         })
         .manage(PendingVault::default())
         .manage(DroppedFiles::default())
+        .manage(std::sync::Mutex::new(Option::<std::time::Instant>::None))
         .on_window_event(|window, event| {
             window.state::<DroppedFiles>().on_window_event(event);
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let last_close = window.state::<std::sync::Mutex<Option<std::time::Instant>>>();
+                let mut guard = last_close.lock().unwrap_or_else(|e| e.into_inner());
+                let now = std::time::Instant::now();
+                if guard
+                    .map(|prev| now.duration_since(prev) < std::time::Duration::from_secs(6))
+                    .unwrap_or(false)
+                {
+                    // Second close attempt: force-close natively even if the WebView is frozen.
+                    let _ = window.destroy();
+                    std::process::exit(0);
+                }
+                *guard = Some(now);
+            }
         })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
