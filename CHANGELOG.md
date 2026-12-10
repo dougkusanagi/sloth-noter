@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.87.1] — 2026-12-10
+
+O vídeo de demonstração legendado agora aparece diretamente na página Comece aqui da documentação embutida, funcionando offline no desktop e no Android. Veja os [detalhes da versão](changelog/0.87.1.md).
+
 ## [0.87.0] — 2026-12-10
 
 As atualizações no Ubuntu voltaram a reabrir o aplicativo sozinhas, a página Novidades agora abre como aba e o guia prático Comece aqui chegou com nota de exemplo e vídeo no site. Veja os [detalhes da versão](changelog/0.87.0.md).

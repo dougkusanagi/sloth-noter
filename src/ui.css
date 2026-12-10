@@ -3249,6 +3249,26 @@ html:has(
   flex-wrap: wrap;
   gap: 8px;
 }
+.tutorial-video-card {
+  margin: 18px max(44px, calc((100% - var(--content-width, 760px)) / 2)) 4px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--lift);
+  overflow: hidden;
+}
+.tutorial-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #171715;
+}
+.tutorial-video-caption {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 12.5px/1.45 var(--ui);
+}
 .external-bar button:not(.button) {
   flex: none;
   min-height: 32px;

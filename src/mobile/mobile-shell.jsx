@@ -112,6 +112,7 @@ import {
 } from '../images.js'
 import { createFullBackup, readBackupBundle, restoreBackupImages } from '../backup.js'
 import { AboutPanel } from '../components/about-panel.jsx'
+import { TutorialVideo } from '../components/tutorial-video.jsx'
 import { tutorialPracticeNote } from '../tutorial.js'
 import { HistoryPanel } from '../components/history-panel.jsx'
 import { Switch } from '../components/controls.jsx'
@@ -2563,31 +2564,34 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'guide' && (
           <>
             {route.id === 'tutorial' && (
-              <div className="mobile-guide-cta">
-                <button
-                  type="button"
-                  className="button primary"
-                  onClick={() => {
-                    if (blocked) return
-                    const body = tutorialPracticeNote(prefs.language)
-                    const title =
-                      prefs.language === 'en'
-                        ? 'Trip to Paraty (example)'
-                        : 'Viagem a Paraty (exemplo)'
-                    const next = newMobileNote(current.current, title)
-                    const withBody = {
-                      ...next,
-                      notes: next.notes.map((n) =>
-                        n.id === next.activeId ? { ...n, body } : n,
-                      ),
-                    }
-                    commit(withBody)
-                    openNote(withBody.activeId, true)
-                  }}
-                >
-                  {t('guide.openExample')}
-                </button>
-              </div>
+              <>
+                <div className="mobile-guide-cta">
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => {
+                      if (blocked) return
+                      const body = tutorialPracticeNote(prefs.language)
+                      const title =
+                        prefs.language === 'en'
+                          ? 'Trip to Paraty (example)'
+                          : 'Viagem a Paraty (exemplo)'
+                      const next = newMobileNote(current.current, title)
+                      const withBody = {
+                        ...next,
+                        notes: next.notes.map((n) =>
+                          n.id === next.activeId ? { ...n, body } : n,
+                        ),
+                      }
+                      commit(withBody)
+                      openNote(withBody.activeId, true)
+                    }}
+                  >
+                    {t('guide.openExample')}
+                  </button>
+                </div>
+                <TutorialVideo />
+              </>
             )}
             <Markdown
               text={guideDocument(route.id)}

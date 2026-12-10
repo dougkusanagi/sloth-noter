@@ -33,6 +33,9 @@ test('In-app tutorial opens practice note in focus mode and keeps typed text on 
   await page.getByRole('button', { name: 'Comece aqui' }).click()
 
   await expect(page.locator('.release-doc')).toContainText('1. Primeira nota')
+  const video = page.locator('.release-doc video.tutorial-video-player')
+  await expect(video).toBeVisible()
+  await expect(video.locator('source')).toHaveAttribute('src', '/tutorial/tutorial-sloth-note.mp4')
   await page.getByRole('button', { name: 'Experimentar o modo foco' }).click()
 
   await expect(page.locator('.app')).toHaveClass(/focus-mode/)

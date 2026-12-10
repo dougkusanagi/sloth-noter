@@ -94,6 +94,7 @@ import {
 import { currentLanguage, t } from './i18n.js'
 import { wrapSelection } from './wrap-selection.js'
 import { GuideLibrary, guideDocument, guideTarget } from './components/guide-library.jsx'
+import { TutorialVideo } from './components/tutorial-video.jsx'
 import { tutorialPracticeNote } from './tutorial.js'
 import { frontmatterEnd, titleEnd as noteTitleEnd } from './frontmatter.js'
 import { setOwnTemplates, setTemplateProfile } from './templates.js'
@@ -3050,6 +3051,7 @@ function Workspace({ persistence, loaded }) {
                       </button>
                     </div>
                   </div>
+                  {guideId === 'tutorial' && <TutorialVideo />}
                   <VisualEditor
                     key={`changelog:${releaseDoc}:${prefs.language}`}
                     noteId={`changelog:${releaseDoc}`}

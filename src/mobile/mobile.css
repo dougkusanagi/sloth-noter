@@ -2993,3 +2993,6 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   width: 100%;
   min-height: 44px;
 }
+[data-platform='mobile'] .tutorial-video-card {
+  margin: 10px 16px 6px;
+}
