@@ -131,7 +131,7 @@ import { LANGUAGES, currentLanguage, t } from '../i18n.js'
 import { hasTasks, materializeBoardColumns } from '../task-note.js'
 import { setOwnTemplates, setTemplateProfile } from '../templates.js'
 import { PropertiesDock } from '../components/properties-panel.jsx'
-import { frontmatterEnd } from '../frontmatter.js'
+import { frontmatterEnd, titleEnd } from '../frontmatter.js'
 import { FONT_SIZE } from '../storage.js'
 import { useInsets, useKeyboardOpen } from './use-insets.js'
 import { useSystemBars } from './use-system-bars.js'
@@ -898,7 +898,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   function insertImageMarkdown(text, point, noteId) {
     const note = current.current.notes.find((item) => item.id === noteId)
     if (!note) return point
-    const from = Math.min(Math.max(2, point.from), note.body.length)
+    const from = Math.min(Math.max(titleEnd(note.body), point.from), note.body.length)
     const to = Math.min(Math.max(from, point.to), note.body.length)
     const insert = formatImageInsertion(note.body, from, to, text)
     const view = editor.current

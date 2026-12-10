@@ -1,3 +1,4 @@
+import { titleEnd, titleStart } from './frontmatter.js'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { desktopInvoke } from './persistence-desktop.js'
 import {
@@ -184,6 +185,8 @@ export function markdownImage(name, src) {
  * (e.g. a task or paragraph), or as a standalone block on an empty line.
  */
 export function formatImageInsertion(body, from, to, markdown) {
+  if (from === titleEnd(body) && /^#(?: |$)/.test(body.slice(titleStart(body), from)))
+    return `\n${markdown}\n`
   const lineStart = body.lastIndexOf('\n', Math.max(0, from - 1)) + 1
   const nextBreak = body.indexOf('\n', to)
   const lineEnd = nextBreak === -1 ? body.length : nextBreak

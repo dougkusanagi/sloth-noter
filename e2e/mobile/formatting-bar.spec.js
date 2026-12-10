@@ -282,5 +282,5 @@ test('Inserir image uses the existing import flow at the saved cursor', async ({
     ),
   })
   await expect.poll(() => savedBody(page)).toContain('![viagem.png](')
-  await expect(page.locator('.cm-image-preview')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'viagem.png' })).toBeVisible()
 })

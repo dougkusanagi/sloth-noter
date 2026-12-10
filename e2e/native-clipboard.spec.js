@@ -110,7 +110,7 @@ test('native text and image pastes stay inside the focused column', async ({ pag
     window.nativeClipboard = { kind: 'image', bytes }
   }, png)
   await page.keyboard.press('Control+v')
-  await expect(column).toContainText('![clipboard.png]')
+  await expect(column.getByRole('img', { name: 'clipboard.png' })).toBeVisible()
   await expect
     .poll(() => page.evaluate(() => window.nativeDocument.notes[0].body))
     .toContain('Segunda colado![clipboard.png]')
@@ -383,7 +383,7 @@ for (const mode of ['visual', 'source']) {
     await expect.poll(() => page.evaluate(() => Object.keys(window.nativeImages).length)).toBe(1)
     await expect
       .poll(() => page.evaluate(() => window.nativeDocument.notes[0].body))
-      .toMatch(/Antes\n\n!\[clipboard.png\]\(assets\/[^)]+\)\nDepois$/)
+      .toMatch(/Antes\n\n!\[clipboard.png\]\(assets\/[^)]+\) Depois$/)
     expect(await page.evaluate(() => window.nativeClipboardReads)).toBe(1)
     await expect(editor).toBeFocused()
     await page.keyboard.press('Control+z')
@@ -452,7 +452,7 @@ test('desktop library drag inserts the existing asset without a native file impo
   await page.mouse.up()
   await expect
     .poll(() => page.evaluate(() => window.nativeDocument.notes[0].body))
-    .toMatch(/Antes\n\n!\[clipboard.png\]\(assets\/[^)]+\)\nDepois$/)
+    .toMatch(/Antes\n\n!\[clipboard.png\]\(assets\/[^)]+\) Depois$/)
   expect(await page.evaluate(() => Object.keys(window.nativeImages).length)).toBe(1)
   await expect(page.getByText(/Falha na importação/)).toHaveCount(0)
 })

@@ -49,7 +49,7 @@ for (const mode of ['visual', 'source']) {
     if (mode === 'visual')
       await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
     await expect(page.locator('textarea')).toHaveValue(
-      `# Destino\n\nAntes\n\n![Biblioteca.png](${src})\nDepois`,
+      `# Destino\n\nAntes\n\n![Biblioteca.png](${src}) Depois`,
     )
     await expect(page.locator('.image-item')).toHaveCount(1)
     await page.locator('.image-item').click({ button: 'right' })

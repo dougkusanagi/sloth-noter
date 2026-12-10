@@ -122,3 +122,8 @@ test('isChangelogImage accepts versioned filenames and rejects traversal', () =>
   assert.equal(isChangelogImage('/changelog/../secret.png'), false)
   assert.equal(isChangelogImage('assets/foto.png'), false)
 })
+
+test('formatImageInsertion places images below the title and preserves its text', () => {
+  const note = '# Viagem\n\nAnotações'
+  assert.equal(formatImageInsertion(note, 8, 8, '![Foto](foto.png)'), '\n![Foto](foto.png)\n')
+})

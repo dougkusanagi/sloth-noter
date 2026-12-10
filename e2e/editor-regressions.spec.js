@@ -288,16 +288,21 @@ for (const mode of ['visual', 'source']) {
     )
     if (mode === 'source')
       await expect(editor).toHaveValue(
-        `# Colagem\n\nAntes\n\n![clipboard.png](data:image/png;base64,${png.toString('base64')})\nDepois`,
+        `# Colagem\n\nAntes\n\n![clipboard.png](data:image/png;base64,${png.toString('base64')}) Depois`,
       )
     else {
       const image = page.getByRole('img', { name: 'clipboard.png', exact: true })
       await expect(image).toBeVisible()
-      const imageBox = await image.boundingBox()
-      const beforeBox = await page.locator('.cm-line').filter({ hasText: 'Antes' }).boundingBox()
-      const afterBox = await page.locator('.cm-line').filter({ hasText: 'Depois' }).boundingBox()
-      expect(imageBox.y).toBeGreaterThan(beforeBox.y)
-      expect(imageBox.y).toBeLessThan(afterBox.y)
+      const line = page.locator('.cm-line').filter({ hasText: 'Depois' })
+      await expect(line.getByRole('img', { name: 'clipboard.png' })).toBeVisible()
+      expect((await image.boundingBox()).x).toBeLessThan(
+        await line.evaluate((element) => {
+          const text = [...element.childNodes].find((node) => node.textContent.trim() === 'Depois')
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          return range.getBoundingClientRect().left
+        }),
+      )
     }
     await expect(editor).toBeFocused()
     await page.keyboard.press('Control+z')
