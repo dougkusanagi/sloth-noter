@@ -1,34 +1,98 @@
 name: Release
 
-# Publicar: atualize a versão em package.json e src-tauri/Cargo.toml, então `git tag vX.Y.Z && git push --tags`.
+# Fluxo padrão (híbrido): rode `bun run release:local` na sua máquina.
+# Ele compila localmente o desktop do SO atual + Android APK, envia para a release
+# e dispara este workflow apenas para a outra plataforma desktop.
+# Para compilar tudo na nuvem: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f target=all`.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da release (ex.: v0.88.4)'
+        required: true
+        type: string
+      target:
+        description: 'Plataforma(s) a compilar no GitHub Actions'
+        required: true
+        default: 'windows'
+        type: choice
+        options:
+          - windows
+          - linux
+          - all
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            bundles: nsis
-          - os: ubuntu-22.04
-            bundles: appimage
-    runs-on: ${{ matrix.os }}
+  release-windows:
+    if: inputs.target == 'windows' || inputs.target == 'all'
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
-      - run: bun run version:check ${{ github.ref_name }}
+      - run: bun run version:check ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: bun run desktop:test
+      - name: Compilar instalador Windows (NSIS)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: bun run tauri build --config src-tauri/tauri.updater.conf.json --bundles nsis
+      - name: Publicar instalador Windows e mesclar latest.json
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $bundleDir = "src-tauri/target/release/bundle/nsis"
+          $asset = Get-ChildItem $bundleDir -Filter "*-setup.exe" | Where-Object { $_.Name -like "*$version*" } | Select-Object -First 1
+          if (-not $asset) { throw "Instalador NSIS da versão $version não encontrado em $bundleDir" }
+          $sig = "$($asset.FullName).sig"
+          if (-not (Test-Path $sig)) { throw "Assinatura $sig não encontrada" }
+
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $changelog = "changelog/$version.md"
+            if (Test-Path $changelog) {
+              gh release create $env:RELEASE_TAG --title "Sloth Note $env:RELEASE_TAG" --notes-file $changelog
+            } else {
+              gh release create $env:RELEASE_TAG --title "Sloth Note $env:RELEASE_TAG" --generate-notes
+            }
+          }
+
+          $existing = "existing-latest.json"
+          gh release download $env:RELEASE_TAG -p "latest.json" -O $existing *> $null
+          $encodedName = [System.Uri]::EscapeDataString($asset.Name)
+          $url = "https://github.com/$($env:REPO)/releases/download/$($env:RELEASE_TAG)/$encodedName"
+          node scripts/merge-latest-json.mjs --out latest.json --existing $existing --version $version --platform windows-x86_64 --url $url --sig $sig
+          gh release upload $env:RELEASE_TAG $asset.FullName $sig latest.json --clobber
+
+  release-linux:
+    if: inputs.target == 'linux' || inputs.target == 'all'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run version:check ${{ inputs.tag }}
       - name: Dependências do Tauri
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
@@ -37,31 +101,53 @@ jobs:
         with:
           workspaces: src-tauri
       - run: bun run desktop:test
-      - uses: tauri-apps/tauri-action@v0
+      - name: Compilar AppImage Linux
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Sloth Note ${{ github.ref_name }}
-          releaseDraft: false
-          includeUpdaterJson: true
-          updaterJsonPreferNsis: true
-          tauriScript: bun run tauri
-          args: --config src-tauri/tauri.updater.conf.json --bundles ${{ matrix.bundles }}
+        run: bun run tauri build --config src-tauri/tauri.updater.conf.json --bundles appimage
+      - name: Publicar AppImage Linux e mesclar latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          BUNDLE_DIR="src-tauri/target/release/bundle/appimage"
+          ASSET="$(find "$BUNDLE_DIR" -maxdepth 1 -name "*${VERSION}*.AppImage" ! -name "*.sig" | head -n 1)"
+          test -n "$ASSET"
+          SIG="${ASSET}.sig"
+          test -f "$SIG"
+
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            if [ -f "changelog/${VERSION}.md" ]; then
+              gh release create "$RELEASE_TAG" --title "Sloth Note ${RELEASE_TAG}" --notes-file "changelog/${VERSION}.md"
+            else
+              gh release create "$RELEASE_TAG" --title "Sloth Note ${RELEASE_TAG}" --generate-notes
+            fi
+          fi
+
+          gh release download "$RELEASE_TAG" -p "latest.json" -O existing-latest.json 2>/dev/null || true
+          ASSET_NAME="$(basename "$ASSET")"
+          ENCODED_NAME="$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$ASSET_NAME")"
+          URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${ENCODED_NAME}"
+          node scripts/merge-latest-json.mjs --out latest.json --existing existing-latest.json --version "$VERSION" --platform linux-x86_64 --url "$URL" --sig "$SIG"
+          gh release upload "$RELEASE_TAG" "$ASSET" "$SIG" latest.json --clobber
 
   release-android:
-    needs: release
+    if: inputs.target == 'all'
+    needs: [release-windows, release-linux]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
-      - run: bun run version:check ${{ github.ref_name }}
+      - run: bun run version:check ${{ inputs.tag }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -100,9 +186,10 @@ jobs:
       - name: Gerar SHA-256 e publicar APK na release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${RELEASE_TAG#v}"
           APK="src-tauri/gen/android/app/build/outputs/apk/sloth-note-${VERSION}-android-arm64.apk"
           test -f "$APK"
           (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
-          gh release upload "${GITHUB_REF_NAME}" "$APK" "${APK}.sha256" --clobber
+          gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" --clobber

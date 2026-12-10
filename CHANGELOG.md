@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.4] — 2026-12-10
+
+Adicionamos o fluxo híbrido de publicação de releases (`bun run release:local`), compilando localmente o desktop do sistema atual e o APK Android enquanto o GitHub Actions compila apenas a outra plataforma desktop. Veja os [detalhes da versão](changelog/0.88.4.md).
+
 ## [0.88.3] — 2026-12-10
 
 Corrigimos a animação prismática ao instalar atualizações, que agora termina de tocar antes de o aplicativo fechar ou abrir o instalador, e corrigimos a publicação do APK Android nas releases do GitHub. Veja os [detalhes da versão](changelog/0.88.3.md).

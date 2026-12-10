@@ -1,6 +1,6 @@
 {
   "name": "sloth-note",
-  "version": "0.88.3",
+  "version": "0.88.4",
   "description": "Offline Markdown editor with notes in files the user controls",
   "private": true,
   "type": "module",
@@ -13,6 +13,7 @@
     "desktop:dev": "bun scripts/desktop-dev.mjs",
     "desktop:build": "tauri build",
     "android:build": "node scripts/build-android.mjs",
+    "release:local": "node scripts/release-local.mjs",
     "desktop:test": "cargo test --manifest-path src-tauri/Cargo.toml",
     "desktop:check": "cargo check --manifest-path src-tauri/Cargo.toml",
     "tauri": "tauri",

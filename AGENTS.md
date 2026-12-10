@@ -20,6 +20,13 @@
 
 - Ao gerar um APK, produza sempre um APK **release limpo e compacto** (menor versão instalável possível, `aarch64`/`arm64-v8a`, sem símbolos de debug) e **copie automaticamente o APK gerado para `~/Downloads`**. Compile a versão de depuração (`--debug`) somente quando o usuário pedir explicitamente ou quando o agente precisar dela por um motivo concreto.
 
+## Publicação de releases (fluxo híbrido)
+
+- Para publicar uma nova release, use sempre `bun run release:local` (com `TAURI_SIGNING_PRIVATE_KEY` definido no ambiente).
+- O comando detecta o sistema operacional local: no Ubuntu compila localmente o **AppImage** assinado + **APK Android ARM64** (`.sha256`), envia os artefatos e o `latest.json` para a release no GitHub e dispara `.github/workflows/release.yml` apenas para compilar o **Windows**; no Windows faz o inverso (compila NSIS + APK localmente e dispara o GitHub Actions apenas para o **Linux**).
+- Use `bun run release:local -- --dry-run` para conferir o plano sem compilar nem publicar.
+- Para compilar todas as plataformas na nuvem (fallback), dispare manualmente: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f target=all`.
+
 ## Padrão visual e consistência de interface
 
 - Antes de criar ou reutilizar qualquer card, seção de Configurações ou folha (sheet) no mobile ou desktop, siga os tokens CSS existentes (`--paper`, `--ink`, `--muted`, `--accent`, `--edge`, `--edge-strong`, `--line`, `--well-bg`, `--danger`, `--ok`, `--radius-md`) definidos em `src/ui.css` e `src/mobile/mobile.css`.
