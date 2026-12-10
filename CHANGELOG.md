@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.8] — 2026-12-10
+
+Corrigimos a URL dos instaladores gerada no `latest.json` das releases (substituindo espaços pelo formato real do GitHub Releases) para evitar erro 404 ao baixar atualizações. Veja os [detalhes da versão](changelog/0.88.8.md).
+
 ## [0.88.7] — 2026-12-10
 
 Corrigimos a execução do script de mesclagem do `latest.json` no Windows para concluir a publicação automática do instalador Windows nas releases. Veja os [detalhes da versão](changelog/0.88.7.md).

@@ -173,6 +173,21 @@ if (releaseCheck.status !== 0) {
   run('gh', createArgs)
 }
 
+// Envia os artefatos primeiro para obter a URL exata gerada pelo GitHub (espaços viram '.')
+console.log('\nEnviando artefatos locais para a release no GitHub...')
+run('gh', ['release', 'upload', tag, ...uploadFiles, '--clobber'])
+
+const assetsOut = run('gh', ['release', 'view', tag, '--json', 'assets'], { capture: true })
+const { assets = [] } = JSON.parse(assetsOut.stdout)
+const expectedName = assetName.replace(/\s+/g, '.')
+const uploadedAsset =
+  assets.find((item) => item.name === expectedName) ||
+  assets.find((item) => item.name === assetName) ||
+  assets.find((item) => item.name.includes(version) && item.name.endsWith(config.assetExt))
+const downloadUrl =
+  uploadedAsset?.url ||
+  `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(expectedName)}`
+
 // Mescla latest.json com qualquer plataforma já existente na release
 const workDir = await mkdtemp(path.join(tmpdir(), 'sloth-release-'))
 try {
@@ -189,7 +204,6 @@ try {
 
   const signature = await readFile(sigPath, 'utf8')
   const notes = existsSync(changelogFile) ? (await readFile(changelogFile, 'utf8')).trim() : ''
-  const downloadUrl = `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(assetName)}`
   const latest = mergeLatestJson(existing, {
     version,
     notes,
@@ -200,8 +214,7 @@ try {
   const latestPath = path.join(workDir, 'latest.json')
   await writeFile(latestPath, `${JSON.stringify(latest, null, 2)}\n`, 'utf8')
 
-  console.log('\nEnviando artefatos locais para a release no GitHub...')
-  run('gh', ['release', 'upload', tag, ...uploadFiles, latestPath, '--clobber'])
+  run('gh', ['release', 'upload', tag, latestPath, '--clobber'])
 } finally {
   await rm(workDir, { recursive: true, force: true })
 }

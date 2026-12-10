@@ -72,12 +72,13 @@ jobs:
             }
           }
 
+          gh release upload $env:RELEASE_TAG $asset.FullName $sig --clobber
           $existing = "existing-latest.json"
           gh release download $env:RELEASE_TAG -p "latest.json" -O $existing *> $null
-          $encodedName = [System.Uri]::EscapeDataString($asset.Name)
-          $url = "https://github.com/$($env:REPO)/releases/download/$($env:RELEASE_TAG)/$encodedName"
+          $githubName = $asset.Name -replace '\s+', '.'
+          $url = "https://github.com/$($env:REPO)/releases/download/$($env:RELEASE_TAG)/$githubName"
           node scripts/merge-latest-json.mjs --out latest.json --existing $existing --version $version --platform windows-x86_64 --url $url --sig $sig
-          gh release upload $env:RELEASE_TAG $asset.FullName $sig latest.json --clobber
+          gh release upload $env:RELEASE_TAG latest.json --clobber
 
   release-linux:
     if: inputs.target == 'linux' || inputs.target == 'all'
@@ -127,12 +128,12 @@ jobs:
             fi
           fi
 
+          gh release upload "$RELEASE_TAG" "$ASSET" "$SIG" --clobber
           gh release download "$RELEASE_TAG" -p "latest.json" -O existing-latest.json 2>/dev/null || true
-          ASSET_NAME="$(basename "$ASSET")"
-          ENCODED_NAME="$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$ASSET_NAME")"
-          URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${ENCODED_NAME}"
+          GITHUB_NAME="$(basename "$ASSET" | tr ' ' '.')"
+          URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${GITHUB_NAME}"
           node scripts/merge-latest-json.mjs --out latest.json --existing existing-latest.json --version "$VERSION" --platform linux-x86_64 --url "$URL" --sig "$SIG"
-          gh release upload "$RELEASE_TAG" "$ASSET" "$SIG" latest.json --clobber
+          gh release upload "$RELEASE_TAG" latest.json --clobber
 
   release-android:
     if: inputs.target == 'all'
