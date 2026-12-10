@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.1] — 2026-12-10
+
+O Modo foco agora mantém acessível o botão da biblioteca para trocar de notas sem sair do foco, e novas instalações já abrem diretamente na página Comece aqui em Modo foco. Veja os [detalhes da versão](changelog/0.88.1.md).
+
 ## [0.88.0] — 2026-12-10
 
 O topo libera mais espaço com abas ocultas, o sumário passou para tracinhos discretos à direita, o botão de copiar no código em linha ficou alinhado e o Modo foco manteve os menus principal e de aparência acessíveis. Veja os [detalhes da versão](changelog/0.88.0.md).

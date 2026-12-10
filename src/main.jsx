@@ -290,6 +290,7 @@ function Workspace({ persistence, loaded }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedText, setSelectedText] = useState({ id: null, mode: null, text: '' })
   const [focusMode, setFocusMode] = useState(false)
+  const [focusSidebarOpen, setFocusSidebarOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
   const [findIndex, setFindIndex] = useState(0)
@@ -484,8 +485,31 @@ function Workspace({ persistence, loaded }) {
       if (id !== current.current.activeId) setSplitId(id)
     },
   })
-  const sidebarVisible =
-    !focusMode && (prefs.sidebarVisible ?? !window.matchMedia('(max-width: 600px)').matches)
+  const sidebarVisible = focusMode
+    ? focusSidebarOpen
+    : (prefs.sidebarVisible ?? !window.matchMedia('(max-width: 600px)').matches)
+  useEffect(() => {
+    if (!focusMode) setFocusSidebarOpen(false)
+  }, [focusMode])
+  useEffect(() => {
+    if (typeof window === 'undefined' || navigator.webdriver) return
+    try {
+      if (localStorage.getItem('sloth:onboarding-seen')) return
+      localStorage.setItem('sloth:onboarding-seen', '1')
+    } catch {
+      return
+    }
+    const onlyEmptyDraft =
+      data.notes.length === 1 &&
+      data.notes[0].body
+        .split('\n')
+        .slice(1)
+        .every((line) => !line.trim())
+    if (onlyEmptyDraft) {
+      setReleaseDoc('guide:tutorial')
+      setFocusMode(true)
+    }
+  }, [])
   const images = useMemo(() => libraryImages(data, diskImages), [data, diskImages])
   const openTasks = useMemo(
     () =>
@@ -2280,7 +2304,10 @@ function Workspace({ persistence, loaded }) {
       }, false),
     sidebar: () =>
       runMenu(
-        () => updatePrefs({ sidebarVisible: !sidebarVisible }),
+        () =>
+          focusMode
+            ? setFocusSidebarOpen((value) => !value)
+            : updatePrefs({ sidebarVisible: !sidebarVisible }),
         menuOpen || commandsOpen || settingsOpen,
       ),
     tabs: () => runMenu(() => updatePrefs({ tabsVisible: !prefs.tabsVisible })),
@@ -2532,7 +2559,11 @@ function Workspace({ persistence, loaded }) {
           keys={shortcutKeys('sidebar')}
           aria-expanded={sidebarVisible}
           aria-controls="notes-sidebar"
-          onClick={() => updatePrefs({ sidebarVisible: !sidebarVisible })}
+          onClick={() =>
+            focusMode
+              ? setFocusSidebarOpen((value) => !value)
+              : updatePrefs({ sidebarVisible: !sidebarVisible })
+          }
         >
           <PanelLeft size={16} aria-hidden="true" />
         </ShortcutButton>
@@ -2717,6 +2748,7 @@ function Workspace({ persistence, loaded }) {
                       setReleaseDoc(null)
                       setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
                       setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+                      if (focusMode) setFocusSidebarOpen(false)
                       if (id === splitId && active) setSplitId(active.id)
                       previewNote(id)
                     }}
