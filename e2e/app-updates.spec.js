@@ -5,6 +5,7 @@ import { newDocument } from '../src/storage.js'
 async function native(page, options = {}) {
   await page.addInitScript(
     ({ document, options }) => {
+      if (options.tabsHidden) document.preferences.tabsVisible = false
       window.nativeDocument = document
       window.updateCalls = []
       window.updateOptions = options
@@ -403,12 +404,32 @@ test('clicking update triggers a non-blocking prismatic wave and cleans up after
   await native(page, { holdDownload: true })
   await page.goto('/')
   await download(page).click()
-  await expect(page.locator('html')).toHaveAttribute('data-update-wave', 'download')
+  await expect(page.locator('html')).toHaveAttribute('data-update-wave', 'download-inward')
   await expect(page.locator('.update-wave-refract')).toHaveCSS('pointer-events', 'none')
   // User can keep interacting while the wave runs.
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
   await page.locator('textarea').fill('# Onda ativa\n\nEditando normalmente.')
-  await expect(page.locator('html')).not.toHaveAttribute('data-update-wave', { timeout: 3000 })
+  await expect(page.locator('html')).not.toHaveAttribute('data-update-wave', { timeout: 6500 })
   await page.evaluate(() => window.finishDownload())
   await expect(install(page)).toBeEnabled()
+})
+
+
+test('note actions remain clickable with hidden tabs and in focus mode', async ({ page }) => {
+  await native(page, { current: true, tabsHidden: true })
+  await page.goto('/')
+  await expect(page.locator('.app')).toHaveAttribute('data-tabs-hidden', '')
+  const actions = page.getByRole('button', { name: 'Ações da nota', exact: true })
+  await actions.click()
+  await expect(actions).toHaveAttribute('aria-expanded', 'true')
+  await actions.click()
+
+  await page.getByRole('button', { name: 'Aparência', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: /Modo foco/ }).click()
+  const library = page.locator('.sidebar-toggle')
+  await library.click()
+  await expect(library).toHaveAttribute('aria-expanded', 'true')
+  await actions.click()
+  await expect(actions).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.app')).toHaveClass(/focus-mode/)
 })

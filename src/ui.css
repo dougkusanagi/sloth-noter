@@ -522,7 +522,7 @@ html:has(
 }
 .app[data-tabs-hidden]:not(.focus-mode) .note-header {
   height: 28px;
-  margin-top: 8px;
+  margin-top: 42px;
 }
 .app[data-tabs-hidden]:not(.focus-mode) .reading {
   padding-top: 14px;
@@ -3825,7 +3825,7 @@ html:has(
     rgba(255, 102, 58, 0.52) 77%,
     transparent 86%
   );
-  animation: update-wave-expand 2600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: update-wave-expand var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
 }
 .update-wave-fallback::after {
   background: radial-gradient(
@@ -3836,13 +3836,17 @@ html:has(
     rgba(196, 86, 255, 0.32) 79%,
     transparent 88%
   );
-  animation: update-wave-expand 2600ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+  animation: update-wave-expand var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
+  animation-duration: calc(var(--wave-duration) * 0.84);
+  animation-delay: calc(var(--wave-duration) * 0.16);
 }
 .update-wave-fallback.update-wave-inward::before {
-  animation: update-wave-converge 2400ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: update-wave-converge var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
 }
 .update-wave-fallback.update-wave-inward::after {
-  animation: update-wave-converge 2400ms cubic-bezier(0.65, 0, 0.35, 1) 240ms forwards;
+  animation: update-wave-converge var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
+  animation-duration: calc(var(--wave-duration) * 0.84);
+  animation-delay: calc(var(--wave-duration) * 0.16);
 }
 @keyframes update-wave-expand {
   0% {

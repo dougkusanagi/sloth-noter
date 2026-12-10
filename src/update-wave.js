@@ -23,19 +23,14 @@ const FRAGMENT_SHADER = `
   uniform vec2 u_origin;
   uniform float u_time;
   uniform float u_duration;
+  uniform float u_maxRadius;
   uniform float u_mode; // 0.0 = download/available, 1.0 = install
   uniform float u_direction; // 0.0 = outward (button -> edges), 1.0 = inward (edges -> button)
   uniform float u_dark; // 0.0 = light theme, 1.0 = dark theme
 
-  float easeOutQuart(float x) {
-    float inv = 1.0 - x;
-    return 1.0 - inv * inv * inv * inv;
-  }
-
-  float easeInOutCubic(float x) {
-    return x < 0.5
-      ? 4.0 * x * x * x
-      : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
+  float waveTravel(float t) {
+    float progress = mix(t, smoothstep(0.0, 1.0, t), 0.35);
+    return mix(progress, 1.0 - progress, u_direction);
   }
 
   float ring(float dist, float radius, float width) {
@@ -59,8 +54,8 @@ const FRAGMENT_SHADER = `
     float angle = atan(fragPx.y - u_origin.y, fragPx.x - u_origin.x);
 
     float t = clamp(u_time / u_duration, 0.0, 1.0);
-    float travel = mix(easeOutQuart(t), 1.0 - easeInOutCubic(t), u_direction);
-    float maxRadius = 1.42;
+    float travel = waveTravel(t);
+    float maxRadius = u_maxRadius;
 
     // Gentle organic caustic ripple along the wave crest.
     float caustic =
@@ -79,10 +74,10 @@ const FRAGMENT_SHADER = `
 
     // Secondary colorful echo wave trailing behind the primary crest.
     float t2 = clamp((t - 0.16) / 0.84, 0.0, 1.0);
-    float travel2 = mix(easeOutQuart(t2), 1.0 - easeInOutCubic(t2), u_direction);
+    float travel2 = waveTravel(t2);
     float r2 = travel2 * (maxRadius * 0.94) - caustic * 0.7;
     float w2 = mix(0.030, 0.078, sin(t2 * 3.14159));
-    float echoMask = step(0.16, t) * (1.0 - t2 * 0.85);
+    float echoMask = smoothstep(0.16, 0.24, t) * (1.0 - t2 * 0.85);
     float echo = ring(normDist, r2, w2) * echoMask * 0.68;
 
     // Rotating angular spectrum so the wave shimmers richly around the entire ring.
@@ -111,7 +106,7 @@ const FRAGMENT_SHADER = `
     float edgePulse = border * sin(edgeTime * 3.14159) * 0.42;
     vec3 edgeColor = prismPalette(hueBase + 0.55) * edgePulse;
 
-    float envelope = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.76, 1.0, t));
+    float envelope = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.84, 1.0, t));
     vec3 color = (primaryColor + echoColor + vec3(1.0, 0.98, 0.95) * specular + originColor * originGlow) * envelope + edgeColor;
 
     float intensity = mix(0.84, 0.98, u_dark) * (1.0 + u_mode * 0.10);
@@ -191,7 +186,7 @@ export function triggerUpdateWave({ x, y, variant = 'download', direction } = {}
   const height = window.innerHeight || 800
   const originX = typeof x === 'number' && Number.isFinite(x) ? x : width - 80
   const originY = typeof y === 'number' && Number.isFinite(y) ? y : 24
-  const duration = variant === 'install' ? 2600 : 2400
+  const duration = variant === 'install' ? 5600 : 5200
   const dark = isDarkTheme()
 
   document.documentElement.dataset.updateWave = `${variant}-${resolvedDirection}`
@@ -250,7 +245,7 @@ export function triggerUpdateWave({ x, y, variant = 'download', direction } = {}
   const maxRadiusPx = Math.hypot(
     Math.max(originX, width - originX),
     Math.max(originY, height - originY),
-  )
+  ) * 1.08
 
   if (gl && program) {
     document.body.appendChild(canvas)
@@ -272,6 +267,7 @@ export function triggerUpdateWave({ x, y, variant = 'download', direction } = {}
     const uOrigin = gl.getUniformLocation(program, 'u_origin')
     const uTime = gl.getUniformLocation(program, 'u_time')
     const uDuration = gl.getUniformLocation(program, 'u_duration')
+    const uMaxRadius = gl.getUniformLocation(program, 'u_maxRadius')
     const uMode = gl.getUniformLocation(program, 'u_mode')
     const uDirection = gl.getUniformLocation(program, 'u_direction')
     const uDark = gl.getUniformLocation(program, 'u_dark')
@@ -279,6 +275,7 @@ export function triggerUpdateWave({ x, y, variant = 'download', direction } = {}
     gl.uniform2f(uRes, canvas.width, canvas.height)
     gl.uniform2f(uOrigin, originX * dpr, originY * dpr)
     gl.uniform1f(uDuration, duration / 1000)
+    gl.uniform1f(uMaxRadius, maxRadiusPx / Math.max(width, height))
     gl.uniform1f(uMode, variant === 'install' ? 1 : 0)
     gl.uniform1f(uDirection, isInward ? 1 : 0)
     gl.uniform1f(uDark, dark ? 1 : 0)
@@ -288,13 +285,9 @@ export function triggerUpdateWave({ x, y, variant = 'download', direction } = {}
       if (finished) return
       const elapsed = now - start
       const progress = Math.min(1, elapsed / duration)
-      const easeOut = 1 - Math.pow(1 - progress, 4)
-      const easeInOut =
-        progress < 0.5
-          ? 4 * progress * progress * progress
-          : 1 - Math.pow(-2 * progress + 2, 3) / 2
-      const travel = isInward ? 1 - easeInOut : easeOut
-      const radiusPx = travel * maxRadiusPx * 1.12
+      const eased = progress * progress * (3 - 2 * progress)
+      const travel = progress + (eased - progress) * 0.35
+      const radiusPx = (isInward ? 1 - travel : travel) * maxRadiusPx
       const bandPx = 44 + Math.sin(progress * Math.PI) * 105
       const refractAlpha = Math.sin(progress * Math.PI) * 0.92
 
@@ -324,6 +317,7 @@ export function triggerUpdateWave({ x, y, variant = 'download', direction } = {}
     fallbackEl.style.setProperty('--wave-x', `${originX}px`)
     fallbackEl.style.setProperty('--wave-y', `${originY}px`)
     fallbackEl.style.setProperty('--wave-max', `${Math.round(maxRadiusPx * 1.15)}px`)
+    fallbackEl.style.setProperty('--wave-duration', `${duration}ms`)
     document.body.appendChild(fallbackEl)
     refract.classList.add('is-fallback')
     safetyTimer = setTimeout(cleanup, duration)
