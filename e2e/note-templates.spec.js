@@ -138,7 +138,7 @@ test('the Tasks template creates a task note open in Board mode', async ({ page 
     'Fazer',
     'Fazendo',
     'Esperando',
-    'Feito',
+    'Concluído',
   ])
 })
 

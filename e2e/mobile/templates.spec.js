@@ -93,18 +93,14 @@ test('template starters stay inside the scrollable area and never overlap the fo
 
   await expect(starters).toBeVisible()
   await expect(formatBar).toBeVisible()
-  await expect(saveFooter).toBeVisible()
+  await expect(saveFooter).toHaveAttribute('data-idle', '')
 
   const position = await starters.evaluate((el) => getComputedStyle(el).position)
   expect(position).toBe('static')
 
-  const [contentBox, barBox, footerBox] = await Promise.all([
-    content.boundingBox(),
-    formatBar.boundingBox(),
-    saveFooter.boundingBox(),
-  ])
+  const [contentBox, barBox] = await Promise.all([content.boundingBox(), formatBar.boundingBox()])
   expect(contentBox.y + contentBox.height).toBeLessThanOrEqual(barBox.y + 1)
-  expect(barBox.y + barBox.height).toBeLessThanOrEqual(footerBox.y + 1)
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(844)
 
   // Verify the formatting bar sits on top (not overlapped by template starters).
   const hitAtBar = await page.evaluate(

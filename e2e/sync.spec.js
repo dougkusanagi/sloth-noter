@@ -147,7 +147,8 @@ test('first device creates an account and a second device signs in with e-mail a
   await expect(dialog.getByText('Nenhuma nota é apagada nesta etapa.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Sincronizar', exact: true }).click()
   await expect(dialog.getByRole('status')).toContainText('Sincronizado às')
-  await expect(dialog.getByText('Ana · ana@example.com')).toBeVisible()
+  await expect(dialog.getByText('Ana', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('ana@example.com', { exact: true })).toBeVisible()
   if (process.env.CAPTURE_UI) await dialog.screenshot({ path: '/tmp/sloth-sync-done.png' })
 
   // Second device: a wrong password is refused; the right one shows the preview.
@@ -243,7 +244,8 @@ test('an old access-key connection moves to an account', async ({ browser }) => 
   await dialog.getByRole('button', { name: 'Sincronizar', exact: true }).click()
   await expect(dialog.getByRole('status')).toContainText('Sincronizado às')
   await expect(dialog.getByText('Conexão antiga')).toHaveCount(0)
-  await expect(dialog.getByText('Ana · ana@example.com')).toBeVisible()
+  await expect(dialog.getByText('Ana', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('ana@example.com', { exact: true })).toBeVisible()
   await context.close()
 })
 
@@ -306,10 +308,12 @@ async function openMobileSettings(phone) {
   await phone.bringToFront()
   await phone.getByRole('button', { name: 'Mais opções' }).tap()
   await phone.getByRole('button', { name: 'Configurações' }).tap()
+  await phone.getByRole('button', { name: /^Conta e sincronização/ }).tap()
   await expect(phone.getByRole('heading', { name: 'Conta e sincronização' })).toBeVisible()
 }
 
 async function closeMobileSettings(phone) {
+  await phone.getByRole('button', { name: 'Voltar' }).tap()
   await phone.getByRole('button', { name: 'Voltar' }).tap()
   const sheet = phone.getByRole('dialog', { name: 'Mais opções' })
   if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Fechar' }).tap()
@@ -448,25 +452,29 @@ test('desktop and mobile sync edits both ways, conflicts, trash, restore, deleti
   await expect(desktop.locator('.cm-content')).toContainText('Linha 1 desktop')
   await expect(desktop.locator('.cm-content')).toContainText('Linha 3 celular')
 
-  // 2. Conflict: both edit the same line before syncing; both versions survive.
+  // 2. Keep both edits offline until both devices diverge from the same revision.
+  offline = true
   await setDesktopNoteBody(desktop, '# Projeto\n\nLinha 1 desktop\nLinha 2 PC\nLinha 3 celular')
-  await desktopSyncNow(desktop)
 
   await phone.locator('[data-note-id="shared"]').tap()
   await phone.getByRole('button', { name: 'Editar' }).tap()
   await setMobileNoteBody(phone, '# Projeto\n\nLinha 1 desktop\nLinha 2 celular\nLinha 3 celular')
   await phone.getByRole('button', { name: 'Pronto' }).tap()
   await phone.getByRole('button', { name: 'Voltar' }).tap()
-  await mobileSyncNow(phone, /conflito/i)
+  offline = false
+  await desktopSyncNow(desktop)
+  await mobileSyncNow(phone)
 
   await phone.locator('[data-note-id="shared"]').tap()
-  await expect(phone.getByText(/Conflito de sincronização/).first()).toBeVisible()
-  await expect(phone.getByText('Linha 2 celular')).toBeVisible()
-  await expect(phone.getByText('Linha 2 PC')).toBeVisible()
+  await phone.getByRole('button', { name: 'Revisar diferenças' }).tap()
+  await expect(phone.getByText('Linha 2 celular', { exact: true })).toBeVisible()
+  await expect(phone.getByText('Linha 2 PC', { exact: true })).toBeVisible()
+  await phone.getByRole('button', { name: 'Ambas', exact: true }).tap()
+  await phone.getByRole('button', { name: 'Aplicar resolução' }).tap()
   await phone.getByRole('button', { name: 'Voltar' }).tap()
+  await mobileSyncNow(phone)
 
   await desktopSyncNow(desktop)
-  await expect(desktop.locator('.cm-content')).toContainText('Conflito de sincronização')
   await expect(desktop.locator('.cm-content')).toContainText('Linha 2 celular')
   await expect(desktop.locator('.cm-content')).toContainText('Linha 2 PC')
 
@@ -482,11 +490,8 @@ test('desktop and mobile sync edits both ways, conflicts, trash, restore, deleti
   await expect(phone.locator('[data-note-id="extra"]')).toHaveCount(0)
   await phone.getByRole('button', { name: 'Mais opções' }).tap()
   await phone.getByRole('button', { name: 'Lixeira', exact: true }).tap()
-  await expect(phone.getByRole('article', { name: 'Temporaria' })).toBeVisible()
-  await phone
-    .getByRole('article', { name: 'Temporaria' })
-    .getByRole('button', { name: 'Restaurar' })
-    .tap()
+  await phone.getByRole('button', { name: /^Temporaria Excluída/ }).tap()
+  await phone.getByRole('dialog').getByRole('button', { name: 'Restaurar', exact: true }).tap()
   await expect(phone.getByText('A lixeira está vazia.')).toBeVisible()
   await phone.getByRole('button', { name: 'Voltar', exact: true }).tap()
   const moreSheet = phone.getByRole('dialog', { name: 'Mais opções' })

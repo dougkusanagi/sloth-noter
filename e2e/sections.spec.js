@@ -171,7 +171,9 @@ test('Leitura task checkboxes inside a section keep working', async ({ page }) =
   await mode(page, 'Leitura')
   await page.getByRole('checkbox', { name: 'Marcar como concluída' }).check()
   await mode(page, 'Código')
-  await expect(box(page)).toHaveValue(`# T\n\n## A\n\n- [x] item ✅ ${localToday()}`)
+  await expect(box(page)).toHaveValue(
+    `# T\n\n## A\n\n## Concluído\n\n- [x] item ✅ ${localToday()}`,
+  )
 })
 
 for (const width of [390, 1280]) {

@@ -36,8 +36,11 @@ test('Ctrl+Shift+M leva as tarefas selecionadas para outra seção', async ({ pa
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
-  // In a common note the boxes stay as they are.
-  await expect.poll(() => saved(page)).toContain('## Feito\n\n- [x] Zero\n- [ ] Um\n- [ ] Dois\n')
+  await expect
+    .poll(() => saved(page))
+    .toMatch(
+      /## Feito\n\n- \[x\] Zero\n- \[x\] Um ✅ \d{4}-\d{2}-\d{2}\n- \[x\] Dois ✅ \d{4}-\d{2}-\d{2}\n/,
+    )
   expect(await saved(page)).toContain('## Fazer\n\n- [ ] Três\n')
 })
 

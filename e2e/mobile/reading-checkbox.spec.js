@@ -17,7 +17,7 @@ test('task checkboxes stay inside the scroll area without line wrapping', async 
       ],
       openIds: ['a'],
       activeId: 'a',
-      preferences: { ...newDocument().preferences, wrapLines: false },
+      preferences: { ...newDocument().preferences, wrapLines: false, moveCompletedTasks: false },
     },
   })
   await page.goto('/?platform=mobile')

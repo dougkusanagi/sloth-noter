@@ -18,7 +18,13 @@ test.beforeEach(async ({ page }) => {
         trash: [],
         openIds: ['a'],
         activeId: 'a',
-        preferences: { tabsVisible: true, language: 'pt-BR', theme: 'dark', fontSize: 16 },
+        preferences: {
+          moveCompletedTasks: false,
+          tabsVisible: true,
+          language: 'pt-BR',
+          theme: 'dark',
+          fontSize: 16,
+        },
       }),
     )
   }, body)

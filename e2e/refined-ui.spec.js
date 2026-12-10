@@ -16,6 +16,7 @@ const TODO = `# À Fazer
 
 test.beforeEach(async ({ page }) => {
   const document = newDocument()
+  document.preferences.moveCompletedTasks = false
   document.notes[0].body = TODO
   document.notes[0].name = 'À Fazer.md'
   for (const name of ['Ideias', 'Contas', 'Agenda'])

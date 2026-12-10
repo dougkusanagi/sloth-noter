@@ -40,6 +40,7 @@ test('android settings set up sync and sync again after an edit', async ({ page,
   await page.goto('/?platform=mobile')
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Conta e sincronização/ }).tap()
   await expect(page.getByRole('heading', { name: 'Conta e sincronização' })).toBeVisible()
   await page.getByText('Avançado: outro servidor').tap()
   await page.getByLabel('Endereço do servidor').fill(SERVER)
@@ -64,6 +65,7 @@ test('android settings set up sync and sync again after an edit', async ({ page,
 
   // An edit is sent about 15 seconds later.
   await page.getByRole('button', { name: 'Voltar' }).tap()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
   const sheet = page.getByRole('dialog', { name: 'Mais opções' })
   if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Fechar' }).tap()
   await page.getByRole('button', { name: 'Nova nota' }).first().tap()
@@ -110,6 +112,7 @@ test('android keeps local edits on offline failure, recovers and signs out clean
   await page.goto('/?platform=mobile')
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Conta e sincronização/ }).tap()
   await page.getByText('Avançado: outro servidor').tap()
   await page.getByLabel('Endereço do servidor').fill(SERVER)
   await page.getByLabel('Nome').fill('Ana')
@@ -123,6 +126,7 @@ test('android keeps local edits on offline failure, recovers and signs out clean
   await expect(page.getByRole('status').filter({ hasText: 'Sincronizado às' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Voltar' }).tap()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
   const sheet = page.getByRole('dialog', { name: 'Mais opções' })
   if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Fechar' }).tap()
 
@@ -134,6 +138,7 @@ test('android keeps local edits on offline failure, recovers and signs out clean
   await page.getByRole('button', { name: 'Voltar' }).tap()
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
+  await page.getByRole('button', { name: /^Conta e sincronização/ }).tap()
   await page.getByRole('button', { name: 'Sincronizar agora' }).tap()
   await expect(
     page.getByRole('status').filter({ hasText: 'Sem conexão com o servidor' }),
@@ -147,6 +152,7 @@ test('android keeps local edits on offline failure, recovers and signs out clean
   await page.getByRole('button', { name: 'Sair da conta' }).tap()
   await expect(page.getByLabel('E-mail')).toBeVisible()
   await page.getByRole('button', { name: 'Voltar' }).tap()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
   if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Fechar' }).tap()
   await expect(page.getByRole('button', { name: /^Nota offline celular/ })).toBeVisible()
 })

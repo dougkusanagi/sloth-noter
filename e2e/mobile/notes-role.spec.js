@@ -109,8 +109,8 @@ test('settings hide System role on unsupported platforms, show ROLE_NOTES toggle
   await page.goto('/?platform=mobile')
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
-  await expect(page.getByRole('heading', { name: 'Sobre' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Sistema' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Sobre/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Sistema/ })).toHaveCount(0)
 
   // With ROLE_NOTES available, Settings expose the role prompt and update when granted.
   await page.addInitScript(() => {
@@ -130,6 +130,7 @@ test('settings hide System role on unsupported platforms, show ROLE_NOTES toggle
   await page.getByRole('button', { name: 'Mais opções' }).tap()
   await page.getByRole('button', { name: 'Configurações' }).tap()
 
+  await page.getByRole('button', { name: /^Sistema/ }).tap()
   const setRoleButton = page.getByRole('button', { name: 'Definir como app de notas padrão' })
   await expect(page.getByRole('heading', { name: 'Sistema' })).toBeVisible()
   await expect(setRoleButton).toBeVisible()
@@ -157,12 +158,11 @@ test('settings hide System role on unsupported platforms, show ROLE_NOTES toggle
   await expect(setRoleButton).toHaveCount(0)
 
   // Verify release notes 0.51.0 and its offline screenshot in Novidades.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).tap()
+  await page.getByRole('button', { name: /^Sobre/ }).tap()
   await page.getByRole('button', { name: 'Novidades' }).tap()
   await expect(page.locator('.changelog-page')).toContainText('0.51.0')
-  const details = page
-    .locator('.changelog-page h2', { hasText: 'Versão 0.51.0' })
-    .locator('xpath=following-sibling::p[1]')
-  await details.getByRole('link', { name: 'Ver detalhes →' }).tap()
+  await page.locator('.changelog-page a[href="#Sloth%20Note%200.51.0"]').tap()
   const article = page.locator('.changelog-page')
   await expect(article).toContainText('App de notas do sistema no Android 14+ (B4)')
   const image = article.locator('img[src="/changelog/mobile-app-notas-sistema.png"]')

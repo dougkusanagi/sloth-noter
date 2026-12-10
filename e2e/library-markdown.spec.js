@@ -96,8 +96,9 @@ test('live editor tasks update Markdown and imported images survive a reload', a
   await page.reload()
   await page.getByRole('radio', { name: 'Leitura', exact: true }).check({ force: true })
   const read = page.locator('.visual-editor.read-only .cm-content')
-  await expect(read.locator('.cm-image-preview')).toBeVisible()
-  await expect(read.locator('.cm-image-preview')).toHaveJSProperty('naturalWidth', 1)
+  const image = read.getByRole('img', { name: 'foto.png' })
+  await expect(image).toBeVisible()
+  await expect(image).toHaveJSProperty('naturalWidth', 1)
   await expect(read.locator('.cm-task-checkbox')).toBeChecked()
 })
 
@@ -126,7 +127,7 @@ test('long tab names are truncated, disclosed on hover, and can be closed', asyn
     true,
   )
   const close = page.locator('.tab-close')
-  await expect(close).toHaveCSS('opacity', '0')
+  await expect(close).toHaveCSS('opacity', '0.6')
   await tab.hover()
   await expect(page.getByRole('tooltip')).toContainText(`${title}.md`)
   await expect(page.getByRole('tooltip').locator('kbd')).toHaveText(['Ctrl', '1'])

@@ -17,6 +17,7 @@ test('version history can be explicitly enabled in mobile settings', async ({ pa
   await page.goto('/?platform=mobile')
   await page.getByRole('button', { name: 'Mais opções', exact: true }).tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Configurações', exact: true }).tap()
+  await page.getByRole('button', { name: /^Histórico/ }).tap()
   const toggle = page.locator('#settings-history')
   await expect(toggle).toBeVisible()
   await expect(toggle).not.toBeChecked()

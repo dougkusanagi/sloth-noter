@@ -57,7 +57,7 @@ for (const width of [1280, 390]) {
 
 test('the heading collapses the rows', async ({ page }) => {
   await open(page)
-  const heading = panel(page).getByRole('button', { name: 'Propriedades' })
+  const heading = panel(page).getByRole('button', { name: 'Propriedades', exact: true })
   await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'false')
   await expect(panel(page).getByRole('textbox', { name: 'Valor de responsavel' })).toHaveCount(0)
