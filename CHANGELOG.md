@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.0] — 2026-12-10
+
+O topo libera mais espaço com abas ocultas, o sumário passou para tracinhos discretos à direita, o botão de copiar no código em linha ficou alinhado e o Modo foco manteve os menus principal e de aparência acessíveis. Veja os [detalhes da versão](changelog/0.88.0.md).
+
 ## [0.87.1] — 2026-12-10
 
 O vídeo de demonstração legendado agora aparece diretamente na página Comece aqui da documentação embutida, funcionando offline no desktop e no Android. Veja os [detalhes da versão](changelog/0.87.1.md).

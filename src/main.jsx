@@ -2448,6 +2448,7 @@ function Workspace({ persistence, loaded }) {
       className={focusMode ? 'app focus-mode' : 'app'}
       data-scroll-panel={adminActive || changelogActive || releaseDoc ? '' : undefined}
       data-native-window={persistence.invoke ? (mac ? 'mac' : 'other') : undefined}
+      data-tabs-hidden={!prefs.tabsVisible ? '' : undefined}
       style={{
         '--editor-size': `${prefs.fontSize}px`,
         '--content-width': prefs.documentWidth === 'full' ? '100%' : `${contentWidth(prefs)}px`,
@@ -2508,7 +2509,7 @@ function Workspace({ persistence, loaded }) {
               }
             }}
           >
-            <Menu size={18} aria-hidden="true" />
+            <Menu size={16} aria-hidden="true" />
           </ShortcutButton>
           {menuOpen && (
             <MainMenu
@@ -2555,7 +2556,12 @@ function Workspace({ persistence, loaded }) {
           focusMode={focusMode}
           onToggleFocus={active ? toggleFocusMode : null}
         />
-        {persistence.invoke && !mac && <WindowControls />}
+        {persistence.invoke && !mac && (
+          <>
+            <span className="header-window-divider" aria-hidden="true" />
+            <WindowControls />
+          </>
+        )}
         <input
           ref={importInput}
           type="file"

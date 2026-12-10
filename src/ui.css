@@ -486,6 +486,47 @@ html:has(
 :root[data-theme='dark'] .app-header {
   box-shadow: 0 1px 0 rgb(255 255 255 / 3%) inset;
 }
+.header-window-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  flex: none;
+  background: var(--line);
+}
+.window-controls .window-close:hover {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+/* When tabs are hidden, let the header float cleanly over the canvas to reclaim vertical reading space. */
+.app[data-tabs-hidden]:not(.focus-mode) {
+  position: relative;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .app-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 42px;
+  border-bottom: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .app-header > * {
+  pointer-events: auto;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .notes-sidebar {
+  padding-top: 42px;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .note-header {
+  height: 28px;
+  margin-top: 8px;
+}
+.app[data-tabs-hidden]:not(.focus-mode) .reading {
+  padding-top: 14px;
+}
 .main-menu-wrap,
 .display-menu-wrap {
   position: relative;
@@ -2949,22 +2990,42 @@ html:has(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--ink);
-  background: var(--paper);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--edge-strong);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--control);
+  box-shadow: var(--bevel), var(--lift);
   cursor: pointer;
+  transition:
+    color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    opacity var(--fast) var(--ease);
+}
+.copy-inline-code svg {
+  width: 12px;
+  height: 12px;
 }
 .inline-code-wrap .copy-inline-code {
   position: absolute;
-  right: 0;
-  top: -20px;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 2;
   opacity: 0;
   pointer-events: none;
+}
+.inline-code-wrap .copy-inline-code::before,
+.cm-copy-inline-code::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: -4px;
+  bottom: -4px;
+  width: 8px;
 }
 .inline-code-wrap:hover .copy-inline-code,
 .inline-code-wrap:focus-within .copy-inline-code {
@@ -2974,10 +3035,13 @@ html:has(
 .cm-copy-inline-code {
   position: fixed;
   z-index: 40;
+  transform: translateY(-50%);
   pointer-events: auto;
 }
 .copy-inline-code:hover {
-  color: var(--accent);
+  color: var(--ink);
+  background: var(--control-hover);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--edge-strong));
 }
 .copy-inline-code:focus-visible {
   outline: 2px solid var(--accent);
@@ -3075,7 +3139,6 @@ html:has(
   opacity: 0.45;
   cursor: default;
 }
-.focus-mode .app-header,
 .focus-mode .document-info,
 .focus-mode .format-toolbar,
 .focus-mode .insert-trigger,
@@ -3089,6 +3152,44 @@ html:has(
 .focus-mode .cm-drag-handle,
 .focus-mode .cm-rails {
   display: none;
+}
+/* Focus mode keeps the main menu and appearance menu floating discreetly at the top so users
+   can always reach app actions and toggle focus mode off without leaving the keyboard or mouse. */
+.focus-mode .app-header {
+  display: flex;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+.focus-mode .app-header > :not(.main-menu-wrap):not(.display-menu-wrap):not(.window-controls):not(.header-window-divider):not(.window-drag-space):not(.window-drag-handle) {
+  display: none;
+}
+.focus-mode .app-header > .main-menu-wrap,
+.focus-mode .app-header > .display-menu-wrap,
+.focus-mode .app-header > .window-controls,
+.focus-mode .app-header > .window-drag-space,
+.focus-mode .app-header > .window-drag-handle {
+  pointer-events: auto;
+}
+.focus-mode .app-header > .window-drag-space {
+  flex: 1;
+}
+.focus-mode .app-header > .main-menu-wrap,
+.focus-mode .app-header > .display-menu-wrap {
+  opacity: 0.5;
+  transition: opacity var(--fast) var(--ease);
+}
+.focus-mode .app-header > .main-menu-wrap:hover,
+.focus-mode .app-header > .main-menu-wrap:focus-within,
+.focus-mode .app-header > .display-menu-wrap:hover,
+.focus-mode .app-header > .display-menu-wrap:focus-within {
+  opacity: 1;
 }
 .focus-mode .visual-editor,
 .focus-mode .visual-editor .cm-editor,
@@ -3160,35 +3261,20 @@ html:has(
   padding-top: 64px;
 }
 
-/* Focus removes editor chrome, while native window actions stay available. */
-.focus-mode[data-native-window] .app-header {
-  display: flex;
-  position: fixed;
-  inset: 0 0 auto;
-  height: 40px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  pointer-events: none;
+/* Position the hover focus-exit pill beside the floating appearance menu and native window controls. */
+.focus-mode .focus-exit-region {
+  right: 52px;
+  max-width: calc(100% - 52px);
 }
-.focus-mode[data-native-window] .app-header > :not(.window-controls):not(.window-drag-space) {
-  display: none;
-}
-.focus-mode[data-native-window] .app-header > .window-controls,
-.focus-mode[data-native-window] .app-header > .window-drag-space {
-  pointer-events: auto;
-}
-.focus-mode[data-native-window] .app-header > .window-drag-space {
-  flex: 1;
+.focus-mode .focus-exit {
+  right: 56px;
 }
 .focus-mode[data-native-window='other'] .focus-exit-region {
-  right: 128px;
-  max-width: calc(100% - 128px);
+  right: 176px;
+  max-width: calc(100% - 176px);
 }
 .focus-mode[data-native-window='other'] .focus-exit {
-  right: 144px;
+  right: 184px;
 }
 .section-checklist {
   display: inline-flex;
