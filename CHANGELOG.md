@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.11] — 2026-12-11
+
+O Sloth Note oferece uma forma de reabrir as notas ou fechar o aplicativo quando a interface para de responder no Linux. O acesso aos arquivos roda em segundo plano para manter a janela utilizável. Veja os [detalhes da versão](changelog/0.88.11.md).
+
 ## [0.88.10] — 2026-12-11
 
 Corrigimos o clique no botão **Ações da nota** no Modo foco quando a nota rola para baixo da barra flutuante do cabeçalho: a faixa invisível de arrasto da janela agora deixa os cliques passarem. Veja os [detalhes da versão](changelog/0.88.10.md).

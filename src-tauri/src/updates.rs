@@ -147,6 +147,17 @@ fn relaunch_linux_appimage(
         .map_err(|error| format!("Failed to relaunch updated AppImage: {error}"))
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) fn restart_after_failure(app: &AppHandle) -> Result<(), String> {
+    if let Some(appimage) = &app.env().appimage {
+        relaunch_linux_appimage(appimage, std::process::id())?;
+        app.exit(0);
+    } else {
+        app.request_restart();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn update_restart(app: AppHandle) -> Result<(), String> {
     if update_environment(app.clone()) != UpdateEnvironment::Standalone {

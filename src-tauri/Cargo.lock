@@ -3900,7 +3900,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sloth-note"
-version = "0.88.10"
+version = "0.88.11"
 dependencies = [
  "arboard",
  "flate2",
@@ -3917,6 +3917,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "webkit2gtk",
 ]
 
 [[package]]

@@ -74,6 +74,29 @@ test('a failed close save keeps the window open and allows a successful retry', 
   cleanup()
 })
 
+test('repeated close requests do not discard edits while a save is still pending', async () => {
+  const app = host()
+  let finish
+  const cleanup = await protectPendingSaves(
+    {
+      whenIdle: () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    },
+    true,
+    app.target,
+    app.loadWindow,
+  )
+  const closing = app.close()
+  await app.close()
+  assert.equal(app.destroyed(), 0)
+  finish(null)
+  await closing
+  assert.equal(app.destroyed(), 1)
+  cleanup()
+})
+
 test('switching apps flushes pending edits and cleanup removes the listeners', async () => {
   const app = host()
   const calls = []
