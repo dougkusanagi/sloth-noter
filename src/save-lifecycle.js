@@ -24,11 +24,8 @@ export async function protectPendingSaves(
       const appWindow = (await loadWindow()).getCurrentWindow()
       let closing = false
       unlisten = await appWindow.onCloseRequested(async (event) => {
-        if (closing) {
-          await appWindow.destroy()
-          return
-        }
         event.preventDefault()
+        if (closing) return
         closing = true
         let timer
         try {

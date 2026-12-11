@@ -32,6 +32,8 @@ Um bloco de notas com Markdown para escrever, organizar ideias e fechar a janela
 
 O aplicativo desktop usa **Tauri 2**. O fluxo de release prepara instaladores para **Windows** (`.exe`, NSIS) e **Linux** (`.AppImage`). Consulte as [releases do projeto](https://github.com/dougkusanagi/sloth-noter/releases) para os artefatos publicados. As atualizações usam pacotes assinados pelo projeto. No desktop instalado, o app verifica releases estáveis ao iniciar e a cada 30 minutos enquanto estiver aberto, inclusive com a janela minimizada. Quando há versão nova, o botão **Atualizar** aparece na barra superior: ele baixa e verifica o pacote dentro do app; depois, **Instalar e reiniciar** salva as notas pendentes e aplica a versão. Use **Configurações → Sobre → Verificar atualizações** ou **menu principal → Verificar atualizações** para consultar novamente; sem conexão, o editor continua funcionando offline. A versão 0.17.0 trocou a chave de assinatura ([ADR 0025](docs/adr/0025-nova-chave-do-atualizador.md)): instalações anteriores precisam instalá-la manualmente uma vez. A assinatura do updater não substitui a assinatura de código reconhecida pelo Windows.
 
+No Linux, se a interface for interrompida, uma janela do sistema permite **Reabrir notas** ou **Fechar aplicativo**. Se a janela parar de responder, use o botão de fechar da barra do sistema ou **Alt + F4** para abrir essas opções. Ao escolher reabrir ou fechar, você pode perder alterações que ainda estavam sendo salvas.
+
 1. Abra o app e explore a nota **Welcome**, com exemplos editáveis dos recursos de Markdown.
 2. Crie uma nota. A primeira linha com `# Título` também dá nome ao arquivo.
 3. Para trabalhar com arquivos `.md` em uma pasta sua, abra **Configurações → Dados** e escolha a pasta de notas.

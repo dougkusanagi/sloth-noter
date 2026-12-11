@@ -13,6 +13,8 @@ mod share;
 mod store;
 mod updates;
 mod vault;
+#[cfg(target_os = "linux")]
+mod webview_recovery;
 
 use serde::Serialize;
 use std::{
@@ -153,39 +155,48 @@ fn registered_path(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-fn external_read(app: AppHandle, path: String) -> Result<String, String> {
-    let source = registered_path(&app, &path)?;
-    vault::read_opened(&source)
+async fn external_read(app: AppHandle, path: String) -> Result<String, String> {
+    storage_job(move || {
+        let source = registered_path(&app, &path)?;
+        vault::read_opened(&source)
+    })
+    .await
 }
 
 #[tauri::command]
-fn external_write(
+async fn external_write(
     app: AppHandle,
     path: String,
     contents: String,
     expected: String,
 ) -> Result<(), String> {
-    let source = registered_path(&app, &path)?;
-    vault::write_external(&source, &contents, &expected)
+    storage_job(move || {
+        let source = registered_path(&app, &path)?;
+        vault::write_external(&source, &contents, &expected)
+    })
+    .await
 }
 
 /// Drops the permission to write a file once no note refers to it any more.
 #[tauri::command]
-fn external_release(app: AppHandle, path: String) -> Result<(), String> {
-    let released = std::fs::canonicalize(&path).ok();
-    let mut files = registered_files(&app)?;
-    let before = files.len();
-    files.retain(|file| file != Path::new(&path) && Some(file) != released.as_ref());
-    if files.len() == before {
-        return Ok(());
-    }
-    let paths: Vec<String> = files
-        .iter()
-        .map(|file| file.to_string_lossy().into_owned())
-        .collect();
-    let text = serde_json::to_string(&paths).map_err(|error| error.to_string())?;
-    store::write_state(&external_registry_path(&app)?, &text)
-        .map_err(|error| errors::describe(&error))
+async fn external_release(app: AppHandle, path: String) -> Result<(), String> {
+    storage_job(move || {
+        let released = std::fs::canonicalize(&path).ok();
+        let mut files = registered_files(&app)?;
+        let before = files.len();
+        files.retain(|file| file != Path::new(&path) && Some(file) != released.as_ref());
+        if files.len() == before {
+            return Ok(());
+        }
+        let paths: Vec<String> = files
+            .iter()
+            .map(|file| file.to_string_lossy().into_owned())
+            .collect();
+        let text = serde_json::to_string(&paths).map_err(|error| error.to_string())?;
+        store::write_state(&external_registry_path(&app)?, &text)
+            .map_err(|error| errors::describe(&error))
+    })
+    .await
 }
 
 #[derive(Serialize)]
@@ -198,74 +209,74 @@ struct ExternalNote {
 
 /// Opens a Markdown or text file dropped onto the window in place, keeping it registered.
 #[tauri::command]
-fn note_open_dropped(
-    app: AppHandle,
-    dropped: tauri::State<'_, DroppedFiles>,
-    path: String,
-) -> Result<ExternalNote, String> {
-    let source = dropped.take(&path)?;
-    let contents = vault::read_opened(&source)?;
-    register_file(&app, &source)?;
-    Ok(ExternalNote {
-        name: source
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        path: source.to_string_lossy().into_owned(),
-        contents,
+async fn note_open_dropped(app: AppHandle, path: String) -> Result<ExternalNote, String> {
+    storage_job(move || {
+        let source = app.state::<DroppedFiles>().take(&path)?;
+        let contents = vault::read_opened(&source)?;
+        register_file(&app, &source)?;
+        Ok(ExternalNote {
+            name: source
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            path: source.to_string_lossy().into_owned(),
+            contents,
+        })
     })
+    .await
 }
 
 #[tauri::command]
-fn take_opened_files(
-    app: AppHandle,
-    pending: tauri::State<'_, PendingOpenFiles>,
-) -> Result<Vec<OpenedNoteFile>, String> {
-    let notes_folder = configured_vault(&app)
-        .ok()
-        .flatten()
-        .and_then(|path| PathBuf::from(path).canonicalize().ok());
-    Ok(pending
-        .take()?
-        .into_iter()
-        .map(|path| {
-            let source = std::fs::canonicalize(&path).unwrap_or(path);
-            let name = source
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let same_notes_folder = source
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
-                && notes_folder
-                    .as_ref()
-                    .is_some_and(|folder| source.parent() == Some(folder.as_path()));
-            let opened = vault::read_opened(&source).and_then(|contents| {
-                if !same_notes_folder {
-                    register_file(&app, &source)?;
+async fn take_opened_files(app: AppHandle) -> Result<Vec<OpenedNoteFile>, String> {
+    storage_job(move || {
+        let notes_folder = configured_vault(&app)
+            .ok()
+            .flatten()
+            .and_then(|path| PathBuf::from(path).canonicalize().ok());
+        Ok(app
+            .state::<PendingOpenFiles>()
+            .take()?
+            .into_iter()
+            .map(|path| {
+                let source = std::fs::canonicalize(&path).unwrap_or(path);
+                let name = source
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let same_notes_folder = source
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+                    && notes_folder
+                        .as_ref()
+                        .is_some_and(|folder| source.parent() == Some(folder.as_path()));
+                let opened = vault::read_opened(&source).and_then(|contents| {
+                    if !same_notes_folder {
+                        register_file(&app, &source)?;
+                    }
+                    Ok(contents)
+                });
+                let path = source.to_string_lossy().into_owned();
+                match opened {
+                    Ok(contents) => OpenedNoteFile {
+                        name,
+                        path,
+                        contents: Some(contents),
+                        error: None,
+                        same_notes_folder,
+                    },
+                    Err(error) => OpenedNoteFile {
+                        name,
+                        path,
+                        contents: None,
+                        error: Some(error),
+                        same_notes_folder,
+                    },
                 }
-                Ok(contents)
-            });
-            let path = source.to_string_lossy().into_owned();
-            match opened {
-                Ok(contents) => OpenedNoteFile {
-                    name,
-                    path,
-                    contents: Some(contents),
-                    error: None,
-                    same_notes_folder,
-                },
-                Err(error) => OpenedNoteFile {
-                    name,
-                    path,
-                    contents: None,
-                    error: Some(error),
-                    same_notes_folder,
-                },
-            }
-        })
-        .collect())
+            })
+            .collect())
+    })
+    .await
 }
 
 #[derive(Serialize)]
@@ -291,6 +302,21 @@ async fn history_job<T: Send + 'static>(
         .await
         .map_err(|e| e.to_string())?
 }
+// These commands were serialized on the window thread. Keep storage transactions
+// serialized while allowing the window to respond during a slow disk operation.
+async fn storage_job<T: Send + 'static>(
+    job: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    static QUEUE: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
+    let turn = QUEUE.lock().await;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _turn = turn;
+        job()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn history_maintain(app: AppHandle) -> Result<(), String> {
     let root = app_data_dir(&app)?.join("history");
@@ -342,16 +368,22 @@ async fn history_clear(app: AppHandle, id: Option<String>) -> Result<(), String>
 }
 
 #[tauri::command]
-fn read_state(app: AppHandle) -> Result<Option<String>, String> {
-    let directory = app_data_dir(&app)?;
-    store::read_state(&store::state_path(&directory)).map_err(|error| errors::describe(&error))
+async fn read_state(app: AppHandle) -> Result<Option<String>, String> {
+    storage_job(move || {
+        let directory = app_data_dir(&app)?;
+        store::read_state(&store::state_path(&directory)).map_err(|error| errors::describe(&error))
+    })
+    .await
 }
 
 #[tauri::command]
-fn write_state(app: AppHandle, contents: String) -> Result<(), String> {
-    let directory = app_data_dir(&app)?;
-    store::write_state(&store::state_path(&directory), &contents)
-        .map_err(|error| errors::describe(&error))
+async fn write_state(app: AppHandle, contents: String) -> Result<(), String> {
+    storage_job(move || {
+        let directory = app_data_dir(&app)?;
+        store::write_state(&store::state_path(&directory), &contents)
+            .map_err(|error| errors::describe(&error))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -393,12 +425,15 @@ fn vault_root(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-fn vault_status(app: AppHandle) -> Result<VaultStatus, String> {
-    let path = configured_vault(&app)?;
-    let available = path
-        .as_deref()
-        .is_some_and(|path| PathBuf::from(path).is_dir());
-    Ok(VaultStatus { path, available })
+async fn vault_status(app: AppHandle) -> Result<VaultStatus, String> {
+    storage_job(move || {
+        let path = configured_vault(&app)?;
+        let available = path
+            .as_deref()
+            .is_some_and(|path| PathBuf::from(path).is_dir());
+        Ok(VaultStatus { path, available })
+    })
+    .await
 }
 
 /// Only this dialog can point the vault somewhere: the webview never supplies a path.
@@ -441,145 +476,158 @@ async fn clipboard_read() -> Result<Option<clipboard::Contents>, String> {
 }
 
 #[tauri::command]
-fn image_list(app: AppHandle) -> Result<Vec<String>, String> {
-    images::list(&image_root(&app)?)
+async fn image_list(app: AppHandle) -> Result<Vec<String>, String> {
+    storage_job(move || images::list(&image_root(&app)?)).await
 }
 #[tauri::command]
-fn image_read(app: AppHandle, name: String) -> Result<Vec<u8>, String> {
-    let path = images::image_path(&image_root(&app)?, &name)?;
-    if std::fs::metadata(&path)
-        .map_err(|e| errors::describe(&e))?
-        .len()
-        > 20 * 1024 * 1024
-    {
-        return Err("Image exceeds 20 MB".into());
-    }
-    std::fs::read(path).map_err(|e| errors::describe(&e))
-}
-#[tauri::command]
-fn image_write(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<(), String> {
-    if !name.starts_with("assets/") || bytes.len() > 20 * 1024 * 1024 {
-        return Err("Invalid image".into());
-    }
-    let root = image_root(&app)?;
-    images::image_path(&root, &name)?;
-    images::copy_files(&root, &[(name, bytes)])
-}
-#[tauri::command]
-fn image_import_drop(
-    app: AppHandle,
-    dropped: tauri::State<'_, DroppedFiles>,
-    path: String,
-) -> Result<String, String> {
-    let source = dropped.take(&path)?;
-    images::import_dropped(&image_root(&app)?, &source)
-}
-
-#[tauri::command]
-fn note_read_dropped(
-    dropped: tauri::State<'_, DroppedFiles>,
-    path: String,
-) -> Result<String, String> {
-    let source = dropped.take(&path)?;
-    vault::read_dropped(&source)
-}
-
-#[tauri::command]
-fn image_delete(app: AppHandle, name: String, force: Option<bool>) -> Result<(), String> {
-    let root = image_root(&app)?;
-    images::image_path(&root, &name)?;
-    // Protect actual image references in notes edited outside the app as well.
-    if !force.unwrap_or(false) && configured_vault(&app)?.is_some() {
-        let references: Vec<String> = vault::list(&root)
+async fn image_read(app: AppHandle, name: String) -> Result<Vec<u8>, String> {
+    storage_job(move || {
+        let path = images::image_path(&image_root(&app)?, &name)?;
+        if std::fs::metadata(&path)
             .map_err(|e| errors::describe(&e))?
-            .into_iter()
-            .filter(|note| images::references_image(&note.contents, &name))
-            .map(|note| note.name)
-            .collect();
-        if !references.is_empty() {
-            return Err(format!("[image-in-use] {}", references.join(", ")));
+            .len()
+            > 20 * 1024 * 1024
+        {
+            return Err("Image exceeds 20 MB".into());
         }
-    }
-    images::delete(&root, &name)
+        std::fs::read(path).map_err(|e| errors::describe(&e))
+    })
+    .await
+}
+#[tauri::command]
+async fn image_write(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<(), String> {
+    storage_job(move || {
+        if !name.starts_with("assets/") || bytes.len() > 20 * 1024 * 1024 {
+            return Err("Invalid image".into());
+        }
+        let root = image_root(&app)?;
+        images::image_path(&root, &name)?;
+        images::copy_files(&root, &[(name, bytes)])
+    })
+    .await
+}
+#[tauri::command]
+async fn image_import_drop(app: AppHandle, path: String) -> Result<String, String> {
+    storage_job(move || {
+        let source = app.state::<DroppedFiles>().take(&path)?;
+        images::import_dropped(&image_root(&app)?, &source)
+    })
+    .await
 }
 
 #[tauri::command]
-fn vault_activate(
-    app: AppHandle,
-    pending: tauri::State<'_, PendingVault>,
-    document: Option<String>,
-) -> Result<(), String> {
-    let mut pending = pending.0.lock().map_err(|e| e.to_string())?;
-    let target = pending.as_ref().ok_or("Choose a folder first")?;
-    if !target.is_dir() {
-        return Err("Folder is unavailable".into());
-    }
-    let mut files = Vec::new();
-    let mut auxiliary = None;
-    if let Some(contents) = document {
-        let value: serde_json::Value =
-            serde_json::from_str(&contents).map_err(|e| e.to_string())?;
-        let notes = value["notes"].as_array().ok_or("Invalid notes")?;
+async fn note_read_dropped(app: AppHandle, path: String) -> Result<String, String> {
+    storage_job(move || {
+        let source = app.state::<DroppedFiles>().take(&path)?;
+        vault::read_dropped(&source)
+    })
+    .await
+}
 
-        let mut ids = serde_json::Map::new();
-        for note in notes {
-            let name = note["name"].as_str().ok_or("Invalid note name")?;
-            if !vault::valid_name(name) {
-                return Err("Invalid note name".into());
+#[tauri::command]
+async fn image_delete(app: AppHandle, name: String, force: Option<bool>) -> Result<(), String> {
+    storage_job(move || {
+        let root = image_root(&app)?;
+        images::image_path(&root, &name)?;
+        // Protect actual image references in notes edited outside the app as well.
+        if !force.unwrap_or(false) && configured_vault(&app)?.is_some() {
+            let references: Vec<String> = vault::list(&root)
+                .map_err(|e| errors::describe(&e))?
+                .into_iter()
+                .filter(|note| images::references_image(&note.contents, &name))
+                .map(|note| note.name)
+                .collect();
+            if !references.is_empty() {
+                return Err(format!("[image-in-use] {}", references.join(", ")));
             }
-            ids.insert(name.into(), note["id"].clone());
-            files.push((
-                name.into(),
-                note["body"]
-                    .as_str()
-                    .ok_or("Invalid note body")?
-                    .as_bytes()
-                    .to_vec(),
-            ));
         }
-        let source = image_root(&app)?;
-        for name in images::list(&source)? {
-            let path = images::image_path(&source, &name)?;
-            images::image_path(target, &name)?;
-            files.push((name, std::fs::read(path).map_err(|e| errors::describe(&e))?));
+        images::delete(&root, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn vault_activate(app: AppHandle, document: Option<String>) -> Result<(), String> {
+    storage_job(move || {
+        let pending = app.state::<PendingVault>();
+        let mut pending = pending.0.lock().map_err(|e| e.to_string())?;
+        let target = pending.as_ref().ok_or("Choose a folder first")?;
+        if !target.is_dir() {
+            return Err("Folder is unavailable".into());
         }
+        let mut files = Vec::new();
+        let mut auxiliary = None;
+        if let Some(contents) = document {
+            let value: serde_json::Value =
+                serde_json::from_str(&contents).map_err(|e| e.to_string())?;
+            let notes = value["notes"].as_array().ok_or("Invalid notes")?;
 
-        let aux = serde_json::json!({ "version": 1, "assets": value["assets"], "ids": ids, "openIds": value["openIds"], "activeId": value["activeId"], "preferences": value["preferences"], "trash": value["trash"] });
-        // Preserve existing folder metadata when merging into an existing workspace.
-        let aux_path = app_data_dir(&app)?.join(vault::aux_file_name(&target.to_string_lossy()));
-        auxiliary = Some((aux_path, aux.to_string()));
-    }
-    migration::activate(
-        &app_data_dir(&app)?.join("migration.json"),
-        &vault_config_path(&app)?,
-        target,
-        &files,
-        auxiliary
-            .as_ref()
-            .map(|(path, text)| (path.as_path(), text.as_str())),
-    )?;
-    *pending = None;
-    Ok(())
+            let mut ids = serde_json::Map::new();
+            for note in notes {
+                let name = note["name"].as_str().ok_or("Invalid note name")?;
+                if !vault::valid_name(name) {
+                    return Err("Invalid note name".into());
+                }
+                ids.insert(name.into(), note["id"].clone());
+                files.push((
+                    name.into(),
+                    note["body"]
+                        .as_str()
+                        .ok_or("Invalid note body")?
+                        .as_bytes()
+                        .to_vec(),
+                ));
+            }
+            let source = image_root(&app)?;
+            for name in images::list(&source)? {
+                let path = images::image_path(&source, &name)?;
+                images::image_path(target, &name)?;
+                files.push((name, std::fs::read(path).map_err(|e| errors::describe(&e))?));
+            }
+
+            let aux = serde_json::json!({ "version": 1, "assets": value["assets"], "ids": ids, "openIds": value["openIds"], "activeId": value["activeId"], "preferences": value["preferences"], "trash": value["trash"] });
+            // Preserve existing folder metadata when merging into an existing workspace.
+            let aux_path = app_data_dir(&app)?.join(vault::aux_file_name(&target.to_string_lossy()));
+            auxiliary = Some((aux_path, aux.to_string()));
+        }
+        migration::activate(
+            &app_data_dir(&app)?.join("migration.json"),
+            &vault_config_path(&app)?,
+            target,
+            &files,
+            auxiliary
+                .as_ref()
+                .map(|(path, text)| (path.as_path(), text.as_str())),
+        )?;
+        *pending = None;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-fn vault_disconnect(app: AppHandle) -> Result<(), String> {
-    store::remove_state(&vault_config_path(&app)?).map_err(|error| errors::describe(&error))
+async fn vault_disconnect(app: AppHandle) -> Result<(), String> {
+    storage_job(move || {
+        store::remove_state(&vault_config_path(&app)?).map_err(|error| errors::describe(&error))
+    })
+    .await
 }
 
 #[tauri::command]
-fn vault_list(app: AppHandle) -> Result<Vec<vault::VaultFile>, String> {
-    vault::list(&vault_root(&app)?).map_err(|error| errors::describe(&error))
+async fn vault_list(app: AppHandle) -> Result<Vec<vault::VaultFile>, String> {
+    storage_job(move || vault::list(&vault_root(&app)?).map_err(|error| errors::describe(&error)))
+        .await
 }
 
 #[tauri::command]
-fn vault_stamps(app: AppHandle) -> Result<Vec<vault::VaultStamp>, String> {
-    vault::stamps(&vault_root(&app)?).map_err(|error| errors::describe(&error))
+async fn vault_stamps(app: AppHandle) -> Result<Vec<vault::VaultStamp>, String> {
+    storage_job(move || vault::stamps(&vault_root(&app)?).map_err(|error| errors::describe(&error)))
+        .await
 }
 
 #[tauri::command]
-fn vault_apply(app: AppHandle, op: vault::VaultOp) -> Result<(), String> {
-    vault::apply(&vault_root(&app)?, &op)
+async fn vault_apply(app: AppHandle, op: vault::VaultOp) -> Result<(), String> {
+    storage_job(move || vault::apply(&vault_root(&app)?, &op)).await
 }
 
 fn vault_aux_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -588,13 +636,20 @@ fn vault_aux_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-fn vault_read_aux(app: AppHandle) -> Result<Option<String>, String> {
-    store::read_state(&vault_aux_path(&app)?).map_err(|error| errors::describe(&error))
+async fn vault_read_aux(app: AppHandle) -> Result<Option<String>, String> {
+    storage_job(move || {
+        store::read_state(&vault_aux_path(&app)?).map_err(|error| errors::describe(&error))
+    })
+    .await
 }
 
 #[tauri::command]
-fn vault_write_aux(app: AppHandle, contents: String) -> Result<(), String> {
-    store::write_state(&vault_aux_path(&app)?, &contents).map_err(|error| errors::describe(&error))
+async fn vault_write_aux(app: AppHandle, contents: String) -> Result<(), String> {
+    storage_job(move || {
+        store::write_state(&vault_aux_path(&app)?, &contents)
+            .map_err(|error| errors::describe(&error))
+    })
+    .await
 }
 
 /// The AppImage GTK hook forces `GDK_BACKEND=x11`. On GNOME's Wayland session that
@@ -648,11 +703,17 @@ pub fn run() {
             })
             .build(),
     );
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(Mutex::<webview_recovery::Recovery>::default());
     builder
         .setup(|app| {
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                webview_recovery::watch(window)?;
+            }
             let selected = app.path().app_data_dir()?;
             std::fs::create_dir_all(&selected)?;
             let _ = history::maintain(&selected.join("history"));
@@ -661,22 +722,11 @@ pub fn run() {
         })
         .manage(PendingVault::default())
         .manage(DroppedFiles::default())
-        .manage(std::sync::Mutex::new(Option::<std::time::Instant>::None))
         .on_window_event(|window, event| {
             window.state::<DroppedFiles>().on_window_event(event);
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                let last_close = window.state::<std::sync::Mutex<Option<std::time::Instant>>>();
-                let mut guard = last_close.lock().unwrap_or_else(|e| e.into_inner());
-                let now = std::time::Instant::now();
-                if guard
-                    .map(|prev| now.duration_since(prev) < std::time::Duration::from_secs(6))
-                    .unwrap_or(false)
-                {
-                    // Second close attempt: force-close natively even if the WebView is frozen.
-                    let _ = window.destroy();
-                    std::process::exit(0);
-                }
-                *guard = Some(now);
+            #[cfg(target_os = "linux")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                webview_recovery::close_requested(window, api);
             }
         })
         .plugin(tauri_plugin_dialog::init())
