@@ -3178,12 +3178,15 @@ html:has(
 .focus-mode .app-header > .sidebar-toggle,
 .focus-mode .app-header > .display-menu-wrap,
 .focus-mode .app-header > .window-controls,
-.focus-mode .app-header > .window-drag-space,
 .focus-mode .app-header > .window-drag-handle {
   pointer-events: auto;
 }
+/* The drag strip stays click-through: when the note scrolls under the floating
+   header, the window drag area must not swallow clicks on the note menu. The
+   10px handle at the top still drags the window. */
 .focus-mode .app-header > .window-drag-space {
   flex: 1;
+  pointer-events: none;
 }
 .focus-mode .app-header > .main-menu-wrap,
 .focus-mode .app-header > .sidebar-toggle,

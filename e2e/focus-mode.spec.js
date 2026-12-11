@@ -35,7 +35,10 @@ for (const mode of ['Padrão', 'Código', 'Leitura']) {
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await toggle.click()
     await expect(page.locator('.app')).toHaveClass('app focus-mode')
-    await expect(page.locator('.app-header')).toBeHidden()
+    // Focus mode keeps a floating header with the main menu, library toggle and
+    // appearance menu (since 0.88.1), instead of hiding it completely.
+    await expect(page.locator('.app-header')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Menu principal', exact: true })).toBeVisible()
     await expect(page.locator('.document-info')).toBeHidden()
     await expect(page.locator('.notes-sidebar')).toHaveCount(0)
     await expect(

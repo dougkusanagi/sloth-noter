@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.88.10] — 2026-12-11
+
+Corrigimos o clique no botão **Ações da nota** no Modo foco quando a nota rola para baixo da barra flutuante do cabeçalho: a faixa invisível de arrasto da janela agora deixa os cliques passarem. Veja os [detalhes da versão](changelog/0.88.10.md).
+
 ## [0.88.9] — 2026-12-10
 
 A onda colorida da atualização atravessa a janela com mais calma. O menu **Ações da nota** pode ser aberto com as abas ocultas. Veja os [detalhes da versão](changelog/0.88.9.md).

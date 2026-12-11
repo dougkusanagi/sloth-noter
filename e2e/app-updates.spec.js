@@ -414,12 +414,25 @@ test('clicking update triggers a non-blocking prismatic wave and cleans up after
   await expect(install(page)).toBeEnabled()
 })
 
-
 test('note actions remain clickable with hidden tabs and in focus mode', async ({ page }) => {
   await native(page, { current: true, tabsHidden: true })
   await page.goto('/')
   await expect(page.locator('.app')).toHaveAttribute('data-tabs-hidden', '')
   const actions = page.getByRole('button', { name: 'Ações da nota', exact: true })
+  await actions.click()
+  await expect(actions).toHaveAttribute('aria-expanded', 'true')
+  await actions.click()
+
+  // Content taller than the viewport so the page can scroll under the floating header.
+  // Click near the corner: the empty-note template starters occupy the middle.
+  await page.locator('.cm-content').click({ position: { x: 12, y: 12 } })
+  await page.keyboard.type(
+    Array.from({ length: 30 }, (_, line) => `Linha ${line + 1} para rolar a nota.`).join('\n'),
+  )
+
+  // With hidden tabs the header floats with the page, so the note menu keeps its space.
+  await page.evaluate(() => window.scrollTo(0, 40))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   await actions.click()
   await expect(actions).toHaveAttribute('aria-expanded', 'true')
   await actions.click()
@@ -432,4 +445,16 @@ test('note actions remain clickable with hidden tabs and in focus mode', async (
   await actions.click()
   await expect(actions).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('.app')).toHaveClass(/focus-mode/)
+
+  // The fixed drag band must not swallow clicks once the note scrolls under it.
+  // Click by coordinates so Playwright does not scroll the button into view.
+  await actions.click()
+  await page.evaluate(() => window.scrollTo(0, 40))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  const { x, y } = await actions.evaluate((button) => {
+    const rect = button.getBoundingClientRect()
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  })
+  await page.mouse.click(x, y)
+  await expect(actions).toHaveAttribute('aria-expanded', 'true')
 })
