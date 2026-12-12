@@ -74,6 +74,29 @@ test('a failed close save keeps the window open and allows a successful retry', 
   cleanup()
 })
 
+test('only a successful flush clears the recovery marker', async () => {
+  const app = host()
+  let failure = 'blocked',
+    marked = true
+  const cleanup = await protectPendingSaves(
+    { whenIdle: async () => failure },
+    true,
+    app.target,
+    app.loadWindow,
+    {
+      onSavedClose: () => {
+        marked = false
+      },
+    },
+  )
+  await app.close()
+  assert.equal(marked, true)
+  failure = null
+  await app.close()
+  assert.equal(marked, false)
+  cleanup()
+})
+
 test('switching apps flushes pending edits and cleanup removes the listeners', async () => {
   const app = host()
   const calls = []

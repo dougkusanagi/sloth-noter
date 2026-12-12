@@ -249,6 +249,17 @@ export function NoteList({
             </span>
           )}
         </button>
+        {onTrashNote && (
+          <button
+            type="button"
+            className="library-remove"
+            title={t('menu.trashMove')}
+            aria-label={t('desk.trash', { name: displayName(note.name) })}
+            onClick={() => onTrashNote(note.id)}
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
       </div>
     )
   }

@@ -66,9 +66,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             $changelog = "changelog/$version.md"
             if (Test-Path $changelog) {
-              gh release create $env:RELEASE_TAG --title "Sloth Note $env:RELEASE_TAG" --notes-file $changelog
+              gh release create $env:RELEASE_TAG --latest=false --title "Sloth Note $env:RELEASE_TAG" --notes-file $changelog
             } else {
-              gh release create $env:RELEASE_TAG --title "Sloth Note $env:RELEASE_TAG" --generate-notes
+              gh release create $env:RELEASE_TAG --latest=false --title "Sloth Note $env:RELEASE_TAG" --generate-notes
             }
           }
 
@@ -81,7 +81,9 @@ jobs:
           gh release upload $env:RELEASE_TAG latest.json --clobber
 
   release-linux:
-    if: inputs.target == 'linux' || inputs.target == 'all'
+    # Both jobs update the same manifest.
+    needs: release-windows
+    if: always() && !cancelled() && (inputs.target == 'linux' || (inputs.target == 'all' && needs.release-windows.result == 'success'))
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -122,9 +124,9 @@ jobs:
 
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if [ -f "changelog/${VERSION}.md" ]; then
-              gh release create "$RELEASE_TAG" --title "Sloth Note ${RELEASE_TAG}" --notes-file "changelog/${VERSION}.md"
+              gh release create "$RELEASE_TAG" --latest=false --title "Sloth Note ${RELEASE_TAG}" --notes-file "changelog/${VERSION}.md"
             else
-              gh release create "$RELEASE_TAG" --title "Sloth Note ${RELEASE_TAG}" --generate-notes
+              gh release create "$RELEASE_TAG" --latest=false --title "Sloth Note ${RELEASE_TAG}" --generate-notes
             fi
           fi
 
@@ -194,3 +196,22 @@ jobs:
           test -f "$APK"
           (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
           gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" --clobber
+
+  promote:
+    needs: [release-windows, release-linux]
+    if: always() && !cancelled() && !contains(needs.*.result, 'failure') && contains(needs.*.result, 'success')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Destacar somente catálogo completo para Windows e Linux
+        run: |
+          gh release download "$RELEASE_TAG" -p latest.json
+          jq -e --arg v "${RELEASE_TAG#v}" '
+            .version == $v and
+            ([.platforms["windows-x86_64"], .platforms["linux-x86_64"]] |
+              all(.signature and .url and (.signature | length > 0) and (.url | startswith("https://"))))
+          ' latest.json
+          gh release edit "$RELEASE_TAG" --latest

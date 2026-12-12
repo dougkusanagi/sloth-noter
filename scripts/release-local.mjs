@@ -164,7 +164,7 @@ const repo = resolveRepoSlug()
 const changelogFile = path.join(root, 'changelog', `${version}.md`)
 const releaseCheck = run('gh', ['release', 'view', tag], { capture: true, allowFailure: true })
 if (releaseCheck.status !== 0) {
-  const createArgs = ['release', 'create', tag, '--title', `Sloth Note ${tag}`]
+  const createArgs = ['release', 'create', tag, '--latest=false', '--title', `Sloth Note ${tag}`]
   if (existsSync(changelogFile)) {
     createArgs.push('--notes-file', changelogFile)
   } else {

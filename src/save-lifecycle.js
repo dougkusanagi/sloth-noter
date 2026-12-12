@@ -4,7 +4,7 @@ export async function protectPendingSaves(
   desktop,
   target = window,
   loadWindow = () => import('@tauri-apps/api/window'),
-  { timeoutMs = 3000, onBlocked = () => {} } = {},
+  { timeoutMs = 3000, onBlocked = () => {}, onSavedClose = () => {} } = {},
 ) {
   const flush = () => void writer.whenIdle().catch(() => {})
   const onVisibility = () => {
@@ -39,8 +39,10 @@ export async function protectPendingSaves(
             }),
           ])
           clearTimeout(timer)
-          if (!failure) await appWindow.destroy()
-          else onBlocked({ reason: failure, forceClose: () => appWindow.destroy() })
+          if (!failure) {
+            onSavedClose()
+            await appWindow.destroy()
+          } else onBlocked({ reason: failure, forceClose: () => appWindow.destroy() })
         } catch (reason) {
           onBlocked({ reason, forceClose: () => appWindow.destroy() })
         } finally {

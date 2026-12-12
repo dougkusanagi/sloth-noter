@@ -22,8 +22,12 @@ for (const width of [390, 1280]) {
     const menu = page.locator('.main-menu')
     await expect(menu).toBeVisible()
     const covered = await page.locator('.document-outline').evaluate((el) => {
+      // Ensure the two controls overlap even on a wide screen.
+      el.style.insetInline = '12px auto'
       const r = el.getBoundingClientRect()
-      return document.elementFromPoint(r.x + 8, r.y + 8)?.closest('.main-menu') !== null
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      el.style.removeProperty('inset-inline')
+      return Boolean(hit?.closest('.main-menu'))
     })
     expect(covered).toBe(true)
     await page.keyboard.press('Escape')

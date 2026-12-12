@@ -2577,7 +2577,7 @@ body.cm-section-dragging * {
   height: 16px;
 }
 
-/* Document navigation stays outside the writing measure on the right margin as subtle ticks. */
+/* Document navigation stays outside the writing measure on the right margin. */
 .document-outline-dock {
   position: sticky;
   top: 46px;
@@ -2595,7 +2595,8 @@ body.cm-section-dragging * {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  max-width: min(240px, calc(100vw - 24px));
+  font: 14px/1.4 var(--ui);
+  max-width: min(324px, calc(100vw - 28px));
   color: var(--muted);
 }
 .document-outline.is-empty {
@@ -2627,56 +2628,179 @@ body.cm-section-dragging * {
   justify-content: center;
   padding: 8px 6px;
 }
-.outline-ticks {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-}
-.outline-tick {
-  display: block;
-  height: 2px;
+
+.document-outline:not(.is-open) .document-outline-trigger {
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 46%, transparent);
-  transition:
-    background var(--fast) var(--ease),
-    transform var(--fast) var(--ease);
+  background: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.outline-tick.depth-1 {
-  width: 18px;
-  background: color-mix(in srgb, var(--muted) 68%, transparent);
+.document-outline:not(.is-open) .document-outline-trigger:hover {
+  color: var(--accent);
+  border-color: var(--edge-strong);
 }
-.outline-tick.depth-2 {
-  width: 13px;
+.document-outline-dock .is-open .document-outline-trigger {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 1;
 }
-.outline-tick.depth-3 {
-  width: 8px;
+.outline-header,
+.outline-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
 }
-.document-outline-trigger:hover .outline-tick {
-  background: color-mix(in srgb, var(--ink) 70%, transparent);
+.outline-header {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding-block: 8px 13px;
+  margin-bottom: 9px;
 }
-.document-outline-trigger:hover .outline-tick.depth-1 {
-  background: var(--accent);
+.outline-header svg {
+  color: var(--accent);
 }
-.document-outline-list {
-  width: 220px;
-  max-width: 100%;
-  max-height: 60vh;
-  overflow: auto;
+.outline-header span {
+  font-size: 11px;
+  background: var(--well-bg);
+  color: var(--muted);
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+.outline-search {
+  background: var(--well-bg);
+  border-radius: var(--radius-md);
+  margin-bottom: 6px;
+}
+.outline-search:focus-within {
+  outline: 1px solid var(--accent);
+}
+.outline-search input {
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  font: inherit;
 }
 .document-outline-row {
-  display: flex;
-  align-items: start;
+  --level: 0;
+  margin: 2px 0;
+  padding-inline: calc(6px + var(--level) * 14px) 8px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  color: var(--muted);
+  border-radius: var(--radius-md);
+  min-height: 36px;
+}
+.document-outline-row.depth-1 {
+  color: var(--ink);
+  font-weight: 600;
+}
+.document-outline-row.depth-2 {
+  --level: 1;
+}
+.document-outline-row.depth-3 {
+  --level: 2;
+}
+.document-outline-row.depth-4 {
+  --level: 3;
+}
+.document-outline-row.depth-5 {
+  --level: 4;
+}
+.document-outline-row.depth-6 {
+  --level: 5;
+}
+.document-outline-row:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.document-outline-row:has([aria-current]) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.document-outline-row:has([aria-current]) .outline-branch,
+.document-outline-row:has([aria-current]) .outline-leaf {
+  color: var(--accent);
+}
+.outline-leaf {
+  width: 4px;
+  height: 4px;
+  justify-self: center;
+  background: currentColor;
+  opacity: 0.4;
+  border-radius: 50%;
+}
+.document-outline-row:has([aria-current]) .outline-leaf {
+  opacity: 1;
+  width: 6px;
+  height: 6px;
 }
 .document-outline .outline-link {
   text-align: left;
   overflow-wrap: anywhere;
-  flex: 1;
-  padding: 5px 8px;
+  font: inherit;
+  line-height: 1.45;
+  padding: 8px 4px;
+  min-width: 0;
+}
+.document-outline .outline-link:hover {
+  background: transparent;
 }
 .document-outline .outline-branch {
-  padding: 5px 0;
-  flex: 0 0 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-height: 26px;
+}
+.outline-branch[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.editor-recovery {
+  margin: 24px auto;
+  padding: 16px;
+  width: min(92%, 640px);
+  color: var(--ink);
+  background: var(--paper);
+}
+.editor-recovery textarea {
+  display: block;
+  width: 100%;
+  height: 40vh;
+  margin-block: 16px;
+  padding: 12px;
+  background: var(--well-bg);
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+}
+.editor-recovery button {
+  min-height: 44px;
+  padding-inline: 16px;
+  background: var(--accent);
+  color: var(--paper);
+  border: 0;
+  border-radius: var(--radius-md);
+}
+.document-outline-list {
+  width: 300px;
+  max-width: 100%;
+  max-height: 65vh;
+  display: flex;
+  flex-direction: column;
+}
+.outline-results {
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 /* Same box as the block handle, in the same place, for an empty line. */
 .insert-button {
@@ -2744,7 +2868,7 @@ body.cm-section-dragging * {
 @media (max-width: 700px) {
   .document-outline {
     top: 8px;
-    left: 4px;
+    right: 8px;
   }
   .document-outline.is-open {
     max-width: calc(100vw - 16px);

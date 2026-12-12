@@ -3,6 +3,7 @@ import { autoPairs } from './editor/auto-pairs.js'
 import { selectedColors, blockColorMetadata } from './document-colors.js'
 import { ColorPalette } from './components/color-palette.jsx'
 import { documentColors, colorDocument, colorBlock } from './editor/document-colors.js'
+import { EditorRecovery } from './components/editor-recovery.jsx'
 import { DocumentOutline } from './components/document-outline.jsx'
 import { ShortcutButton } from './components/shortcut-button.jsx'
 import { openExternalLink } from './external-links.js'
@@ -227,7 +228,15 @@ function insideCodeBlock(state, line) {
 
 const settleScrollAnnotation = Annotation.define()
 
-export function VisualEditor({
+export function VisualEditor(props) {
+  return (
+    <EditorRecovery body={props.body} noteId={props.noteId}>
+      <EditorContent {...props} />
+    </EditorRecovery>
+  )
+}
+
+function EditorContent({
   noteId,
   scrollSnapshot,
   notes = [],
@@ -1522,6 +1531,7 @@ export function VisualEditor({
         // The dock sticks below the header, so the outline stays in view while the note scrolls.
         <div className="document-outline-dock">
           <DocumentOutline
+            viewRef={viewRef}
             body={body}
             onNavigate={(anchor) => {
               const view = viewRef.current

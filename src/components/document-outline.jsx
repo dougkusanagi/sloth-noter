@@ -1,7 +1,7 @@
 import { t } from '../i18n.js'
 import { shortcutKeys } from '../shortcut-registry.js'
-import { useEffect, useState } from 'react'
-import { ListTree, ChevronsRight, ChevronRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ListTree, X, Search, ChevronRight, ListOrdered } from 'lucide-react'
 import { ShortcutButton } from './shortcut-button.jsx'
 import { markdownTree } from '../markdown-model.js'
 
@@ -10,6 +10,7 @@ const label = (node) =>
 
 export function DocumentOutline({
   body,
+  viewRef,
   onNavigate,
   className = '',
   closeOnNavigate = false,
@@ -22,11 +23,65 @@ export function DocumentOutline({
     window.addEventListener('sloth:toggle-outline', toggle)
     return () => window.removeEventListener('sloth:toggle-outline', toggle)
   }, [])
-  const headings = markdownTree(body).children.filter((node) => node.type === 'heading')
+  const nodes = useMemo(
+    () => markdownTree(body).children.filter((node) => node.type === 'heading'),
+    [body],
+  )
+  const headings = useMemo(
+    () =>
+      open
+        ? nodes.map((node) => ({ depth: node.depth, position: node.position, title: label(node) }))
+        : nodes,
+    [nodes, open],
+  )
+  const [query, setQuery] = useState('')
+  const [current, setCurrent] = useState(0)
+  const nav = useRef(null)
+  const normalize = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const term = open && headings.length > 5 ? normalize(query.trim()) : ''
+  useEffect(() => {
+    if (!open) {
+      setQuery('')
+      return
+    }
+    const outside = (e) => {
+      if (!nav.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  useEffect(() => {
+    if (!open || !viewRef || !headings.length) return
+    let frame
+    function measure() {
+      frame = null
+      const view = viewRef.current
+      if (!view) return
+      const rect = view.contentDOM.getBoundingClientRect()
+      const top = nav.current.getBoundingClientRect().top + 30
+      const pos = view.posAtCoords({ x: rect.left + 2, y: Math.max(rect.top + 1, top) }, false)
+      setCurrent(
+        Math.max(
+          0,
+          headings.findLastIndex((h) => h.position.start.offset <= pos),
+        ),
+      )
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    schedule()
+    window.addEventListener('scroll', schedule, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule, true)
+    }
+  }, [open, viewRef, headings])
   const hiddenDepths = []
-  const previewTicks = headings.slice(0, 12)
+
   return (
     <nav
+      ref={nav}
       className={`document-outline${className ? ` ${className}` : ''}${open ? ' is-open' : ''}${!headings.length && !open ? ' is-empty' : ''}`}
       aria-label={t('outline.label')}
       onKeyDown={(event) => {
@@ -45,74 +100,92 @@ export function DocumentOutline({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? (
-          <ChevronsRight size={iconSize} />
-        ) : previewTicks.length > 0 ? (
-          <span className="outline-ticks" aria-hidden="true">
-            {previewTicks.map((heading) => (
-              <span
-                key={heading.position.start.offset}
-                className={`outline-tick depth-${Math.min(heading.depth, 3)}`}
-              />
-            ))}
-          </span>
-        ) : (
-          <ListTree size={iconSize} />
-        )}
+        {open ? <X size={iconSize} /> : <ListTree size={iconSize} />}
+        {!open && !closeOnNavigate && <span aria-hidden="true">{headings.length}</span>}
       </ShortcutButton>
       {open && (
         <div className="document-outline-list">
-          {!headings.length && <p>{t('outline.empty')}</p>}
-          {headings.map((heading, index) => {
-            while (hiddenDepths.length && hiddenDepths.at(-1) >= heading.depth) hiddenDepths.pop()
-            const hidden = hiddenDepths.length > 0
-            const closed = collapsed.has(index)
-            if (closed) hiddenDepths.push(heading.depth)
-            if (hidden) return null
-            const children = headings[index + 1]?.depth > heading.depth
-            return (
-              <div
-                className="document-outline-row"
-                key={heading.position.start.offset}
-                style={{ paddingLeft: `${(heading.depth - 1) * 12}px` }}
-              >
-                {children && (
+          <div className="outline-header">
+            <ListOrdered size={17} aria-hidden="true" />
+            <strong>{t('outline.title')}</strong>
+            <span>{headings.length}</span>
+          </div>
+          {headings.length > 5 && (
+            <label className="outline-search">
+              <Search size={15} />
+              <input
+                type="search"
+                placeholder={t('outline.search')}
+                aria-label={t('outline.search')}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    nav.current.querySelector('.outline-link')?.click()
+                  }
+                }}
+              />
+            </label>
+          )}
+          <div className="outline-results">
+            {term && !headings.some((h) => normalize(h.title).includes(term)) && (
+              <p>{t('outline.none')}</p>
+            )}
+            {!headings.length && <p>{t('outline.empty')}</p>}
+            {headings.map((heading, index) => {
+              while (hiddenDepths.length && hiddenDepths.at(-1) >= heading.depth) hiddenDepths.pop()
+              const hidden = hiddenDepths.length > 0
+              const closed = collapsed.has(index)
+              if (closed) hiddenDepths.push(heading.depth)
+              if (term ? !normalize(heading.title).includes(term) : hidden) return null
+              const children = !term && headings[index + 1]?.depth > heading.depth
+              return (
+                <div
+                  className={`document-outline-row depth-${term ? 1 : heading.depth}`}
+                  key={heading.position.start.offset}
+                >
+                  {children ? (
+                    <button
+                      type="button"
+                      className="outline-branch"
+                      aria-label={t(
+                        closed ? 'outline.expandChildren' : 'outline.collapseChildren',
+                        {
+                          title: heading.title,
+                        },
+                      )}
+                      aria-expanded={!closed}
+                      onClick={() =>
+                        setCollapsed((previous) => {
+                          const next = new Set(previous)
+                          if (next.has(index)) next.delete(index)
+                          else next.add(index)
+                          return next
+                        })
+                      }
+                    >
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <span className="outline-leaf" aria-hidden="true" />
+                  )}
                   <button
                     type="button"
-                    className="outline-branch"
-                    aria-label={t(closed ? 'outline.expandChildren' : 'outline.collapseChildren', {
-                      title: label(heading),
-                    })}
-                    aria-expanded={!closed}
-                    onClick={() =>
-                      setCollapsed((previous) => {
-                        const next = new Set(previous)
-                        if (next.has(index)) next.delete(index)
-                        else next.add(index)
-                        return next
-                      })
-                    }
+                    className="outline-link"
+                    aria-current={viewRef && index === current ? 'location' : undefined}
+                    title={heading.title}
+                    onClick={() => {
+                      if (closeOnNavigate) setOpen(false)
+                      onNavigate(heading.position.start.offset, heading.position.start.line)
+                    }}
                   >
-                    <ChevronRight
-                      size={12}
-                      style={{ transform: closed ? undefined : 'rotate(90deg)' }}
-                    />
+                    {heading.title}
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="outline-link"
-                  title={label(heading)}
-                  onClick={() => {
-                    if (closeOnNavigate) setOpen(false)
-                    onNavigate(heading.position.start.offset, heading.position.start.line)
-                  }}
-                >
-                  {label(heading)}
-                </button>
-              </div>
-            )
-          })}
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
     </nav>

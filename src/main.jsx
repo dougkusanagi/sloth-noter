@@ -103,7 +103,7 @@ import { PropertiesDock } from './components/properties-panel.jsx'
 import { NoteCoverBanner } from './components/note-cover-banner.jsx'
 import { NoteHeader } from './components/note-header.jsx'
 import { setNoteIcon } from './note-icon.js'
-import { Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
+import { Archive, Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
 import { useImageImport } from './hooks/use-image-import.js'
@@ -150,6 +150,10 @@ import '@fontsource-variable/noto-serif/wght.css'
 import '@fontsource-variable/noto-serif/wght-italic.css'
 import './styles.css'
 import './ui.css'
+import './desk.css'
+import { SessionRecovery, markRunning, clearSession } from './components/session-recovery.jsx'
+import { Desk } from './components/desk.jsx'
+import { restoreSpace } from './desk.js'
 
 function download(name, body, type = 'text/markdown;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([body], { type }))
@@ -190,12 +194,29 @@ function App() {
   const { started, failure } = useWorkspaceBoot()
   if (failure) return <Opening failure={failure} />
   if (!started) return <Opening />
-  return <Workspace persistence={started.persistence} loaded={started.loaded} />
+  return (
+    <SessionRecovery
+      Workspace={Workspace}
+      persistence={started.persistence}
+      loaded={started.loaded}
+    />
+  )
 }
 
-function Workspace({ persistence, loaded }) {
+function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
+  const [desk, setDesk] = useState(null)
+  useLayoutEffect(() => {
+    if (persistence.kind === 'web') {
+      clearSession()
+      return
+    }
+    markRunning()
+    const hide = () => clearSession()
+    window.addEventListener('pagehide', hide)
+    return () => window.removeEventListener('pagehide', hide)
+  }, [persistence])
   const [settingsSection, setSettingsSection] = useState('appearance')
-  const [mode, setMode] = useState('visual')
+  const [mode, setMode] = useState(safeSource ? 'source' : 'visual')
   const [splitId, setSplitId] = useState(null)
   const [releaseDoc, setReleaseDoc] = useState(null)
   const [adminTab, setAdminTab] = useState('closed')
@@ -215,6 +236,9 @@ function Workspace({ persistence, loaded }) {
     blocked,
     setBlocked,
   } = useNotesStore({ persistence, loaded, mode, onHistoryWarning: setImportError })
+  useLayoutEffect(() => {
+    recoveryStore.current = current
+  }, [current, recoveryStore])
   const sync = useSync({
     current,
     commit,
@@ -321,6 +345,15 @@ function Workspace({ persistence, loaded }) {
   const editorRef = useRef(null)
   const visualRef = useRef(null)
   const notePositions = useRef(new Map())
+  const sessionPoints = useRef(new Map())
+  const [bookmarks] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('sloth:reading-positions') || '{}')
+      return saved && typeof saved === 'object' ? saved : {}
+    } catch {
+      return {}
+    }
+  })
   const clipboardBusy = useRef(false)
   const clipboardFocusEpoch = useRef(0)
   const [pasteIntentGuard] = useState(createPasteIntentGuard)
@@ -352,6 +385,41 @@ function Workspace({ persistence, loaded }) {
   const [middleClickPasteGuard] = useState(createMiddleClickPasteGuard)
   const returnFocus = useRef(null)
   const active = data.notes.find((note) => note.id === data.activeId) ?? null
+  useEffect(() => {
+    if (
+      !active?.id ||
+      mode === 'source' ||
+      mode === 'board' ||
+      releaseDoc ||
+      changelogTab === 'active' ||
+      adminTab === 'active'
+    )
+      return
+    const id = active.id
+    let timer
+    const remember = () => {
+      const view = visualRef.current
+      if (!view || current.current.activeId !== id) return
+      const offset = view.lineBlockAtHeight(Math.max(0, 90 - view.documentTop)).from
+      bookmarks[id] = { offset, revision: current.current.notes.find((n) => n.id === id)?.revision }
+      try {
+        localStorage.setItem('sloth:reading-positions', JSON.stringify(bookmarks))
+      } catch {
+        /* Session only */
+      }
+    }
+    const schedule = () => {
+      clearTimeout(timer)
+      timer = setTimeout(remember, 350)
+    }
+    window.addEventListener('scroll', schedule)
+    window.addEventListener('pagehide', remember)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('pagehide', remember)
+    }
+  }, [active?.id, mode, bookmarks, current, releaseDoc, changelogTab, adminTab])
   useEffect(() => {
     setReleaseDoc(null)
     setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
@@ -500,8 +568,8 @@ function Workspace({ persistence, loaded }) {
       return
     }
     const onlyEmptyDraft =
-      data.notes.length === 1 &&
-      data.notes[0].body
+      loaded.document.notes.length === 1 &&
+      loaded.document.notes[0].body
         .split('\n')
         .slice(1)
         .every((line) => !line.trim())
@@ -509,7 +577,7 @@ function Workspace({ persistence, loaded }) {
       setReleaseDoc('guide:tutorial')
       setFocusMode(true)
     }
-  }, [])
+  }, [loaded.document])
   const images = useMemo(() => libraryImages(data, diskImages), [data, diskImages])
   const openTasks = useMemo(
     () =>
@@ -539,6 +607,7 @@ function Workspace({ persistence, loaded }) {
       window,
       undefined,
       {
+        onSavedClose: clearSession,
         onBlocked: ({ forceClose }) => {
           toast.error(
             t(persistence.saveIssue?.localSaved ? 'window.closePending' : 'window.closeBlocked'),
@@ -1877,7 +1946,7 @@ function Workspace({ persistence, loaded }) {
     setMenuOpen(false)
   }
   useEffect(() => {
-    const board = Boolean(active && prefs.boardNotes?.[active.id])
+    const board = Boolean(active && active.id !== safeSource && prefs.boardNotes?.[active.id])
     setMode((current) => (board ? 'board' : current === 'board' ? lastTextMode.current : current))
     // Only the note being shown decides; changing the preference itself goes through changeMode.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2107,7 +2176,21 @@ function Workspace({ persistence, loaded }) {
         closeMenu()
         return
       }
-      if (asking || folderOpen || shortcutsOpen || settingsOpen || commandsOpen || switching) return
+      if (desk && event.key === 'Escape') {
+        event.preventDefault()
+        setDesk(null)
+        return
+      }
+      if (
+        desk ||
+        asking ||
+        folderOpen ||
+        shortcutsOpen ||
+        settingsOpen ||
+        commandsOpen ||
+        switching
+      )
+        return
       const modifier = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
       // Outside text fields, undo/redo applies to library changes such as moving notes to folders.
@@ -2209,6 +2292,12 @@ function Workspace({ persistence, loaded }) {
   const noteEditable =
     Boolean(active) && mode === 'visual' && !active.external && !guideId && !blocked && !switching
   const menuActions = {
+    ...Object.fromEntries(
+      ['desk', 'spaces', 'blocks', 'ideas', 'study', 'timeline'].map((id) => [
+        id,
+        () => runMenu(() => setDesk(id), false),
+      ]),
+    ),
     mainMenu: toggleMainMenu,
     outline: () =>
       active &&
@@ -2455,6 +2544,16 @@ function Workspace({ persistence, loaded }) {
           icon: FileText,
           run: menuActions.toggleTemplate,
         },
+        ...(/^[ \t]*[-*+] \[[xX-]\]/m.test(active.body)
+          ? [
+              {
+                id: 'archiveTasks',
+                label: t('tasks.archive'),
+                icon: Archive,
+                run: menuActions.archiveTasks,
+              },
+            ]
+          : []),
         { id: 'rename', label: t('menu.rename'), icon: Pencil, run: menuActions.rename },
         ...(persistence.invoke
           ? [{ id: 'history', label: t('history.title'), icon: History, run: menuActions.history }]
@@ -2676,9 +2775,7 @@ function Workspace({ persistence, loaded }) {
                   aria-label={t(
                     sidebarSection === 'notes' ? 'sidebar.searchNotes' : 'sidebar.search',
                   )}
-                  placeholder={t(
-                    sidebarSection === 'notes' ? 'sidebar.searchNotes' : 'sidebar.search',
-                  )}
+                  placeholder={t('sidebar.compactSearch')}
                   value={sidebarQuery}
                   onChange={(event) => setSidebarQuery(event.target.value)}
                 />
@@ -2771,6 +2868,7 @@ function Workspace({ persistence, loaded }) {
                   filters={taskFilters}
                   onToggle={toggleNoteTask}
                   onJump={jumpToTask}
+                  onTrash={deleteNote}
                 />
               ) : sidebarSection === 'trash' ? (
                 <TrashLibrary
@@ -3384,6 +3482,74 @@ function Workspace({ persistence, loaded }) {
           onClose={() => {
             setShortcutsOpen(false)
             menuButton.current?.focus()
+          }}
+        />
+      )}
+      {desk && (
+        <Desk
+          tool={desk}
+          onTool={setDesk}
+          onClose={() => setDesk(null)}
+          positions={notePositions.current}
+          points={sessionPoints.current}
+          bookmarks={bookmarks}
+          data={data}
+          active={active}
+          history={noteHistory}
+          native={Boolean(persistence.invoke)}
+          splitId={splitId}
+          sidebarVisible={sidebarVisible}
+          mode={mode}
+          updatePrefs={updatePrefs}
+          locked={blocked || switching}
+          onHistory={() => {
+            setDesk(null)
+            menuActions.history()
+          }}
+          onJump={(id, offset) => {
+            setDesk(null)
+            setReleaseDoc(null)
+            setChangelogTab('closed')
+            setAdminTab('closed')
+            jumpToTask(id, offset)
+          }}
+          onCreate={(name, body) => {
+            setDesk(null)
+            setMode('visual')
+            createNote(name, body)
+          }}
+          onAppend={(links) => {
+            const target = current.current.notes.find((n) => n.id === active?.id)
+            if (!target || target.external) return
+            setDesk(null)
+            setReleaseDoc(null)
+            setChangelogTab('closed')
+            setAdminTab('closed')
+            replaceActiveBody(
+              target.body + (target.body.endsWith('\n\n') ? '' : '\n\n') + links + '\n\n',
+            )
+            changeMode('visual')
+            requestAnimationFrame(() => {
+              const view = visualRef.current
+              if (view)
+                view.dispatch({
+                  selection: { anchor: view.state.doc.length },
+                  scrollIntoView: true,
+                })
+            })
+          }}
+          onLoad={(space) => {
+            const restored = restoreSpace(current.current, space)
+            if (!restored) return
+            setDesk(null)
+            setPreviewId(null)
+            setSplitId(restored.splitId)
+            setFocusMode(false)
+            setReleaseDoc(null)
+            setChangelogTab('closed')
+            setAdminTab('closed')
+            commit(restored.document)
+            setMode(['reading', 'source'].includes(space.mode) ? space.mode : 'visual')
           }}
         />
       )}

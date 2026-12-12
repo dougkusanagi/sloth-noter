@@ -1,3 +1,4 @@
+import { resolveBlock } from '../desk.js'
 import { noteCover } from '../note-cover.js'
 import { readCallout } from '../callout.js'
 import { accordionBlocks } from '../accordion.js'
@@ -75,6 +76,36 @@ export const staticDocument = Facet.define({ combine: (values) => values[0] ?? f
 export const taskNotes = Facet.define({ combine: (values) => values[0] ?? [] })
 /** Id of the note shown, so variables such as `{{updated}}` can read its data. */
 export const activeNoteId = Facet.define({ combine: (values) => values[0] ?? null })
+
+class SharedSection extends WidgetType {
+  constructor(raw, section) {
+    super()
+    this.raw = raw
+    this.section = section
+  }
+  eq(other) {
+    return this.raw === other.raw && this.section === other.section
+  }
+  toDOM() {
+    const card = document.createElement(this.section ? 'button' : 'span')
+    card.className = 'shared-section'
+    if (!this.section) {
+      card.textContent = t('desk.broken') + ' · ' + this.raw.slice(3, -2)
+      return card
+    }
+    card.type = 'button'
+    card.dataset.wiki = this.raw.slice(3, -2)
+    const origin = document.createElement('strong')
+    origin.textContent = this.section.name + '  /  ' + this.section.title + ' ↗'
+    const content = document.createElement('span')
+    content.textContent = this.section.content || t('desk.emptyBlock')
+    card.append(origin, content)
+    return card
+  }
+  ignoreEvent() {
+    return false
+  }
+}
 
 class CalloutTitleWidget extends WidgetType {
   constructor(title) {
@@ -745,6 +776,19 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
         editing.has(setextPairs.get(number)) ||
         (fence &&
           selectedLines.some(({ first, last }) => first <= fence.last && last >= fence.first))
+      // One level only. Literal text prevents recursive previews or embedded HTML.
+      if (!active && line.text.startsWith('![[')) {
+        const section = resolveBlock(view.state.facet(taskNotes), line.text)
+        if (section !== undefined) {
+          ranges.push(
+            Decoration.replace({ widget: new SharedSection(line.text, section) }).range(
+              line.from,
+              line.to,
+            ),
+          )
+          continue
+        }
+      }
       const callout = calloutLines.get(number)
       const calloutClass = callout
         ? `cm-md-callout${number === callout.first ? ' callout-title' : ''}${number === callout.last ? ' cm-md-callout-last' : ''}`

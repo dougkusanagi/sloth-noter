@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.89.0] — 2026-12-12
+
+A **Mesa de trabalho** reúne espaços, blocos sincronizados, busca por ideias e revisão no computador. A biblioteca ganhou ações rápidas e o sumário destaca a seção em leitura. Veja os [detalhes da versão](changelog/0.89.0.md).
+
 ## [0.88.9] — 2026-12-10
 
 A onda colorida da atualização atravessa a janela com mais calma. O menu **Ações da nota** pode ser aberto com as abas ocultas. Veja os [detalhes da versão](changelog/0.88.9.md).

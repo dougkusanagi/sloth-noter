@@ -2996,3 +2996,21 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 [data-platform='mobile'] .tutorial-video-card {
   margin: 10px 16px 6px;
 }
+[data-platform='mobile'] .mobile-outline:not(.is-open) .document-outline-trigger {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+[data-platform='mobile'] .mobile-outline .document-outline-row {
+  grid-template-columns: 44px minmax(0, 1fr);
+  padding-inline-start: calc(var(--level) * 10px);
+}
+[data-platform='mobile'] .mobile-outline .outline-branch {
+  min-height: 44px;
+}
+[data-platform='mobile'] .mobile-outline .outline-search {
+  min-height: 44px;
+}
+[data-platform='mobile'] .mobile-outline .outline-search input {
+  font-size: 16px;
+}

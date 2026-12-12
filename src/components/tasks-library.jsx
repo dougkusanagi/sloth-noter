@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, CircleCheck, ExternalLink } from 'lucide-react'
+import { ChevronDown, CircleCheck, ExternalLink, Trash2 } from 'lucide-react'
 import { resolvedTasks, taskHeadings, tasksProgress } from '../tasks.js'
 import { progressLabel, progressShares } from '../progress-badge.js'
 import { DEFAULT_TASK_FILTERS } from './library-menus.jsx'
@@ -79,7 +79,7 @@ function TaskRow({ note, task, onToggle, onJump }) {
  * the same progress pill the note shows. Checking one edits its note; dedicated buttons
  * open the note or jump to a task. Filters come from the caller (`TaskFilterMenu`).
  */
-export function TasksLibrary({ notes, query, filters: given, onToggle, onJump }) {
+export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, onTrash }) {
   const filters = { ...DEFAULT_TASK_FILTERS, ...given }
   const { status, due: dueFilter, sortByDue, showDone } = filters
   const [collapsed, setCollapsed] = useState(new Set())
@@ -170,6 +170,17 @@ export function TasksLibrary({ notes, query, filters: given, onToggle, onJump })
                 <span>{displayName(note.name)}</span>
               </button>
               <ProgressPill {...progress} />
+              {onTrash && (
+                <button
+                  type="button"
+                  className="library-remove"
+                  title={t('menu.trashMove')}
+                  aria-label={t('desk.trash', { name: displayName(note.name) })}
+                  onClick={() => onTrash(note.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
               <button
                 type="button"
                 className="task-open-note"
