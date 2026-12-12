@@ -1,8 +1,13 @@
 import { ChevronRight, FileText, Folder } from 'lucide-react'
 import { currentLanguage, t } from '../i18n.js'
 import { headingSections } from '../sections.js'
-import { WELCOME_IMAGE, welcomeBody } from '../welcome.js'
+import cover from '../assets/welcome-sloth.png'
+import { welcomeBody } from '../welcome.js'
 import { tutorialGuideBody } from '../tutorial.js'
+
+export function GuideCover() {
+  return <img className="guide-cover" src={cover} alt={t('guide.image')} />
+}
 
 const guides = {
   tutorial: { label: 'guide.tutorial' },
@@ -11,15 +16,14 @@ const guides = {
   tasks: { label: 'guide.tasks', sections: [6, 11] },
 }
 
-export function guideDocument(id) {
-  if (id === 'tutorial') return tutorialGuideBody(currentLanguage())
+export function guideDocument(id, mobile = false) {
+  if (id === 'tutorial') return tutorialGuideBody(currentLanguage(), mobile)
   const guide = guides[id] ?? guides.start
   const body = welcomeBody(currentLanguage())
   const lines = body.split('\n')
   const headings = headingSections(body).filter((heading) => heading.depth === 2)
   return [
     `# ${t(guide.label)}${id === 'start' ? `\n${t('guide.intro')}` : ''}`,
-    ...(id === 'start' ? [`![${t('guide.image')}](${WELCOME_IMAGE})`] : []),
     ...guide.sections
       .map((index) => headings[index])
       .map(({ line, end }) =>

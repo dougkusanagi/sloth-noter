@@ -80,13 +80,12 @@ test('the tasks view lists open tasks across notes, toggles and jumps to them', 
   await tasks.getByRole('checkbox', { name: 'Garantir exatidão', exact: true }).click()
   await expect(tasks.locator('.task-row')).toHaveCount(2)
   await expect(page.locator('.cm-task-checkbox').last()).toBeChecked()
-  await sidebar.getByRole('button', { name: 'Filtrar tarefas' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Mostrar concluídas' }).click()
-  await page.keyboard.press('Escape')
+  const toggle = sidebar.locator('.task-show-done')
+  await expect(toggle).toHaveAccessibleName('Mostrar concluídas')
+  await toggle.click()
   await expect(tasks.locator('.task-row')).toHaveCount(4)
-  await expect(
-    sidebar.getByRole('button', { name: 'Remover filtro: Mostrar concluídas' }),
-  ).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAccessibleName('Ocultar concluídas')
   // Each note and each heading shows the same progress pill the note does.
   await expect(tasks.locator('.task-group-header .section-progress')).toHaveAttribute(
     'aria-label',

@@ -7,6 +7,7 @@ import {
   boardColumns,
   columnStatus,
   hasTasks,
+  emptyDoneHeadings,
   isTaskNote,
   makeTaskNote,
   materializeBoardColumns,
@@ -238,4 +239,32 @@ test('addBoardColumn, renameBoardColumn and reorderBoardColumns edit H2 sections
   assert.deepEqual(sectionTitles(reordered), ['Feito', 'Fazer', 'Revisão'])
   assert.match(reordered, /## Feito\n- \[x\] Login\n\n## Fazer\n- \[ \] Tela/)
   assert.match(reordered, /## Arquivo\n- \[x\] Velha\n$/)
+})
+
+test('loose tasks keep their status lanes and materialize only the destination before Done', () => {
+  const text = '# P\n\n- [ ] A\n    - [ ] B\n- [/] C\n\n## Concluído\n- [x] D\n'
+  const [todo, doing] = boardColumns(text)
+  assert.equal(todo.title, 'Fazer')
+  const next = moveCardToColumn(text, todo.cards[0].mark, doing.title, doing.cards[0].mark, {
+    virtual: true,
+  })
+  assert.equal(
+    next,
+    '# P\n\n## Fazendo\n\n- [/] A\n    - [ ] B\n- [/] C\n\n## Concluído\n- [x] D\n',
+  )
+  const back = moveCardToColumn(next, boardColumns(next)[1].cards[0].mark, 'Fazer', null, {
+    virtual: true,
+  })
+  assert.match(back, /A\n {4}- \[ \] B\n\n## Fazendo/)
+})
+test('empty completed headings respect prose, nested sections and fenced blocks', () => {
+  const text = '# A\n## Done\n\n## B\n~~~\n## Done\n~~~\n## Concluído\ntexto\n## Feito\n### Sub'
+  assert.deepEqual([...emptyDoneHeadings(text)], [1])
+})
+
+test('reopening a completed task never assigns it to Doing as a fallback', () => {
+  const text = '# P\n\n## Fazendo\n\n- [/] B\n\n## Concluído\n\n- [x] A\n'
+  const result = applyTaskStatusChange(text, text.indexOf('[x]') + 1, 'todo')
+  assert.match(result.body, /^# P\n\n- \[ \] A\n\n## Fazendo/)
+  assert.equal(result.targetSection, null)
 })

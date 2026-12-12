@@ -2,6 +2,38 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.95.1] — 2026-12-12
+
+Em **Configurações → Sobre**, o botão de atualização indica que a verificação está em andamento antes de mostrar o resultado. Veja os [detalhes da versão](changelog/0.95.1.md).
+
+## [0.95.0] — 2026-12-12
+
+Em **Tarefas**, use o botão de dois vistos para mostrar as concluídas. No celular, busque tarefas e filtre por status ou prazo. Veja os [detalhes da versão](changelog/0.95.0.md).
+
+## [0.94.0] — 2026-12-12
+
+Use a **Biblioteca** fina para criar, buscar e abrir notas. Veja também os capítulos de **Comece aqui** e o novo visual de **Sobre** nos [detalhes da versão](changelog/0.94.0.md).
+
+## [0.93.1] — 2026-12-12
+
+Em **Comece aqui**, o vídeo ocupa menos espaço no computador e pode ser ampliado na própria página. Veja os [detalhes da versão](changelog/0.93.1.md).
+
+## [0.93.0] — 2026-12-12
+
+A **Biblioteca** se adapta à largura disponível. Use **Retomar trabalho** para voltar às notas recentes e escolha um capítulo no vídeo de **Comece aqui**. Veja os [detalhes da versão](changelog/0.93.0.md).
+
+## [0.92.0] — 2026-12-12
+
+No computador, ajuste a largura da **Biblioteca** e troque de modo pelo seletor à direita, inclusive no **Modo simples**. Veja os [detalhes da versão](changelog/0.92.0.md).
+
+## [0.91.0] — 2026-12-12
+
+Em **Comece aqui**, acompanhe uma viagem a Paraty em um vídeo narrado ou comece a escrever no **Modo simples**. Veja os [detalhes da versão](changelog/0.91.0.md).
+
+## [0.90.0] — 2026-12-12
+
+No **Quadro**, os cartões mostram capas e links. Arraste uma tarefa para **Fazendo** para criar a seção na nota. Veja os [detalhes da versão](changelog/0.90.0.md).
+
 ## [0.89.0] — 2026-12-12
 
 A **Mesa de trabalho** reúne espaços, blocos sincronizados, busca por ideias e revisão no computador. A biblioteca ganhou ações rápidas e o sumário destaca a seção em leitura. Veja os [detalhes da versão](changelog/0.89.0.md).

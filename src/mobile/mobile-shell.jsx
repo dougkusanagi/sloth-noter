@@ -29,6 +29,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
+  Camera,
   CheckCheck,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -113,7 +114,7 @@ import {
 import { createFullBackup, readBackupBundle, restoreBackupImages } from '../backup.js'
 import { AboutPanel } from '../components/about-panel.jsx'
 import { TutorialVideo } from '../components/tutorial-video.jsx'
-import { tutorialPracticeNote } from '../tutorial.js'
+import { tutorialPracticeNote, shouldShowTutorial, markTutorialSeen } from '../tutorial.js'
 import { HistoryPanel } from '../components/history-panel.jsx'
 import { Switch } from '../components/controls.jsx'
 import { QrNoteDialog } from '../components/qr-note-dialog.jsx'
@@ -122,13 +123,23 @@ import { SyncPanel } from '../components/sync-panel.jsx'
 import { SpacesPanel } from '../components/spaces-panel.jsx'
 import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
+import {
+  DEFAULT_TASK_FILTERS,
+  TaskFilterChips,
+  TaskFilterMenu,
+} from '../components/library-menus.jsx'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
 import { AndroidUpdateRow, useAndroidUpdates } from './android-update-row.jsx'
 import { relativeTime } from '../components/trash-library.jsx'
 import { noteTasks, syncLinkedTasks, taskSettings, toggleTask } from '../tasks.js'
 import { ensureDocumentTitles } from '../title.js'
-import { GuideLibrary, guideDocument, guideTarget } from '../components/guide-library.jsx'
+import {
+  GuideCover,
+  GuideLibrary,
+  guideDocument,
+  guideTarget,
+} from '../components/guide-library.jsx'
 import { LANGUAGES, currentLanguage, t } from '../i18n.js'
 import { hasTasks, materializeBoardColumns } from '../task-note.js'
 import { setOwnTemplates, setTemplateProfile } from '../templates.js'
@@ -297,6 +308,13 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     savePrefs('wrapLines' in change ? { ...change, wrapLinesByNote: {} } : change)
   }
   const { state, dispatch } = useNavigation(current)
+  const tutorialOpened = useRef(false)
+  useEffect(() => {
+    if (tutorialOpened.current || !shouldShowTutorial(loaded)) return
+    tutorialOpened.current = true
+    markTutorialSeen()
+    dispatch({ type: 'push', route: { name: 'guide', id: 'tutorial' } })
+  }, [loaded, dispatch])
   const keyboardOpen = useKeyboardOpen()
   const navigationState = useRef(state)
   navigationState.current = state
@@ -369,7 +387,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     view.dispatch(view.state.replaceSelection(text))
     view.focus()
   }
-  const [showDone, setShowDone] = useState(false)
+  const [taskFilters, setTaskFilters] = useState(DEFAULT_TASK_FILTERS)
+  const [taskQuery, setTaskQuery] = useState('')
+  const changeTaskFilters = (change) => setTaskFilters((previous) => ({ ...previous, ...change }))
   const { imageBusy, setImageBusy, importImages } = useImageImport({
     blocked,
     current,
@@ -1189,7 +1209,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 about: 'settings.about',
               }[route.id] ?? 'menu.settings',
             changelog: 'settings.changelog',
-            guide: 'menu.welcome',
+            guide: route.id === 'tutorial' ? 'guide.tutorial' : 'menu.welcome',
             trash: 'trash.title',
           }[route.name] ?? 'menu.notes',
         )
@@ -1529,17 +1549,6 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 </button>
               </>
             )}
-            {root && route.name === 'tasks' && (
-              <button
-                className="mobile-icon"
-                aria-label={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-                title={t(showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-                aria-pressed={showDone}
-                onClick={() => setShowDone(!showDone)}
-              >
-                <CheckCheck size={22} />
-              </button>
-            )}
             {!active && !editing && (
               <button
                 className="mobile-icon"
@@ -1651,6 +1660,24 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         <div className="mobile-error" role="alert">
           <p>{warning}</p>
         </div>
+      )}
+      {root && route.name === 'tasks' && (
+        <>
+          <div className="mobile-task-tools">
+            <label className="mobile-search">
+              <Search size={19} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={t('sidebar.search')}
+                placeholder={t('sidebar.compactSearch')}
+                value={taskQuery}
+                onChange={(event) => setTaskQuery(event.target.value)}
+              />
+            </label>
+            <TaskFilterMenu filters={taskFilters} onChange={changeTaskFilters} />
+          </div>
+          <TaskFilterChips filters={taskFilters} onChange={changeTaskFilters} />
+        </>
       )}
       {root && route.name === 'notes' && searchVisible && (
         <label className="mobile-search">
@@ -1953,6 +1980,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             ) : boardView ? (
               <div className="board-wrap">
                 <TaskBoard
+                  onOpenWiki={openWiki}
                   key={active.id}
                   compact
                   readOnly={blocked}
@@ -2031,7 +2059,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       />
                     )}
                     {active.external && (
-                      <div className="external-bar mobile-external-bar">
+                      <div className="external-bar external-file mobile-external-bar">
                         <span className="external-path">
                           {t('external.androidFile', {
                             name: active.external.label ?? active.external.path,
@@ -2103,8 +2131,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'tasks' && (
           <TasksLibrary
             notes={data.notes}
-            query=""
-            filters={{ showDone }}
+            query={taskQuery}
+            filters={taskFilters}
             onJump={(id, offset) => {
               const note = current.current.notes.find((item) => item.id === id)
               if (note && Number.isInteger(offset)) {
@@ -2181,6 +2209,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     disabled={imageBusy || blocked}
                     onClick={() => cameraInput.current?.click()}
                   >
+                    <Camera size={18} aria-hidden="true" />
                     {t('mobile.camera')}
                   </button>
                   <input
@@ -2237,7 +2266,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 {!visibleImages.length && (
                   <div className="mobile-empty">
                     <ImageIcon size={32} aria-hidden="true" />
-                    <p>{t('mobile.noImages')}</p>
+                    <p>
+                      {t(imagesFilter === 'unused' ? 'mobile.noUnusedImages' : 'mobile.noImages')}
+                    </p>
                   </div>
                 )}
               </section>
@@ -2563,15 +2594,34 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         {route.name === 'changelog' && <ChangelogPanel />}
         {route.name === 'guide' && (
           <>
+            {route.id !== 'tutorial' && <GuideCover />}
             {route.id === 'tutorial' && (
               <>
+                <TutorialVideo />
                 <div className="mobile-guide-cta">
                   <button
                     type="button"
                     className="button primary"
+                    disabled={blocked}
+                    onClick={() => {
+                      const doc = current.current
+                      const blank = doc.notes.find(
+                        (n) => n.id === 'welcome' && !n.external && n.body.trim() === '# Rascunho',
+                      )
+                      if (blank) return openNote(blank.id, true, { replace: true })
+                      const next = newMobileNote(doc)
+                      commit(next)
+                      openNote(next.activeId, true, { replace: true })
+                    }}
+                  >
+                    {t('guide.write')}
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
                     onClick={() => {
                       if (blocked) return
-                      const body = tutorialPracticeNote(prefs.language)
+                      const body = tutorialPracticeNote(prefs.language, true)
                       const title =
                         prefs.language === 'en'
                           ? 'Trip to Paraty (example)'
@@ -2579,9 +2629,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       const next = newMobileNote(current.current, title)
                       const withBody = {
                         ...next,
-                        notes: next.notes.map((n) =>
-                          n.id === next.activeId ? { ...n, body } : n,
-                        ),
+                        notes: next.notes.map((n) => (n.id === next.activeId ? { ...n, body } : n)),
                       }
                       commit(withBody)
                       openNote(withBody.activeId, true)
@@ -2590,11 +2638,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     {t('guide.openExample')}
                   </button>
                 </div>
-                <TutorialVideo />
               </>
             )}
             <Markdown
-              text={guideDocument(route.id)}
+              text={guideDocument(route.id, true)}
               onCopy={copy}
               onOpenWiki={(target) => {
                 const next = guideTarget(target)

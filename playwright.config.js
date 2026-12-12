@@ -7,7 +7,21 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   // Reduced motion keeps axe from measuring contrast in the middle of a transition.
-  use: { baseURL: 'http://localhost:5199', trace: 'retain-on-failure', reducedMotion: 'reduce' },
+  use: {
+    // Most scenarios start after the introductory tour. First-launch tests use empty storage.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:5199',
+          localStorage: [{ name: 'sloth:onboarding-seen', value: '1' }],
+        },
+      ],
+    },
+    baseURL: 'http://localhost:5199',
+    trace: 'retain-on-failure',
+    reducedMotion: 'reduce',
+  },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: 'mobile/**' },
     {

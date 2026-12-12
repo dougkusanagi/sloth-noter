@@ -4,11 +4,13 @@ import {
   ArrowDownAZ,
   ArrowUpDown,
   Check,
+  CheckCheck,
   Clock,
   FilePlus,
   FileText,
   FolderPlus,
   ListFilter,
+  Plus,
   X,
 } from 'lucide-react'
 import { t } from '../i18n.js'
@@ -49,10 +51,39 @@ function useMenu() {
   return { open, setOpen, wrap, onKeyDown }
 }
 
-/** Two icon buttons side by side: a new note and a new folder. */
 export function NewMenu({ onNote, onFolder }) {
+  const { open, setOpen, wrap, onKeyDown } = useMenu()
   return (
-    <div className="split-button">
+    <div className="split-button create-menu" ref={wrap} onKeyDown={onKeyDown}>
+      <ShortcutButton
+        className="button sidebar-add create-trigger"
+        label={t('library.create')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Plus size={16} />
+      </ShortcutButton>
+      {open && (
+        <div className="library-menu" role="menu" aria-label={t('library.create')}>
+          {[
+            [FilePlus, 'menu.newNote', onNote],
+            [FolderPlus, 'library.newFolder', onFolder],
+          ].map(([Icon, label, action]) => (
+            <button
+              key={label}
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                action()
+              }}
+            >
+              <Icon size={15} />
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      )}
       <ShortcutButton
         className="button sidebar-add split-main"
         label={t('menu.newNote')}
@@ -162,8 +193,6 @@ export function activeTaskFilters(filters) {
     })
   if (filters.sortByDue)
     active.push({ key: 'sort', label: t('tasks.sortByDue'), reset: { sortByDue: false } })
-  if (filters.showDone)
-    active.push({ key: 'done', label: t('tasks.showDone'), reset: { showDone: false } })
   return active
 }
 
@@ -196,47 +225,63 @@ export function TaskFilterMenu({ filters, onChange }) {
     </button>
   )
   return (
-    <div className="split-button" ref={wrap} onKeyDown={onKeyDown}>
+    <>
       <ShortcutButton
-        className="button sidebar-add sidebar-filter"
-        label={t('tasks.filters')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        data-active={active.length ? '' : undefined}
-        onClick={() => setOpen((current) => !current)}
+        className="button sidebar-add task-show-done"
+        label={t(filters.showDone ? 'tasks.hideDone' : 'tasks.showDone')}
+        aria-pressed={filters.showDone}
+        onClick={() => onChange({ showDone: !filters.showDone })}
       >
-        <ListFilter size={15} aria-hidden="true" />
+        <CheckCheck size={17} aria-hidden="true" />
       </ShortcutButton>
-      {open && (
-        <div className="library-menu task-filter-menu" role="menu" aria-label={t('tasks.filters')}>
-          <div role="group" aria-labelledby="task-filter-status">
-            <p className="library-menu-label" id="task-filter-status">
-              {t('tasks.status')}
-            </p>
-            {TASK_STATUS.map(([value, label]) => radio('status', value, label))}
+      <div className="split-button" ref={wrap} onKeyDown={onKeyDown}>
+        <ShortcutButton
+          className="button sidebar-add sidebar-filter"
+          label={t('tasks.filters')}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          data-active={active.length ? '' : undefined}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <ListFilter size={15} aria-hidden="true" />
+        </ShortcutButton>
+        {open && (
+          <div
+            className="library-menu task-filter-menu"
+            role="menu"
+            aria-label={t('tasks.filters')}
+          >
+            <div role="group" aria-labelledby="task-filter-status">
+              <p className="library-menu-label" id="task-filter-status">
+                {t('tasks.status')}
+              </p>
+              {TASK_STATUS.map(([value, label]) => radio('status', value, label))}
+            </div>
+            <div className="library-menu-separator" role="separator" />
+            <div role="group" aria-labelledby="task-filter-due">
+              <p className="library-menu-label" id="task-filter-due">
+                {t('tasks.due')}
+              </p>
+              {TASK_DUE.map(([value, label]) => radio('due', value, label))}
+            </div>
+            <div className="library-menu-separator" role="separator" />
+            {check('sortByDue', 'tasks.sortByDue')}
+            {active.length > 0 && (
+              <>
+                <div className="library-menu-separator" role="separator" />
+                <button
+                  role="menuitem"
+                  onClick={() => onChange({ ...DEFAULT_TASK_FILTERS, showDone: filters.showDone })}
+                >
+                  <X size={15} aria-hidden="true" />
+                  {t('tasks.clearFilters')}
+                </button>
+              </>
+            )}
           </div>
-          <div className="library-menu-separator" role="separator" />
-          <div role="group" aria-labelledby="task-filter-due">
-            <p className="library-menu-label" id="task-filter-due">
-              {t('tasks.due')}
-            </p>
-            {TASK_DUE.map(([value, label]) => radio('due', value, label))}
-          </div>
-          <div className="library-menu-separator" role="separator" />
-          {check('sortByDue', 'tasks.sortByDue')}
-          {check('showDone', 'tasks.showDone')}
-          {active.length > 0 && (
-            <>
-              <div className="library-menu-separator" role="separator" />
-              <button role="menuitem" onClick={() => onChange(DEFAULT_TASK_FILTERS)}>
-                <X size={15} aria-hidden="true" />
-                {t('tasks.clearFilters')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   )
 }
 

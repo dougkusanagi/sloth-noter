@@ -35,7 +35,8 @@ async function seed(page, interrupted = false) {
 }
 async function desk(page, tab) {
   await page.locator('.menu-trigger').click()
-  await page.getByRole('menuitem', { name: 'Mesa de trabalho' }).click()
+  await page.getByRole('menuitem', { name: 'Retomar trabalho' }).click()
+  await page.locator('.desk').getByRole('button', { name: 'Ferramentas' }).click()
   await page.locator('[data-tool="' + tab + '"]').click()
   return page.locator('.desk-page')
 }

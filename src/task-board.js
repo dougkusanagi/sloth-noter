@@ -90,7 +90,7 @@ function laneInsertion(lines, headings, laneTitle) {
         break
       }
   } else {
-    const first = headings.findIndex((h, i) => i > 0 && h && h.level === 2 && i < limit)
+    const first = headings.findIndex((h, i) => h && h.level === 2 && i < limit)
     end = first < 0 ? limit : first
     start = headings[0]?.level === 1 ? 1 : 0
   }

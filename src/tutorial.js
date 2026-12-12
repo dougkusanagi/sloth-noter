@@ -3,13 +3,15 @@
  * Follows the offline-first, no-account flow using a fictional trip example.
  */
 
-export function tutorialGuideBody(language = 'pt-BR') {
+export function tutorialGuideBody(language = 'pt-BR', mobile = false) {
   if (language === 'en') {
     return [
       '# Get started',
       'A short, hands-on tour of Sloth Note using a fictional trip. Everything works offline, without an account, and practicing never modifies your existing notes.',
       '',
-      '> Click **Try focus mode** above to open a practice copy of the trip note with **Focus mode** active. Write one line and press **Esc** (or click **Exit focus mode**) to continue with the full interface.',
+      mobile
+        ? '> Tap **Open example note** to try a task list and a budget on your phone.'
+        : '> Click **Try the example** above to open a practice copy of the trip note with **Simple mode** active. Write one line and press **Esc** (or click **Exit simple mode**) to continue with the full interface.',
       '',
       '## 1. First note',
       '',
@@ -45,7 +47,9 @@ export function tutorialGuideBody(language = 'pt-BR') {
     '# Comece aqui',
     'Um guia rápido e prático do Sloth Note usando o planejamento de uma viagem fictícia. Tudo funciona offline, sem conta, e a nota de exemplo nunca altera suas notas atuais.',
     '',
-    '> Clique em **Experimentar o modo foco** acima para abrir a nota de exemplo no **Modo foco**. Escreva uma linha e pressione **Esc** (ou clique em **Sair do modo foco**) para revelar a interface completa e continuar na mesma nota.',
+    mobile
+      ? '> Toque em **Abrir nota de exemplo** para experimentar a lista de tarefas e o orçamento no celular.'
+      : '> Selecione **Abrir exemplo de Paraty** para praticar no **Modo simples**. Pressione **Esc** ou use **Sair do modo simples** à direita para ver todas as opções. Seu texto continua na mesma nota.',
     '',
     '## 1. Primeira nota',
     '',
@@ -77,12 +81,14 @@ export function tutorialGuideBody(language = 'pt-BR') {
   ].join('\n')
 }
 
-export function tutorialPracticeNote(language = 'pt-BR') {
+export function tutorialPracticeNote(language = 'pt-BR', mobile = false) {
   if (language === 'en') {
     return [
       '# ✈️ Trip to Paraty (example)',
       '',
-      '> **Step 1 (Focus mode):** Write one idea for this trip right below this callout. When you are ready, press **Esc** or click **Exit focus mode** at the top to reveal the full interface — your text stays right here.',
+      mobile
+        ? '> Write an idea below, then check off one of the tasks.'
+        : '> **Step 1 (Simple mode):** Write one idea for this trip right below this callout. When you are ready, press **Esc** or click **Exit simple mode** on the right to reveal the full interface — your text stays right here.',
       '',
       'My first idea: ',
       '',
@@ -113,7 +119,9 @@ export function tutorialPracticeNote(language = 'pt-BR') {
   return [
     '# ✈️ Viagem a Paraty (exemplo)',
     '',
-    '> **Passo 1 (Modo foco):** Escreva uma ideia para esta viagem logo abaixo. Quando quiser continuar, pressione **Esc** ou clique em **Sair do modo foco** no topo para revelar toda a interface — o texto que você escreveu continua aqui.',
+    mobile
+      ? '> Escreva uma ideia para a viagem e marque uma tarefa da lista.'
+      : '> **Passo 1 (Modo simples):** Escreva uma ideia para esta viagem logo abaixo. Quando quiser continuar, pressione **Esc** ou clique em **Sair do modo simples** à direita para revelar toda a interface — o texto que você escreveu continua aqui.',
     '',
     'Minha primeira ideia: ',
     '',
@@ -139,4 +147,21 @@ export function tutorialPracticeNote(language = 'pt-BR') {
     '| Passeios e alimentação | 520 |',
     '| **Total** | =SUM(B2:B4) |',
   ].join('\n')
+}
+
+/** Device-local onboarding. A restored workspace or imported vault is never a first start. */
+export function shouldShowTutorial(loaded) {
+  if (!loaded.firstRun || loaded.blocked) return false
+  try {
+    return !localStorage.getItem('sloth:onboarding-seen')
+  } catch {
+    return true
+  }
+}
+export function markTutorialSeen() {
+  try {
+    localStorage.setItem('sloth:onboarding-seen', '1')
+  } catch {
+    // Persistence also distinguishes a new workspace from a returning one.
+  }
 }

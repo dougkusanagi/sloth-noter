@@ -93,9 +93,14 @@ import {
 } from './components/dialogs.jsx'
 import { currentLanguage, t } from './i18n.js'
 import { wrapSelection } from './wrap-selection.js'
-import { GuideLibrary, guideDocument, guideTarget } from './components/guide-library.jsx'
+import {
+  GuideCover,
+  GuideLibrary,
+  guideDocument,
+  guideTarget,
+} from './components/guide-library.jsx'
 import { TutorialVideo } from './components/tutorial-video.jsx'
-import { tutorialPracticeNote } from './tutorial.js'
+import { tutorialPracticeNote, shouldShowTutorial, markTutorialSeen } from './tutorial.js'
 import { frontmatterEnd, titleEnd as noteTitleEnd } from './frontmatter.js'
 import { setOwnTemplates, setTemplateProfile } from './templates.js'
 import { SyncStatusButton } from './components/sync-status-button.jsx'
@@ -131,6 +136,7 @@ import {
   Eye,
   PanelLeft,
   Plus,
+  Pin,
   Menu,
   Search,
   Image as ImageIcon,
@@ -139,7 +145,8 @@ import {
   NotebookText,
   Trash2,
   CheckCircle2,
-  Minimize2,
+  Focus,
+  FilePenLine,
   Shield,
   Sparkles,
   X,
@@ -218,7 +225,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const [settingsSection, setSettingsSection] = useState('appearance')
   const [mode, setMode] = useState(safeSource ? 'source' : 'visual')
   const [splitId, setSplitId] = useState(null)
-  const [releaseDoc, setReleaseDoc] = useState(null)
+  const [firstVisit] = useState(() => !safeSource && shouldShowTutorial(loaded))
+  const [releaseDoc, setReleaseDoc] = useState(firstVisit ? 'guide:tutorial' : null)
   const [adminTab, setAdminTab] = useState('closed')
   const [changelogTab, setChangelogTab] = useState('closed')
   const [changelogDoc, setChangelogDoc] = useState('hub')
@@ -313,7 +321,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const conflictQueue = useRef([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedText, setSelectedText] = useState({ id: null, mode: null, text: '' })
-  const [focusMode, setFocusMode] = useState(false)
+  const [focusMode, setFocusMode] = useState(() => {
+    if (safeSource || loaded.blocked) return false
+    if (firstVisit) return true
+    try {
+      return localStorage.getItem('sloth:simple-mode') === '1'
+    } catch {
+      return false
+    }
+  })
   const [focusSidebarOpen, setFocusSidebarOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
@@ -420,7 +436,10 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       window.removeEventListener('pagehide', remember)
     }
   }, [active?.id, mode, bookmarks, current, releaseDoc, changelogTab, adminTab])
+  const previousNote = useRef(active?.id)
   useEffect(() => {
+    if (previousNote.current === active?.id) return
+    previousNote.current = active?.id
     setReleaseDoc(null)
     setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
     setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
@@ -560,24 +579,16 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     if (!focusMode) setFocusSidebarOpen(false)
   }, [focusMode])
   useEffect(() => {
-    if (typeof window === 'undefined' || navigator.webdriver) return
+    if (firstVisit) markTutorialSeen()
+  }, [firstVisit])
+  useEffect(() => {
+    if (safeSource || loaded.blocked) return
     try {
-      if (localStorage.getItem('sloth:onboarding-seen')) return
-      localStorage.setItem('sloth:onboarding-seen', '1')
+      localStorage.setItem('sloth:simple-mode', focusMode ? '1' : '0')
     } catch {
-      return
+      // The control still works for this session when browser storage is disabled.
     }
-    const onlyEmptyDraft =
-      loaded.document.notes.length === 1 &&
-      loaded.document.notes[0].body
-        .split('\n')
-        .slice(1)
-        .every((line) => !line.trim())
-    if (onlyEmptyDraft) {
-      setReleaseDoc('guide:tutorial')
-      setFocusMode(true)
-    }
-  }, [loaded.document])
+  }, [focusMode, safeSource, loaded.blocked])
   const images = useMemo(() => libraryImages(data, diskImages), [data, diskImages])
   const openTasks = useMemo(
     () =>
@@ -2488,11 +2499,20 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         : [],
     [active, data.notes],
   )
+  function previewFromLibrary(id) {
+    setReleaseDoc(null)
+    setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+    setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+    if (focusMode) setFocusSidebarOpen(false)
+    if (id === splitId && active) setSplitId(active.id)
+    previewNote(id)
+  }
   function showSection(section) {
     setSidebarSection(section)
     setSidebarQuery('')
     setImageNoteFilter(null)
   }
+  const completedCount = data.notes.filter((note) => note.completedAt).length
   const activeBody = active?.body
   const documentStats = useMemo(
     () =>
@@ -2589,29 +2609,6 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           addImages(others, insertionPoint(event))
       }}
     >
-      {focusMode && (
-        <div
-          className="focus-exit-region"
-          onPointerDown={(event) => {
-            if (event.pointerType === 'touch' && event.target === event.currentTarget) {
-              event.preventDefault()
-              event.currentTarget.querySelector('button')?.focus({ preventScroll: true })
-            }
-          }}
-        >
-          <ShortcutButton
-            type="button"
-            className="focus-exit"
-            label={t('focus.exit')}
-            keys="Esc"
-            onClick={toggleFocusMode}
-          >
-            <Minimize2 size={16} aria-hidden="true" />
-            <span>{t('focus.exit')}</span>
-            <kbd>Esc</kbd>
-          </ShortcutButton>
-        </div>
-      )}
       <header className="app-header" data-tauri-drag-region inert={switching ? true : undefined}>
         {persistence.invoke && <div className="window-drag-handle" data-tauri-drag-region />}
         {persistence.invoke && mac && <WindowControls mac />}
@@ -2719,233 +2716,240 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             aria-label={t('sidebar.title')}
             data-section={sidebarSection}
           >
-            {sidebarSection === 'trash' || sidebarSection === 'completed' ? (
-              <div className="sidebar-heading">
-                <ShortcutButton
-                  className="icon-button"
-                  label={t('trash.back')}
-                  onClick={() => showSection('notes')}
-                >
-                  <ArrowLeft size={16} aria-hidden="true" />
-                </ShortcutButton>
-                <span>{t(sidebarSection === 'trash' ? 'trash.title' : 'completed.title')}</span>
-                {sidebarSection === 'trash' && (
-                  <button
-                    className="button quiet danger small"
-                    disabled={!data.trash.length}
-                    onClick={emptyTrash}
-                  >
-                    {t('trash.emptyAll')}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div
-                className="segmented sidebar-sections"
-                data-index={SECTIONS.indexOf(sidebarSection)}
-              >
-                {SECTIONS.map((section) => {
-                  const [label, Icon] = SECTION_LABELS[section]
-                  return (
-                    <button
-                      key={section}
-                      aria-pressed={sidebarSection === section}
-                      onClick={() => showSection(section)}
-                    >
-                      <Icon size={14} aria-hidden="true" />
-                      {t(label)}
-                      {section === 'notes' && (
-                        <span className="count">
-                          {data.notes.filter((note) => !note.completedAt).length}
-                        </span>
-                      )}
-                      {section === 'tasks' && openTasks > 0 && (
-                        <span className="count">{openTasks}</span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <div className="sidebar-search-row">
-              <div className="search-field">
-                <Search size={14} aria-hidden="true" />
-                <input
-                  ref={sidebarSearchRef}
-                  aria-label={t(
-                    sidebarSection === 'notes' ? 'sidebar.searchNotes' : 'sidebar.search',
-                  )}
-                  placeholder={t('sidebar.compactSearch')}
-                  value={sidebarQuery}
-                  onChange={(event) => setSidebarQuery(event.target.value)}
+            <ResizableLibrary
+              rail={
+                <LibraryRail
+                  data={data}
+                  onNew={() => createNote()}
+                  onFind={openPalette}
+                  onNote={previewFromLibrary}
+                  onTasks={() => showSection('tasks')}
+                  count={openTasks}
                 />
-              </div>
-              {sidebarSection === 'notes' && (
-                <>
-                  <SortMenu
-                    value={prefs.noteSort ?? 'recent'}
-                    onChange={(noteSort) => updatePrefs({ noteSort })}
-                    openFirst={prefs.openFirst ?? true}
-                    onOpenFirstChange={(openFirst) => updatePrefs({ openFirst })}
-                  />
-                  <NewMenu onNote={() => createNote()} onFolder={createGroup} />
-                </>
-              )}
-              {sidebarSection === 'tasks' && (
-                <TaskFilterMenu filters={taskFilters} onChange={changeTaskFilters} />
-              )}
-              {sidebarSection === 'images' && (
-                <ShortcutButton
-                  className="button sidebar-add sidebar-add-image"
-                  label={t('images.import')}
-                  disabled={imageBusy}
-                  onClick={pickImages}
-                >
-                  <Plus size={15} aria-hidden="true" />
-                </ShortcutButton>
-              )}
-            </div>
-            {sidebarSection === 'tasks' && (
-              <TaskFilterChips filters={taskFilters} onChange={changeTaskFilters} />
-            )}
-            <div className="sidebar-items">
-              {sidebarSection === 'notes' ? (
-                <>
-                  {imageNoteFilter && (
-                    <button className="button quiet" onClick={() => setImageNoteFilter(null)}>
-                      {t('images.clearNoteFilter', { name: imageNoteFilter.name })}
-                    </button>
+              }
+            >
+              <div className="library-panel">
+                {sidebarSection === 'trash' || sidebarSection === 'completed' ? (
+                  <div className="sidebar-heading">
+                    <ShortcutButton
+                      className="icon-button"
+                      label={t('trash.back')}
+                      onClick={() => showSection('notes')}
+                    >
+                      <ArrowLeft size={16} aria-hidden="true" />
+                    </ShortcutButton>
+                    <span>{t(sidebarSection === 'trash' ? 'trash.title' : 'completed.title')}</span>
+                    {sidebarSection === 'trash' && (
+                      <button
+                        className="button quiet danger small"
+                        disabled={!data.trash.length}
+                        onClick={emptyTrash}
+                      >
+                        {t('trash.emptyAll')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    className="segmented sidebar-sections"
+                    data-index={SECTIONS.indexOf(sidebarSection)}
+                  >
+                    {SECTIONS.map((section) => {
+                      const [label, Icon] = SECTION_LABELS[section]
+                      return (
+                        <button
+                          key={section}
+                          title={t(label)}
+                          aria-label={t(label)}
+                          aria-pressed={sidebarSection === section}
+                          onClick={() => showSection(section)}
+                        >
+                          <Icon size={14} aria-hidden="true" />
+                          <span className="sidebar-label">{t(label)}</span>
+                          {section === 'notes' && (
+                            <span className="count">{data.notes.length - completedCount}</span>
+                          )}
+                          {section === 'tasks' && openTasks > 0 && (
+                            <span className="count">{openTasks}</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <div className="sidebar-search-row">
+                  <div className="search-field">
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      ref={sidebarSearchRef}
+                      aria-label={t(
+                        sidebarSection === 'notes' ? 'sidebar.searchNotes' : 'sidebar.search',
+                      )}
+                      placeholder={t('sidebar.compactSearch')}
+                      value={sidebarQuery}
+                      onChange={(event) => setSidebarQuery(event.target.value)}
+                    />
+                  </div>
+                  {sidebarSection === 'notes' && (
+                    <>
+                      <SortMenu
+                        value={prefs.noteSort ?? 'recent'}
+                        onChange={(noteSort) => updatePrefs({ noteSort })}
+                        openFirst={prefs.openFirst ?? true}
+                        onOpenFirstChange={(openFirst) => updatePrefs({ openFirst })}
+                      />
+                      <NewMenu onNote={() => createNote()} onFolder={createGroup} />
+                    </>
                   )}
-                  {!sidebarQuery.trim() && !imageNoteFilter && (
-                    <GuideLibrary
-                      onOpen={(id) => {
-                        setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
-                        setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
-                        setReleaseDoc(`guide:${id}`)
+                  {sidebarSection === 'tasks' && (
+                    <TaskFilterMenu filters={taskFilters} onChange={changeTaskFilters} />
+                  )}
+                  {sidebarSection === 'images' && (
+                    <ShortcutButton
+                      className="button sidebar-add sidebar-add-image"
+                      label={t('images.import')}
+                      disabled={imageBusy}
+                      onClick={pickImages}
+                    >
+                      <Plus size={15} aria-hidden="true" />
+                    </ShortcutButton>
+                  )}
+                </div>
+                {sidebarSection === 'tasks' && (
+                  <TaskFilterChips filters={taskFilters} onChange={changeTaskFilters} />
+                )}
+                <div className="sidebar-items">
+                  {sidebarSection === 'notes' ? (
+                    <>
+                      {imageNoteFilter && (
+                        <button className="button quiet" onClick={() => setImageNoteFilter(null)}>
+                          {t('images.clearNoteFilter', { name: imageNoteFilter.name })}
+                        </button>
+                      )}
+                      {!sidebarQuery.trim() && !imageNoteFilter && (
+                        <GuideLibrary
+                          onOpen={(id) => {
+                            setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+                            setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+                            setReleaseDoc(`guide:${id}`)
+                          }}
+                        />
+                      )}
+                      <NoteList
+                        notes={data.notes.filter((note) =>
+                          imageNoteFilter
+                            ? imageNoteFilter.noteIds.includes(note.id)
+                            : !note.completedAt,
+                        )}
+                        groups={data.groups ?? []}
+                        sort={prefs.noteSort ?? 'recent'}
+                        openFirst={prefs.openFirst ?? true}
+                        query={sidebarQuery}
+                        activeId={active?.id}
+                        openIds={data.openIds}
+                        pinnedIds={data.pinnedIds ?? []}
+                        onOpen={previewFromLibrary}
+                        onKeep={keepNote}
+                        onSearchOpen={openNoteSearch}
+                        renamingGroup={renamingGroup}
+                        onStartRenameGroup={setRenamingGroup}
+                        onRenameGroup={renameGroup}
+                        onTrashGroup={trashGroup}
+                        onCreateNote={(group) => createNote(undefined, undefined, group)}
+                        onCreateGroup={createGroup}
+                        onRenameNote={renameNote}
+                        onCopyPathNote={copyNotePath}
+                        onTrashNote={deleteNote}
+                        onCompleteNote={completeNote}
+                        onMoveGroup={moveNoteGroup}
+                      />
+                    </>
+                  ) : sidebarSection === 'tasks' ? (
+                    <TasksLibrary
+                      notes={data.notes}
+                      query={sidebarQuery}
+                      filters={taskFilters}
+                      onToggle={toggleNoteTask}
+                      onJump={jumpToTask}
+                      onTrash={deleteNote}
+                    />
+                  ) : sidebarSection === 'trash' ? (
+                    <TrashLibrary
+                      trash={data.trash}
+                      query={sidebarQuery}
+                      onRestore={restoreNote}
+                      onPurge={purgeNote}
+                    />
+                  ) : sidebarSection === 'completed' ? (
+                    <CompletedLibrary
+                      notes={data.notes.filter((note) => note.completedAt)}
+                      query={sidebarQuery}
+                      onOpen={openNote}
+                      onReopen={reopenNote}
+                      onTrash={deleteNote}
+                    />
+                  ) : (
+                    <ImageLibrary
+                      images={images}
+                      imageVersion={imageVersion}
+                      query={sidebarQuery}
+                      busy={imageBusy}
+                      loading={imagesLoading}
+                      active={active}
+                      activePinned={data.pinnedIds?.includes(data.activeId)}
+                      notes={data.notes}
+                      selected={selectedImage}
+                      onSelect={setSelectedImage}
+                      onInsert={(image) => insertMarkdown(markdownImage(image.name, image.src))}
+                      onRename={renameImage}
+                      onDelete={deleteImage}
+                      onDownload={downloadImage}
+                      onDeleteUnused={deleteUnusedImages}
+                      onOpenNote={openNote}
+                      onFindNotes={(image) => {
+                        setImageNoteFilter(image)
+                        setSidebarQuery('')
+                        setSidebarSection('notes')
+                      }}
+                      onDropImage={(image, position) => {
+                        if (blocked || switching || imageBusy || !active) return
+                        const target = document.elementFromPoint(position.x, position.y)
+                        if (!target?.closest('.editor-shell') || target.closest('.mode-switch'))
+                          return
+                        if (target.closest('.editor-pane-secondary')) {
+                          setImportError(t('tabs.sideReadOnlyImage'))
+                          return
+                        }
+                        insertMarkdown(
+                          markdownImage(image.name, image.src),
+                          insertionPoint({
+                            dataTransfer: true,
+                            clientX: position.x,
+                            clientY: position.y,
+                          }),
+                        )
                       }}
                     />
                   )}
-                  <NoteList
-                    notes={data.notes.filter((note) =>
-                      imageNoteFilter
-                        ? imageNoteFilter.noteIds.includes(note.id)
-                        : !note.completedAt,
+                </div>
+                {sidebarSection === 'notes' && (
+                  <div className="sidebar-footer">
+                    {completedCount > 0 && (
+                      <button className="sidebar-trash" onClick={() => showSection('completed')}>
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                        {t('completed.title')}
+                        <span className="count">{completedCount}</span>
+                      </button>
                     )}
-                    groups={data.groups ?? []}
-                    sort={prefs.noteSort ?? 'recent'}
-                    openFirst={prefs.openFirst ?? true}
-                    query={sidebarQuery}
-                    activeId={active?.id}
-                    openIds={data.openIds}
-                    pinnedIds={data.pinnedIds ?? []}
-                    onOpen={(id) => {
-                      setReleaseDoc(null)
-                      setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
-                      setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
-                      if (focusMode) setFocusSidebarOpen(false)
-                      if (id === splitId && active) setSplitId(active.id)
-                      previewNote(id)
-                    }}
-                    onKeep={keepNote}
-                    onSearchOpen={openNoteSearch}
-                    renamingGroup={renamingGroup}
-                    onStartRenameGroup={setRenamingGroup}
-                    onRenameGroup={renameGroup}
-                    onTrashGroup={trashGroup}
-                    onCreateNote={(group) => createNote(undefined, undefined, group)}
-                    onCreateGroup={createGroup}
-                    onRenameNote={renameNote}
-                    onCopyPathNote={copyNotePath}
-                    onTrashNote={deleteNote}
-                    onCompleteNote={completeNote}
-                    onMoveGroup={moveNoteGroup}
-                  />
-                </>
-              ) : sidebarSection === 'tasks' ? (
-                <TasksLibrary
-                  notes={data.notes}
-                  query={sidebarQuery}
-                  filters={taskFilters}
-                  onToggle={toggleNoteTask}
-                  onJump={jumpToTask}
-                  onTrash={deleteNote}
-                />
-              ) : sidebarSection === 'trash' ? (
-                <TrashLibrary
-                  trash={data.trash}
-                  query={sidebarQuery}
-                  onRestore={restoreNote}
-                  onPurge={purgeNote}
-                />
-              ) : sidebarSection === 'completed' ? (
-                <CompletedLibrary
-                  notes={data.notes.filter((note) => note.completedAt)}
-                  query={sidebarQuery}
-                  onOpen={openNote}
-                  onReopen={reopenNote}
-                  onTrash={deleteNote}
-                />
-              ) : (
-                <ImageLibrary
-                  images={images}
-                  imageVersion={imageVersion}
-                  query={sidebarQuery}
-                  busy={imageBusy}
-                  loading={imagesLoading}
-                  active={active}
-                  activePinned={data.pinnedIds?.includes(data.activeId)}
-                  notes={data.notes}
-                  selected={selectedImage}
-                  onSelect={setSelectedImage}
-                  onInsert={(image) => insertMarkdown(markdownImage(image.name, image.src))}
-                  onRename={renameImage}
-                  onDelete={deleteImage}
-                  onDownload={downloadImage}
-                  onDeleteUnused={deleteUnusedImages}
-                  onOpenNote={openNote}
-                  onFindNotes={(image) => {
-                    setImageNoteFilter(image)
-                    setSidebarQuery('')
-                    setSidebarSection('notes')
-                  }}
-                  onDropImage={(image, position) => {
-                    if (blocked || switching || imageBusy || !active) return
-                    const target = document.elementFromPoint(position.x, position.y)
-                    if (!target?.closest('.editor-shell') || target.closest('.mode-switch')) return
-                    if (target.closest('.editor-pane-secondary')) {
-                      setImportError(t('tabs.sideReadOnlyImage'))
-                      return
-                    }
-                    insertMarkdown(
-                      markdownImage(image.name, image.src),
-                      insertionPoint({
-                        dataTransfer: true,
-                        clientX: position.x,
-                        clientY: position.y,
-                      }),
-                    )
-                  }}
-                />
-              )}
-            </div>
-            {sidebarSection !== 'trash' && sidebarSection !== 'completed' && (
-              <div className="sidebar-footer">
-                <button className="sidebar-trash" onClick={() => showSection('completed')}>
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  {t('completed.title')}
-                  {data.notes.some((note) => note.completedAt) && (
-                    <span className="count">
-                      {data.notes.filter((note) => note.completedAt).length}
-                    </span>
-                  )}
-                </button>
-                <button className="sidebar-trash" onClick={() => showSection('trash')}>
-                  <Trash2 size={14} aria-hidden="true" />
-                  {t('trash.title')}
-                  {data.trash.length > 0 && <span className="count">{data.trash.length}</span>}
-                </button>
+                    <button className="sidebar-trash" onClick={() => showSection('trash')}>
+                      <Trash2 size={14} aria-hidden="true" />
+                      {t('trash.title')}
+                      {data.trash.length > 0 && <span className="count">{data.trash.length}</span>}
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
+            </ResizableLibrary>
           </aside>
         )}
         <section
@@ -3002,19 +3006,20 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             }
           }}
         >
+          {active?.external && !releaseDoc && !adminActive && !changelogActive && (
+            <div className="external-bar external-file" role="status">
+              <FilePenLine size={18} aria-hidden="true" />
+              <span className="external-path" title={active.external.path}>
+                {t('external.path', { path: active.external.path })}
+              </span>
+              <button type="button" onClick={() => copyExternalToNotes(active.id)}>
+                {t('external.copy')}
+              </button>
+            </div>
+          )}
           <WidthFeedback width={contentWidth(prefs)} mode={mode} />
           <div className={splitNote ? 'editor-panes split' : 'editor-panes'}>
             <div className="editor-pane-primary">
-              {active?.external && (
-                <div className="external-bar">
-                  <span className="external-path" title={active.external.path}>
-                    {t('external.path', { path: active.external.path })}
-                  </span>
-                  <button type="button" onClick={() => copyExternalToNotes(active.id)}>
-                    {t('external.copy')}
-                  </button>
-                </div>
-              )}
               {active &&
                 !releaseDoc &&
                 !adminActive &&
@@ -3135,12 +3140,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                   />
                 </div>
               ) : releaseDoc ? (
-                <div className="release-doc">
-                  <div className="external-bar">
-                    <span className="external-path">
-                      {t(guideId === 'tutorial' ? 'guide.tutorial' : 'menu.welcome')} ·{' '}
-                      {t('changelog.readOnly')}
-                    </span>
+                <div className="release-doc" data-tutorial={guideId === 'tutorial' || undefined}>
+                  {guideId !== 'tutorial' && <GuideCover />}
+                  {guideId === 'tutorial' && <TutorialVideo />}
+                  <div className="guide-toolbar">
+                    {guideId !== 'tutorial' && <span>{t('changelog.readOnly')}</span>}
                     <div className="external-bar-actions">
                       {guideId === 'tutorial' && (
                         <>
@@ -3148,43 +3152,47 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                             type="button"
                             className="button primary small"
                             onClick={() => {
-                              const body = tutorialPracticeNote(prefs.language)
-                              const title =
-                                prefs.language === 'en'
-                                  ? 'Trip to Paraty (example).md'
-                                  : 'Viagem a Paraty (exemplo).md'
                               setReleaseDoc(null)
                               setMode('visual')
-                              createNote(title, body)
-                              setFocusMode(true)
+                              if (
+                                active?.id !== 'welcome' ||
+                                active.body.trim() !== '# Rascunho' ||
+                                active.external
+                              )
+                                createNote()
+                              requestAnimationFrame(() => focusEditor())
                             }}
                           >
-                            {t('guide.tryFocus')}
+                            {t('guide.write')}
                           </button>
                           <button
                             type="button"
                             className="button small"
                             onClick={() => {
-                              const body = tutorialPracticeNote(prefs.language)
-                              const title =
-                                prefs.language === 'en'
-                                  ? 'Trip to Paraty (example).md'
-                                  : 'Viagem a Paraty (exemplo).md'
                               setReleaseDoc(null)
                               setMode('visual')
-                              createNote(title, body)
+                              createNote(
+                                prefs.language === 'en'
+                                  ? 'Trip to Paraty (example).md'
+                                  : 'Viagem a Paraty (exemplo).md',
+                                tutorialPracticeNote(prefs.language),
+                              )
+                              setFocusMode(true)
                             }}
                           >
-                            {t('guide.openExample')}
+                            {t('guide.tryFocus')}
                           </button>
                         </>
                       )}
-                      <button type="button" onClick={() => setReleaseDoc(null)}>
+                      <button
+                        className="button quiet small"
+                        type="button"
+                        onClick={() => setReleaseDoc(null)}
+                      >
                         {t('guide.close')}
                       </button>
                     </div>
                   </div>
-                  {guideId === 'tutorial' && <TutorialVideo />}
                   <VisualEditor
                     key={`changelog:${releaseDoc}:${prefs.language}`}
                     noteId={`changelog:${releaseDoc}`}
@@ -3206,6 +3214,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               ) : active && mode === 'board' ? (
                 <div className="board-wrap">
                   <TaskBoard
+                    onOpenWiki={openWiki}
                     key={active.id}
                     body={active.body}
                     onChange={(next) => updateBody(next)}
@@ -3367,33 +3376,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               </aside>
             )}
           </div>
-          {!adminActive && !changelogActive && (
+          {!adminActive && !changelogActive && !releaseDoc && (
             <footer className="document-info">
-              <fieldset className="mode-switch">
-                <legend className="sr-only">{t('mode.legend')}</legend>
-                {[
-                  ['visual', t('mode.visual')],
-                  ['source', t('mode.source')],
-                  ['reading', t('mode.reading')],
-                  ['board', t('mode.board')],
-                ].map(([value, label], index) => (
-                  <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
-                    <label>
-                      <input
-                        type="radio"
-                        name="editor-mode"
-                        value={value}
-                        aria-label={label}
-                        aria-description={shortcutText(`Alt+${index + 1}`)}
-                        checked={mode === value}
-                        onChange={() => changeMode(value)}
-                      />
-                      <ModeIcon mode={value} />
-                      <span className="mode-label">{label}</span>
-                    </label>
-                  </ShortcutHint>
-                ))}
-              </fieldset>
               <span
                 className="save-status"
                 role="status"
@@ -3454,6 +3438,43 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             </footer>
           )}
         </section>
+        {!adminActive && !changelogActive && !releaseDoc && (
+          <fieldset className="mode-switch">
+            <legend className="sr-only">{t('mode.legend')}</legend>
+            <ShortcutButton
+              type="button"
+              className="simple-switch"
+              aria-pressed={focusMode}
+              label={t(focusMode ? 'focus.exit' : 'focus.toggle')}
+              keys={focusMode ? 'Esc' : shortcutKeys('focus')}
+              onClick={toggleFocusMode}
+            >
+              <Focus size={15} aria-hidden="true" />
+            </ShortcutButton>
+            {[
+              ['visual', t('mode.visual')],
+              ['source', t('mode.source')],
+              ['reading', t('mode.reading')],
+              ['board', t('mode.board')],
+            ].map(([value, label], index) => (
+              <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
+                <label>
+                  <input
+                    type="radio"
+                    name="editor-mode"
+                    value={value}
+                    aria-label={label}
+                    aria-description={shortcutText(`Alt+${index + 1}`)}
+                    checked={mode === value}
+                    onChange={() => changeMode(value)}
+                  />
+                  <ModeIcon mode={value} />
+                  <span className="mode-label">{label}</span>
+                </label>
+              </ShortcutHint>
+            ))}
+          </fieldset>
+        )}
       </div>
       {coverNoteId && (
         <Modal
@@ -3709,3 +3730,131 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
 createRoot(document.getElementById('root')).render(
   platform === 'mobile' ? <MobileShell /> : <App />,
 )
+
+function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
+  const pinned = new Set(data.pinnedIds)
+  const notes = data.notes
+    .filter((n) => !n.completedAt)
+    .sort(
+      (a, b) =>
+        Number(pinned.has(b.id)) - Number(pinned.has(a.id)) ||
+        (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0),
+    )
+    .slice(0, 6)
+  return (
+    <div className="library-rail">
+      <ShortcutButton label={t('menu.newNote')} keys={shortcutKeys('newNote')} onClick={onNew}>
+        <Plus size={19} />
+      </ShortcutButton>
+      <ShortcutButton label={t('menu.findNote')} keys={shortcutKeys('findNote')} onClick={onFind}>
+        <Search size={17} />
+      </ShortcutButton>
+      <ShortcutButton label={t('tasks.title') + ' · ' + count} onClick={onTasks}>
+        <ListChecks size={18} />
+        <small>{count}</small>
+      </ShortcutButton>
+      <div className="rail-notes">
+        {notes.map((note) => {
+          const name = displayName(note.name)
+          const initials = name
+            .trim()
+            .split(/\s+/)
+            .filter((word, i) => i === 0 || word.length > 2)
+            .slice(0, 2)
+            .map((word) => Array.from(word)[0])
+            .join('')
+            .toUpperCase()
+          return (
+            <ShortcutButton
+              key={note.id}
+              label={name}
+              aria-current={data.activeId === note.id ? 'page' : undefined}
+              onClick={() => onNote(note.id)}
+            >
+              {initials}
+              {pinned.has(note.id) && <Pin size={11} aria-label={t('tabs.pinned')} />}
+            </ShortcutButton>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+const sidebarWidthKey = 'sloth:sidebar-width'
+function snapSidebar(value) {
+  if (value < 150) return 56
+  if (value < 252) return 240
+  if (Math.abs(value - 312) <= 10) return 312
+  return Math.min(560, Math.round(value))
+}
+function ResizableLibrary({ rail, children }) {
+  const [width, setWidth] = useState(() => {
+    try {
+      return snapSidebar(Number(localStorage.getItem(sidebarWidthKey)) || 312)
+    } catch {
+      return 312
+    }
+  })
+  const handle = useRef(null)
+  const [limit, setLimit] = useState(() => Math.min(560, Math.floor(window.innerWidth / 2)))
+  useEffect(() => {
+    const update = () => setLimit(Math.min(560, Math.floor(window.innerWidth / 2)))
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  const actualWidth = Math.min(limit, width)
+  useLayoutEffect(() => {
+    const sidebar = handle.current.parentElement
+    sidebar.style.setProperty('--sidebar-width', width + 'px')
+    sidebar.toggleAttribute('data-rail', width === 56)
+  }, [width])
+  function resize(value) {
+    const next = Math.min(limit, snapSidebar(value))
+    setWidth(next)
+    try {
+      localStorage.setItem(sidebarWidthKey, String(next))
+    } catch {
+      // Keep resizing available with storage disabled.
+    }
+  }
+  return (
+    <>
+      {width === 56 && rail}
+      {children}
+      <div
+        ref={handle}
+        className="sidebar-resize"
+        role="separator"
+        tabIndex={0}
+        aria-label={t('sidebar.title')}
+        aria-orientation="vertical"
+        aria-controls="notes-sidebar"
+        aria-valuemin={56}
+        title={t('sidebar.resize')}
+        aria-valuemax={limit}
+        aria-valuenow={actualWidth}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) resize(event.clientX)
+        }}
+        onDoubleClick={() => resize(312)}
+        onKeyDown={(event) => {
+          const values = {
+            ArrowLeft: actualWidth <= 240 ? 56 : actualWidth - 16,
+            ArrowRight: actualWidth === 56 ? 240 : actualWidth + 16,
+            Home: 56,
+            End: limit,
+            Enter: 312,
+          }
+          if (Object.hasOwn(values, event.key)) {
+            event.preventDefault()
+            resize(values[event.key])
+          }
+        }}
+      />
+    </>
+  )
+}

@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { version as buildVersion } from '../../package.json'
 import { checkAndroidUpdate, getAndroidUpdaterBridge } from './android-updates.js'
 import { t } from '../i18n.js'
-import { scheduleUpdateChecks } from '../app-updates.js'
+import { scheduleUpdateChecks, updateFeedbackWindow } from '../app-updates.js'
 import { triggerUpdateWaveFromEvent } from '../update-wave.js'
 
 export function useAndroidUpdates() {
@@ -64,9 +64,11 @@ export function useAndroidUpdates() {
       const timeout = setTimeout(() => request.abort('timeout'), 12000)
       pending.current = request
       lastCheckedAt.current = Date.now()
+      const feedback = manual ? updateFeedbackWindow() : null
       setPhase('checking')
       try {
         const found = await checkAndroidUpdate({ currentVersion, signal: request.signal })
+        if (feedback) await feedback
         if (request.signal.aborted) return
         setUpdate(found)
         if (manual)
@@ -76,6 +78,7 @@ export function useAndroidUpdates() {
               : t('androidUpdate.current'),
           )
       } catch {
+        if (feedback) await feedback
         if (pending.current === request && manual) toast.error(t('androidUpdate.failed'))
       } finally {
         clearTimeout(timeout)
@@ -142,13 +145,16 @@ export function AndroidUpdateRow({ phase, percent, update, currentVersion, check
     phase === 'downloading' ||
     phase === 'verifying' ||
     phase === 'installing'
-  const Icon = busy
-    ? Loader2
-    : phase === 'permission_required'
-      ? ShieldAlert
-      : update
-        ? Download
-        : RefreshCw
+  const Icon =
+    phase === 'checking'
+      ? RefreshCw
+      : busy
+        ? Loader2
+        : phase === 'permission_required'
+          ? ShieldAlert
+          : update
+            ? Download
+            : RefreshCw
 
   const label =
     phase === 'checking'
@@ -210,7 +216,7 @@ export function AndroidUpdateRow({ phase, percent, update, currentVersion, check
   return (
     <button
       type="button"
-      className="settings-row settings-action"
+      className="settings-row settings-action mobile-update-action"
       disabled={busy || !currentVersion}
       onClick={handleAction}
     >

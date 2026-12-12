@@ -31,20 +31,22 @@ for (const mode of ['Padrão', 'Código', 'Leitura']) {
   }) => {
     await page.getByRole('radio', { name: mode, exact: true }).check({ force: true })
     await page.getByRole('button', { name: 'Aparência', exact: true }).click()
-    const toggle = page.getByRole('menuitemcheckbox', { name: /Modo foco/ })
+    const toggle = page.getByRole('menuitemcheckbox', { name: /Modo simples/ })
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await toggle.click()
     await expect(page.locator('.app')).toHaveClass('app focus-mode')
-    await expect(page.locator('.app-header')).toBeHidden()
+    await expect(page.locator('.tab-list')).toBeHidden()
+    await expect(page.locator('.sidebar-toggle')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Aparência', exact: true })).toBeVisible()
     await expect(page.locator('.document-info')).toBeHidden()
     await expect(page.locator('.notes-sidebar')).toHaveCount(0)
     await expect(
       page.getByRole('radio', { name: mode, exact: true, includeHidden: true }),
     ).toBeChecked()
     await page.mouse.move(100, 200)
-    await expect(page.getByRole('button', { name: 'Sair do modo foco', exact: true })).toHaveCSS(
+    await expect(page.getByRole('button', { name: 'Sair do modo simples', exact: true })).toHaveCSS(
       'opacity',
-      '0',
+      '1',
     )
     await page.keyboard.press('Escape')
     await expect(page.locator('.app')).toHaveClass('app')
@@ -77,12 +79,11 @@ test('focus preserves the writing selection and supports tab navigation, find an
   await expect(page.getByRole('dialog', { name: 'Buscar na nota', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('.app')).toHaveClass('app focus-mode')
-  await page.locator('.focus-exit-region').hover()
-  await expect(page.getByRole('button', { name: 'Sair do modo foco', exact: true })).toHaveCSS(
+  await expect(page.getByRole('button', { name: 'Sair do modo simples', exact: true })).toHaveCSS(
     'opacity',
     '1',
   )
-  await page.getByRole('button', { name: 'Sair do modo foco', exact: true }).click()
+  await page.getByRole('button', { name: 'Sair do modo simples', exact: true }).click()
   await expect(page.locator('.app')).toHaveClass('app')
 })
 
@@ -90,14 +91,14 @@ test('focus is discoverable in the appearance menu and command palette and remai
   page,
 }) => {
   await page.getByRole('button', { name: 'Aparência', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: /Modo foco/ }).click()
+  await page.getByRole('menuitemcheckbox', { name: /Modo simples/ }).click()
   await expect(page.locator('.app')).toHaveClass('app focus-mode')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(
-    page.getByRole('button', { name: 'Sair do modo foco', exact: true }),
+    page.getByRole('button', { name: 'Sair do modo simples', exact: true }),
   ).toBeInViewport()
-  await page.getByRole('button', { name: 'Sair do modo foco', exact: true }).focus()
-  await expect(page.getByRole('button', { name: 'Sair do modo foco', exact: true })).toHaveCSS(
+  await page.getByRole('button', { name: 'Sair do modo simples', exact: true }).focus()
+  await expect(page.getByRole('button', { name: 'Sair do modo simples', exact: true })).toHaveCSS(
     'opacity',
     '1',
   )
@@ -106,34 +107,29 @@ test('focus is discoverable in the appearance menu and command palette and remai
     .analyze()
   expect(violations).toEqual([])
   await page.keyboard.press('Control+Shift+p')
-  await page.getByRole('combobox').fill('Modo foco')
+  await page.getByRole('combobox').fill('Modo simples')
   await page.keyboard.press('Enter')
   await expect(page.locator('.app')).toHaveClass('app')
 })
 
-test('the exit control disappears when writing and appears only on corner hover or keyboard focus', async ({
+test('sidebar width follows dragging and keyboard changes and survives reload', async ({
   page,
 }) => {
-  await page.keyboard.press('Control+Alt+f')
-  const button = page.getByRole('button', { name: 'Sair do modo foco', exact: true })
-  await page.mouse.move(100, 200)
-  await expect(button).toHaveCSS('opacity', '0')
-  await page.locator('.focus-exit-region').hover()
-  await expect(button).toHaveCSS('opacity', '1')
-  await page.mouse.move(100, 200)
-  await expect(button).toHaveCSS('opacity', '0')
-  await button.focus()
-  await expect(button).toHaveCSS('opacity', '1')
-  await page.locator('.cm-content').focus()
-  await expect(button).toHaveCSS('opacity', '0')
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.app')).toHaveClass('app')
+  const grip = page.locator('.sidebar-resize')
+  const sidebar = page.locator('.notes-sidebar')
+  const rect = await grip.boundingBox()
+  await page.mouse.move(rect.x + 4, rect.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(380, rect.y + 100)
+  await page.mouse.up()
+  await expect(sidebar).toHaveCSS('width', '380px')
+  await grip.press('ArrowRight')
+  await page.reload()
+  await expect(sidebar).toHaveCSS('width', '396px')
+  await grip.dblclick()
+  await expect(sidebar).toHaveCSS('width', '312px')
 })
-
-test('touch reveals the exit without leaving focus until the button is tapped', async ({
-  page,
-  browser,
-}) => {
+test('touch can exit directly from the visible mode switch', async ({ page, browser }) => {
   const context = await browser.newContext({
     storageState: await page.context().storageState(),
     hasTouch: true,
@@ -145,9 +141,7 @@ test('touch reveals the exit without leaving focus until the button is tapped', 
     await touch.goto('/')
     await expect(touch.locator('.cm-content')).toBeVisible()
     await touch.keyboard.press('Control+Alt+f')
-    const button = touch.getByRole('button', { name: 'Sair do modo foco', exact: true })
-    await expect(button).toHaveCSS('opacity', '0')
-    await touch.locator('.focus-exit-region').tap({ position: { x: 10, y: 8 } })
+    const button = touch.getByRole('button', { name: 'Sair do modo simples', exact: true })
     await expect(button).toHaveCSS('opacity', '1')
     await expect(touch.locator('.app')).toHaveClass('app focus-mode')
     await button.tap()
@@ -155,4 +149,32 @@ test('touch reveals the exit without leaving focus until the button is tapped', 
   } finally {
     await context.close()
   }
+})
+
+test('compact library keeps sections and creation actions reachable', async ({ page }) => {
+  const grip = page.locator('.sidebar-resize')
+  const sidebar = page.locator('.notes-sidebar')
+  await page.mouse.move(700, 400)
+  await grip.press('Home')
+  await expect(sidebar).toHaveCSS('width', '56px')
+  const panel = sidebar.locator('.library-panel')
+  await expect(panel).toBeHidden()
+  await sidebar.hover()
+  await expect(panel).toBeVisible()
+  await expect(panel).toHaveCSS('width', '312px')
+  await sidebar.locator('.rail-notes button').last().click()
+  await expect(page.locator('.cm-content')).toContainText('Ideias')
+  await page.mouse.move(700, 400)
+  await expect(panel).toBeHidden()
+  await expect(sidebar).toHaveCSS('width', '56px')
+  await grip.press('ArrowRight')
+  await expect(sidebar).toHaveCSS('width', '240px')
+  await expect(sidebar.locator('.sidebar-label').first()).toBeHidden()
+  await sidebar.getByRole('button', { name: 'Criar nota ou pasta' }).click()
+  await expect(sidebar.getByRole('menuitem')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await sidebar.locator('.sidebar-sections button').nth(1).click()
+  await expect(sidebar.locator('.sidebar-footer')).toHaveCount(0)
+  await grip.press('Enter')
+  await expect(sidebar.locator('.sidebar-label').first()).toBeVisible()
 })

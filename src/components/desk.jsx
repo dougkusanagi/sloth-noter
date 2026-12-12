@@ -514,6 +514,7 @@ const pages = {
 export function Desk(props) {
   const { tool, onTool, onClose, active } = props
   const Page = pages[tool]
+  const [expanded, setExpanded] = useState(tool !== 'desk')
   return (
     <Modal
       className="desk"
@@ -524,29 +525,38 @@ export function Desk(props) {
     >
       <header>
         <LayoutDashboard size={18} />
-        <strong>{d('title')}</strong>
+        <strong>{d(tool === 'desk' ? 'title' : tool)}</strong>
+        <button
+          className="desk-quiet"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {d('tools')}
+        </button>
         <button className="desk-icon" aria-label={t('dialog.close')} onClick={onClose}>
           <X size={18} />
         </button>
       </header>
-      <div className="desk-layout">
-        <nav>
-          {Object.entries(tools).map(([id, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              data-tool={id}
-              autoFocus={id === tool}
-              aria-current={id === tool ? 'page' : undefined}
-              onClick={() => onTool(id)}
-            >
-              <Icon size={16} />
-              {d(id)}
-            </button>
-          ))}
-        </nav>
+      <div className="desk-layout" data-compact={!expanded || undefined}>
+        {expanded && (
+          <nav>
+            {Object.entries(tools).map(([id, Icon]) => (
+              <button
+                type="button"
+                key={id}
+                data-tool={id}
+                autoFocus={id === tool}
+                aria-current={id === tool ? 'page' : undefined}
+                onClick={() => onTool(id)}
+              >
+                <Icon size={16} />
+                {d(id)}
+              </button>
+            ))}
+          </nav>
+        )}
         <section key={tool} className="desk-page">
-          <h2>{d(tool)}</h2>
+          {tool === 'desk' && <p>{d('resumeHint')}</p>}
           {!active && ['study', 'timeline'].includes(tool) ? (
             <p>{d('noNote')}</p>
           ) : (

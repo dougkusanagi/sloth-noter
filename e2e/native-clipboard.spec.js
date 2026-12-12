@@ -543,7 +543,7 @@ for (const platform of ['Linux x86_64', 'MacIntel']) {
     await page.keyboard.press('Control+Alt+f')
     await expect(page.locator('.app')).toHaveClass('app focus-mode')
     await expect(page.locator('.app-header')).toBeVisible()
-    await expect(page.locator('.menu-trigger')).toBeHidden()
+    await expect(page.locator('.menu-trigger')).toBeVisible()
     await expect(page.locator('.tabs')).toBeHidden()
     await expect(page.locator('.document-info')).toBeHidden()
     await expect(page.locator('.notes-sidebar')).toHaveCount(0)
@@ -556,14 +556,13 @@ for (const platform of ['Linux x86_64', 'MacIntel']) {
       await expect(
         page.getByRole('button', { name: 'Fechar janela', exact: true }),
       ).toBeInViewport()
-      await page.locator('.focus-exit-region').hover()
       const controls = await page.locator('.window-controls').boundingBox()
-      const exit = await page.locator('.focus-exit').boundingBox()
-      expect(exit.x >= controls.x + controls.width || exit.x + exit.width <= controls.x).toBe(true)
+      const exit = await page.locator('.simple-switch').boundingBox()
+      expect(exit.y >= controls.y + controls.height).toBe(true)
       expect(
         await page
           .locator('.window-drag-space')
-          .evaluate((el) => el.getBoundingClientRect().width > innerWidth / 2),
+          .evaluate((el) => el.getBoundingClientRect().width > 48),
       ).toBe(true)
     }
     await page.getByRole('button', { name: 'Minimizar', exact: true }).click()

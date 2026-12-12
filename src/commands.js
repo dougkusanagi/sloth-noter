@@ -33,7 +33,7 @@ import {
   Keyboard,
   Settings,
   Info,
-  Command,
+  Terminal,
   LifeBuoy,
   NotebookPen,
   MoveHorizontal,
@@ -171,7 +171,7 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode,
     [
       'menu.app',
       [
-        ['commands', 'menu.commands', Command, 'Shift+P', false, true],
+        ['commands', 'menu.commands', Terminal, 'Shift+P', false, true],
         ['settings', 'menu.settings', Settings, ',', false, true],
         ['about', 'settings.about', Info, 'F1'],
         ['shortcuts', 'menu.shortcuts', Keyboard, 'Shift+/'],

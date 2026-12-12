@@ -138,6 +138,8 @@ test('arrastar um cartão para outra coluna move a linha e acerta o status', asy
     (await column(page, 'Feito').boundingBox()).height - 6,
   )
   await expect(column(page, 'Feito')).toContainText('Cache')
+  // Fixed-width columns can scroll while dragging toward the right edge.
+  await column(page, 'Fazer').scrollIntoViewIfNeeded()
   await drag(
     page,
     column(page, 'Fazer').locator('.board-card', { hasText: 'Fila' }),

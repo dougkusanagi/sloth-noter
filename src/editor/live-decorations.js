@@ -7,7 +7,7 @@ import { platform } from '../platform.js'
 import { sheetField } from './sheet.js'
 import { isolateHistory, undo } from '@codemirror/commands'
 import { toast } from 'sonner'
-import { applyTaskStatusChange } from '../task-note.js'
+import { applyTaskStatusChange, emptyDoneHeadings } from '../task-note.js'
 import { markdownTree, walk, imageReferences } from '../markdown-model.js'
 import {
   isTableFlagsLine,
@@ -57,7 +57,10 @@ export function selectionLineSignature(state, selection = state.selection) {
       const startLine = state.doc.lineAt(range.from)
       const prefix = TASK_PREFIX.exec(startLine.text)
       const inTaskMarker = prefix && range.from < startLine.from + prefix[0].length
-      return `${startLine.number}:${state.doc.lineAt(range.to).number}:${range.empty}:${Boolean(inTaskMarker)}:${column}`
+      // Moving within a line can reveal or compact its links and inline images.
+      const inlinePosition =
+        startLine.text.includes('[') || line.text.includes('[') ? range.from + '-' + range.to : ''
+      return `${inlinePosition}:${startLine.number}:${state.doc.lineAt(range.to).number}:${range.empty}:${Boolean(inTaskMarker)}:${column}`
     })
     .join(',')
 }
@@ -295,7 +298,7 @@ export function dispatchTaskStatus(view, mark, status) {
       : t('task.movedBack')
     toast(label, {
       action: {
-        label: t('toolbar.undo'),
+        label: t('board.undo'),
         onClick: () => undo(view),
       },
     })
@@ -359,9 +362,13 @@ class TaskWidget extends WidgetType {
       openMenu(event.clientX || box.left, event.clientY || box.bottom)
     })
     onLongPress(input, openMenu)
-    input.addEventListener('change', () =>
-      dispatchTaskStatus(view, Number(input.dataset.mark), input.checked ? 'done' : 'todo'),
-    )
+    input.addEventListener('change', () => {
+      // CodeMirror may reuse this exact widget for the next task at the same offset.
+      const status = input.checked ? 'done' : 'todo'
+      input.checked = input.getAttribute('aria-checked') === 'true'
+      input.indeterminate = input.getAttribute('aria-checked') === 'mixed'
+      dispatchTaskStatus(view, Number(input.dataset.mark), status)
+    })
     return input
   }
   updateDOM(input) {
@@ -647,6 +654,8 @@ function documentDecorations(view) {
     doc,
     notes,
     folds,
+    hiddenDone: emptyDoneHeadings(text),
+    placeholderLine: emptyNoteBody(state) ? emptyBodyLine(state) : 0,
     text,
     foldable,
     accordionLines,
@@ -686,11 +695,12 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
     selectedLines.push({ first, last })
     for (let number = first; number <= last; number++) editing.add(number)
   }
-  const placeholderLine = emptyBodyLine(view.state)
   const gapLines = view.state.field(blockGaps, false)?.lines ?? new Set()
   // A column has no title line.
   const titleLine = view.state.facet(embeddedDocument) ? 0 : titleLineNumber(doc)
   const {
+    hiddenDone,
+    placeholderLine,
     text,
     foldable,
     accordionLines,
@@ -776,6 +786,10 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
         editing.has(setextPairs.get(number)) ||
         (fence &&
           selectedLines.some(({ first, last }) => first <= fence.last && last >= fence.first))
+      if (!active && hiddenDone.has(number - 1)) {
+        ranges.push(Decoration.line({ attributes: { class: 'cm-empty-done' } }).range(line.from))
+        continue
+      }
       // One level only. Literal text prevents recursive previews or embedded HTML.
       if (!active && line.text.startsWith('![[')) {
         const section = resolveBlock(view.state.facet(taskNotes), line.text)

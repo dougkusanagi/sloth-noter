@@ -983,6 +983,7 @@ textarea:focus-visible {
 .visual-editor .cm-md-table-headrow {
   z-index: 2;
 }
+.visual-editor .cm-empty-done,
 .visual-editor .cm-md-table-meta,
 .visual-editor .cm-md-accordion-meta {
   display: none;
@@ -3573,9 +3574,6 @@ body.cm-section-dragging * {
   .visual-editor .cm-md-code.cm-code-collapsed {
     padding-right: 125px;
   }
-}
-.focus-mode .document-outline-dock {
-  top: 0;
 }
 
 /* Summary under the title of a task note (ADR 0033): dates, then one chip per column. */

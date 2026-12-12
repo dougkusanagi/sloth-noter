@@ -41,6 +41,7 @@ export function createPersistence(adapter, label = adapter.label) {
         }
       return {
         document: read.document,
+        firstRun: current == null && legacy == null,
         error: await persistence.save(read.document),
         blocked: false,
         raw: null,

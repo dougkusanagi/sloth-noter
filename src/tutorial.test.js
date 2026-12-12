@@ -6,8 +6,8 @@ describe('in-app tutorial', () => {
   test('guide includes all seven chapters and focus mode instructions in pt-BR and en', () => {
     const pt = tutorialGuideBody('pt-BR')
     assert.ok(pt.includes('# Comece aqui'))
-    assert.ok(pt.includes('Experimentar o modo foco'))
-    assert.ok(pt.includes('Sair do modo foco'))
+    assert.ok(pt.includes('Abrir exemplo de Paraty'))
+    assert.ok(pt.includes('Sair do modo simples'))
     for (const heading of [
       '## 1. Primeira nota',
       '## 2. Editar e ler',
@@ -22,20 +22,20 @@ describe('in-app tutorial', () => {
 
     const en = tutorialGuideBody('en')
     assert.ok(en.includes('# Get started'))
-    assert.ok(en.includes('Try focus mode'))
+    assert.ok(en.includes('Try the example'))
     assert.ok(en.includes('## 5. Build a budget'))
   })
 
   test('practice note contains explicit focus exit, board sections and a SUM formula', () => {
     const pt = tutorialPracticeNote('pt-BR')
     assert.ok(pt.includes('Esc'))
-    assert.ok(pt.includes('Sair do modo foco'))
+    assert.ok(pt.includes('Sair do modo simples'))
     assert.ok(pt.includes('## Preparativos'))
     assert.ok(pt.includes('## Roteiro'))
     assert.ok(pt.includes('=SUM(B2:B4)'))
 
     const en = tutorialPracticeNote('en')
-    assert.ok(en.includes('Exit focus mode'))
+    assert.ok(en.includes('Exit simple mode'))
     assert.ok(en.includes('=SUM(B2:B4)'))
   })
 })

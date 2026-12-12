@@ -94,6 +94,8 @@ for (const { label, create } of implementations) {
     assert.equal(started.error, null)
     assert.equal(started.blocked, false)
     assert.equal(started.document.notes.length, 1)
+    assert.equal(started.firstRun, true)
+    assert.ok(!(await backing.newPersistence().load()).firstRun)
     assert.equal(JSON.parse(backing.read()).version, 3)
   })
 

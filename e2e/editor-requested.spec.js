@@ -327,10 +327,7 @@ for (const width of [390, 1280]) {
     await page.keyboard.press('Escape')
     await editor.focus()
     await page.keyboard.type('Conteúdo da página')
-    await expect(editor.locator('.cm-line').nth(1)).toHaveAttribute(
-      'data-placeholder',
-      'Sobre o que é esta nota? (opcional)',
-    )
+    await expect(editor.locator('.cm-empty-body')).toHaveCount(0)
     await expect(editor).toContainText('Conteúdo da página')
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()

@@ -813,10 +813,18 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   gap: 14px;
   padding: 2px 0;
 }
-[data-platform='mobile'] .about-panel .about-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 13px;
+[data-platform='mobile'] .about-hero {
+  padding: 14px 16px;
+  flex-direction: column;
+  gap: 12px;
+}
+[data-platform='mobile'] .about-hero::before {
+  position: static;
+  mask-image: none;
+  width: 100%;
+  height: 90px;
+  border-radius: var(--radius-md);
+  background-position: 50% 28%;
 }
 [data-platform='mobile'] .about-highlights {
   grid-template-columns: 1fr;
@@ -2091,6 +2099,45 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   letter-spacing: -0.015em;
 }
 
+[data-platform='mobile'] .mobile-task-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 16px 0;
+}
+[data-platform='mobile'] .mobile-task-tools .mobile-search {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+[data-platform='mobile'] .mobile-task-tools .sidebar-add {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-md);
+}
+[data-platform='mobile'] .mobile-task-tools .sidebar-add svg {
+  width: 21px;
+  height: 21px;
+}
+[data-platform='mobile'] .task-filter-menu {
+  width: min(260px, 90vw);
+  max-height: min(60dvh, 520px);
+  overscroll-behavior: contain;
+  font-size: 0.9375rem;
+}
+[data-platform='mobile'] .task-filter-menu button,
+[data-platform='mobile'] .task-filter-chip {
+  min-height: 44px;
+}
+[data-platform='mobile'] .task-filter-chips {
+  margin: 8px 16px 0;
+  padding: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Tasks tab: clean note groups and reduced visual noise. */
 [data-platform='mobile'] .tasks-library {
   padding: 14px 16px 28px;
@@ -2115,7 +2162,8 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   letter-spacing: -0.01em;
 }
 [data-platform='mobile'] .task-open-note {
-  opacity: 0.4;
+  opacity: 1;
+  color: var(--muted);
 }
 [data-platform='mobile'] .task-open-note:active,
 [data-platform='mobile'] .task-open-note:focus-visible {
@@ -2987,6 +3035,8 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 
 [data-platform='mobile'] .mobile-guide-cta {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 12px 16px 4px;
 }
 [data-platform='mobile'] .mobile-guide-cta .button {
@@ -3013,4 +3063,95 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 }
 [data-platform='mobile'] .mobile-outline .outline-search input {
   font-size: 16px;
+}
+
+[data-platform='mobile'] .task-board[data-compact] .board-cover {
+  width: calc(100% + 62px);
+  margin: -12px -48px 10px -14px;
+}
+
+[data-platform='mobile'] .guide-cover {
+  height: 80px;
+  border-radius: var(--radius-md);
+}
+[data-platform='mobile'] .tutorial-video-caption button {
+  min-height: 44px;
+}
+[data-platform='mobile'] .video-heading button {
+  min-width: 44px;
+  justify-content: center;
+}
+
+[data-platform='mobile'] .video-heading strong,
+[data-platform='mobile'] .video-chapters:not([data-open]) {
+  display: none;
+}
+[data-platform='mobile'] .video-heading .chapter-toggle {
+  display: flex;
+  margin-right: auto;
+  font-weight: 600;
+  color: var(--ink);
+}
+[data-platform='mobile'] .chapter-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+[data-platform='mobile'] .video-heading:has([aria-expanded='false']) {
+  margin: 0;
+  padding: 0;
+  border-bottom: 0;
+}
+[data-platform='mobile'] .mobile-images-toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9375rem;
+}
+[data-platform='mobile'] .mobile-images-filters {
+  display: flex;
+  flex: 1 1 auto;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--well-bg);
+}
+[data-platform='mobile'] .mobile-images-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 550;
+}
+[data-platform='mobile'] .mobile-images-filters button {
+  flex: 1 0 auto;
+}
+[data-platform='mobile'] .mobile-images-filters [aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--paper);
+  box-shadow: 0 1px 3px var(--edge);
+}
+[data-platform='mobile'] .mobile-images-toolbar > button {
+  color: var(--accent-ink);
+  background: var(--active);
+  border-radius: var(--radius-md);
+  min-height: 48px;
+}
+[data-platform='mobile'] .mobile-image-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  overflow: hidden;
+}
+[data-platform='mobile'] .mobile-images figcaption {
+  overflow-wrap: anywhere;
 }

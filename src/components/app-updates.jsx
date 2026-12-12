@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, Loader2, RotateCw } from 'lucide-react'
 import { check as checkUpdate } from '@tauri-apps/plugin-updater'
 import { toast } from 'sonner'
-import { downloadUpdate, scheduleUpdateChecks } from '../app-updates.js'
+import { downloadUpdate, scheduleUpdateChecks, updateFeedbackWindow } from '../app-updates.js'
 import { triggerUpdateWaveFromElement, triggerUpdateWaveFromEvent } from '../update-wave.js'
 import { t } from '../i18n.js'
 
 const toastOptions = { id: 'app-update', position: 'bottom-right' }
 
 export function useAppUpdates(invoke, { beforeInstall, resume }) {
+  const [checking, setChecking] = useState(false)
   const [update, setUpdate] = useState(null)
   const [phase, setPhase] = useState('available')
   const [percent, setPercent] = useState(null)
@@ -22,19 +23,19 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
   const callbacks = useRef({ beforeInstall, resume })
   callbacks.current = { beforeInstall, resume }
   const check = useCallback(
-    async (manual = true) => {
+    async ({ manual = true, inline = false } = {}) => {
       if (!invoke || busy.current) return
-      if (pending.current) {
-        if (manual) {
-          pending.current.manual = true
-          toast.loading(t('updates.checking'), toastOptions)
-        }
-        return
+      const request = pending.current ?? { manual, cancelled: false }
+      if (manual) {
+        request.manual = true
+        if (inline) request.feedback ??= updateFeedbackWindow()
+        setChecking(true)
+        if (!inline) toast.loading(t('updates.checking'), toastOptions)
+        else toast.dismiss(toastOptions.id)
       }
-      const request = { manual, cancelled: false }
+      if (pending.current) return
       pending.current = request
       lastCheckedAt.current = Date.now()
-      if (manual) toast.loading(t('updates.checking'), toastOptions)
       try {
         const environment = await invoke('update_environment')
         if (!mounted.current || request.cancelled) return
@@ -44,6 +45,7 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
               await invoke('update_open_store')
               if (mounted.current && !request.cancelled) toast.dismiss(toastOptions.id)
             } catch {
+              if (request.feedback) await request.feedback
               if (mounted.current && !request.cancelled)
                 toast.error(t('updates.storeFailed'), toastOptions)
             }
@@ -51,10 +53,13 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
           return
         }
         if (environment !== 'standalone') {
-          if (request.manual) toast.info(t('updates.installedOnly'), toastOptions)
+          if (request.feedback) await request.feedback
+          if (mounted.current && !request.cancelled && request.manual)
+            toast.info(t('updates.installedOnly'), toastOptions)
           return
         }
         const result = await checkUpdate({ timeout: 12000 })
+        if (request.feedback) await request.feedback
         if (!mounted.current || request.cancelled) {
           await result?.close()
           return
@@ -85,10 +90,14 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
             toastOptions,
           )
       } catch {
+        if (request.feedback) await request.feedback
         if (mounted.current && !request.cancelled && request.manual)
           toast.error(t('updates.failed'), toastOptions)
       } finally {
-        if (pending.current === request) pending.current = null
+        if (pending.current === request) {
+          pending.current = null
+          if (request.manual) setChecking(false)
+        }
       }
     },
     [invoke],
@@ -98,7 +107,8 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
     const stopChecks = invoke
       ? scheduleUpdateChecks(
           () => {
-            if (phaseRef.current !== 'ready' && phaseRef.current !== 'restart') check(false)
+            if (phaseRef.current !== 'ready' && phaseRef.current !== 'restart')
+              check({ manual: false })
           },
           { lastCheckedAt, checkWhileHidden: true },
         )
@@ -182,7 +192,7 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
       if (!mounted.current) void resource.current?.close().catch(() => {})
     }
   }
-  return { update, phase, percent, check, download, install }
+  return { update, phase, percent, checking, check, download, install }
 }
 
 /**

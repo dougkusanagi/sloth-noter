@@ -213,12 +213,9 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: repeating-radial-gradient(
-    ellipse 150px 115px at 102% 154%,
-    transparent 0 7px,
-    color-mix(in srgb, var(--accent) 19%, transparent) 7.5px 8px
-  );
-  mask-image: linear-gradient(to left, black, transparent 55%);
+  background: url('./assets/welcome-sloth.png') right center / auto 100% no-repeat;
+  opacity: 0.32;
+  mask-image: linear-gradient(to left, black, transparent min(45%, 180px));
 }
 .desk .desk-current:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 10%, var(--paper));
@@ -501,4 +498,18 @@ button.shared-section:hover {
   .desk button {
     min-height: 44px;
   }
+}
+
+.desk-layout[data-compact] {
+  display: flex;
+  flex-direction: column;
+}
+.desk-layout[data-compact] .desk-page {
+  flex: 1;
+}
+.palette.desk:has([data-compact]) {
+  width: min(560px, 100%);
+}
+.desk header .desk-icon {
+  margin-inline-start: 0;
 }

@@ -1,5 +1,10 @@
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000
 
+// Start alongside the request so slow checks incur no extra delay.
+export function updateFeedbackWindow() {
+  return new Promise((resolve) => setTimeout(resolve, 800))
+}
+
 /** Download completion is not readiness: download() also verifies the signature. */
 export async function downloadUpdate(update, onProgress) {
   let total = 0

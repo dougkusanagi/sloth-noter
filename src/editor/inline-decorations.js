@@ -108,7 +108,13 @@ export function addInlineRangeDecorations(
       }
       continue
     }
-    const editingToken = editing && (!linksOnly || token.kind === 'wiki' || token.kind === 'link')
+    const link = token.kind === 'wiki' || token.kind === 'link'
+    const touches =
+      !selection ||
+      (selection.empty
+        ? selection.from >= start && selection.from <= end
+        : selection.from < end && selection.to > start)
+    const editingToken = editing && (link ? touches : !linksOnly)
     if (!editingToken) {
       if (start < contentStart) ranges.push(Decoration.replace({}).range(start, contentStart))
       if (contentEnd < end) ranges.push(Decoration.replace({}).range(contentEnd, end))

@@ -48,7 +48,6 @@ export function AboutPanel({ updates, onOpenChangelog, onOpenGuide } = {}) {
   return (
     <div className="about-panel">
       <div className="about-hero">
-        <img className="about-icon" src="/brand/sloth-note.svg" alt="" width="56" height="56" />
         <div className="about-meta">
           <p className="about-line">Sloth Note · {t('about.version', { version })}</p>
           <p className="about-description">{t('about.description')}</p>
@@ -79,14 +78,18 @@ export function AboutPanel({ updates, onOpenChangelog, onOpenGuide } = {}) {
               type="button"
               className="button about-update-check"
               disabled={updates.checking}
-              onClick={() => updates.check()}
+              aria-busy={updates.checking}
+              onClick={() => updates.check({ inline: true })}
             >
               <RefreshCw
                 size={15}
                 className={updates.checking ? 'spin' : undefined}
                 aria-hidden="true"
               />
-              <span>{t(updates.checking ? 'updates.verifyingShort' : 'updates.check')}</span>
+              <span className="about-check-label">
+                <span aria-hidden="true">{t('updates.check')}</span>
+                <span>{t(updates.checking ? 'updates.verifyingShort' : 'updates.check')}</span>
+              </span>
             </button>
           )}
         </div>

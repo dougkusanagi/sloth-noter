@@ -11,7 +11,7 @@ import {
   Sun,
   Moon,
   Focus,
-  Palette,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { FONT_SIZE, CONTENT_WIDTH, contentWidth } from '../storage.js'
 import { t } from '../i18n.js'
@@ -56,7 +56,7 @@ export function DisplayMenu({ prefs, onChange, focusMode, onToggleFocus }) {
         aria-controls="display-menu"
         onClick={() => setOpen((value) => !value)}
       >
-        <Palette size={16} aria-hidden="true" />
+        <SlidersHorizontal size={16} aria-hidden="true" />
       </ShortcutButton>
       {open && (
         <div

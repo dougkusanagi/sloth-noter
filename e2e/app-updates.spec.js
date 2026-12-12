@@ -414,7 +414,6 @@ test('clicking update triggers a non-blocking prismatic wave and cleans up after
   await expect(install(page)).toBeEnabled()
 })
 
-
 test('note actions remain clickable with hidden tabs and in focus mode', async ({ page }) => {
   await native(page, { current: true, tabsHidden: true })
   await page.goto('/')
@@ -425,11 +424,29 @@ test('note actions remain clickable with hidden tabs and in focus mode', async (
   await actions.click()
 
   await page.getByRole('button', { name: 'Aparência', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: /Modo foco/ }).click()
+  await page.getByRole('menuitemcheckbox', { name: /Modo simples/ }).click()
   const library = page.locator('.sidebar-toggle')
   await library.click()
   await expect(library).toHaveAttribute('aria-expanded', 'true')
   await actions.click()
   await expect(actions).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('.app')).toHaveClass(/focus-mode/)
+})
+
+test('About shows progress before an immediate development notice', async ({ page }) => {
+  await native(page, { development: true })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Configurações', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sobre', exact: true }).click()
+  const button = page.locator('.about-update-check')
+  const notice = page.locator('[data-sonner-toast]')
+  await button.click()
+  await expect(button).toBeDisabled()
+  await expect(button).toHaveAccessibleName('Verificando…')
+  await expect(button.locator('svg')).toHaveCSS('animation-name', 'spin')
+  await expect(notice).toHaveCount(0)
+  await expect(notice).toContainText('A atualização automática está disponível')
+  await expect(button).toBeEnabled()
 })
