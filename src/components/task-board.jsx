@@ -32,11 +32,14 @@ import {
   Ellipsis,
   EyeOff,
   GripVertical,
+  Image,
   ListChecks,
   Plus,
   Search,
   SlidersHorizontal,
+  Tag,
   Undo2,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { addBoardTask, setCardStatus, setCardText } from '../task-board.js'
@@ -212,7 +215,8 @@ function CardBody({
   onOpenMenu,
 }) {
   const text = taskDate(card.text)?.text ?? card.text
-  const label = plain(text)
+  const { clean: textWithoutTags, tags } = extractCardTags(text)
+  const label = plain(textWithoutTags)
   const closed = card.children.filter(
     (child) => child.status === 'done' || child.status === 'canceled',
   ).length
@@ -232,8 +236,17 @@ function CardBody({
               onClick={onStartEdit}
             />
           )}
-          <CardContent text={text} />
+          <CardContent text={textWithoutTags} />
           <TaskDateBadge text={card.text} />
+          {tags.length > 0 && (
+            <span className="board-card-tags">
+              {tags.map((tag) => (
+                <span key={tag} className="board-card-tag">
+                  {tag}
+                </span>
+              ))}
+            </span>
+          )}
         </div>
       )}
       {card.children.length > 0 && (
@@ -449,7 +462,253 @@ function SortableColumn({ targeted, column, compact, readOnly, children }) {
  *   with an optional button to materialize the H2 sections in the note.
  * Powered by `@dnd-kit` for reliable Pointer, Touch and Keyboard drag-and-drop.
  */
-export function TaskBoard({ body, onChange, onOpenWiki, compact = false, readOnly = false }) {
+const CARD_TAG_RE = /(?:^|\s)(#[\p{L}\p{N}_-]+)/gu
+const SUGGESTED_TAGS = ['#prioridade', '#segurança', '#urgente', '#bug', '#ideia']
+
+function normalizeTag(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/^#+/, '')
+    .replace(/\s+/g, '-')
+  return cleaned ? `#${cleaned}` : ''
+}
+
+function extractCardTags(text) {
+  const tags = []
+  const seen = new Set()
+  const clean = text
+    .replace(CARD_TAG_RE, (_, tag) => {
+      const key = tag.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        tags.push(tag)
+      }
+      return ''
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return { clean, tags }
+}
+
+function joinCardTags(text, tags) {
+  const base = text.trim()
+  const tail = tags.join(' ')
+  return [base, tail].filter(Boolean).join(' ')
+}
+
+function CardDetailModal({ card, readOnly, onSave, onStatusChange, onToggleSubtask, onClose }) {
+  const initial = useMemo(() => extractCardTags(card.text), [card.text])
+  const [text, setText] = useState(initial.clean)
+  const [tags, setTags] = useState(initial.tags)
+  const [tagInput, setTagInput] = useState('')
+  const statuses = ['todo', 'doing', 'waiting', 'done', 'canceled']
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  function addTag(raw) {
+    const normalized = normalizeTag(raw)
+    if (!normalized) return
+    setTags((prev) =>
+      prev.some((item) => item.toLowerCase() === normalized.toLowerCase())
+        ? prev
+        : [...prev, normalized],
+    )
+    setTagInput('')
+  }
+
+  function removeTag(tag) {
+    setTags((prev) => prev.filter((item) => item !== tag))
+  }
+
+  function handleSave(event) {
+    event?.preventDefault()
+    onSave(joinCardTags(text, tags))
+  }
+
+  return createPortal(
+    <div
+      className="board-modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="board-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('board.modalTitle')}
+      >
+        <header className="board-modal-header">
+          <h3>{t('board.modalTitle')}</h3>
+          <button
+            type="button"
+            className="button quiet board-modal-close"
+            aria-label={t('board.cancel')}
+            onClick={onClose}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </header>
+        <form className="board-modal-body" onSubmit={handleSave}>
+          <label className="board-modal-field">
+            <span>{t('board.modalText')}</span>
+            <textarea
+              className="board-modal-textarea"
+              autoFocus
+              rows={3}
+              disabled={readOnly}
+              value={text}
+              onChange={(event) => setText(event.target.value.replace(/\n/g, ' '))}
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                  event.preventDefault()
+                  handleSave()
+                }
+              }}
+            />
+          </label>
+
+          <div className="board-modal-section">
+            <span className="board-modal-label">
+              <Tag size={13} aria-hidden="true" />
+              {t('board.modalTags')}
+            </span>
+            {tags.length > 0 && (
+              <div className="board-modal-tags">
+                {tags.map((tag) => (
+                  <span key={tag} className="board-card-tag board-card-tag-editable">
+                    {tag}
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        aria-label={`${t('board.cancel')} ${tag}`}
+                        onClick={() => removeTag(tag)}
+                      >
+                        <X size={11} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
+            {!readOnly && (
+              <>
+                <div className="board-modal-tag-row">
+                  <input
+                    type="text"
+                    className="board-modal-tag-input"
+                    value={tagInput}
+                    placeholder={t('board.modalTagPlaceholder')}
+                    onChange={(event) => setTagInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        addTag(tagInput)
+                      }
+                    }}
+                  />
+                  <button type="button" className="button quiet" onClick={() => addTag(tagInput)}>
+                    {t('board.modalAddTag')}
+                  </button>
+                </div>
+                <div className="board-modal-suggestions">
+                  {SUGGESTED_TAGS.filter(
+                    (item) => !tags.some((existing) => existing.toLowerCase() === item.toLowerCase()),
+                  ).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className="board-tag-suggestion"
+                      onClick={() => addTag(item)}
+                    >
+                      + {item}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {!readOnly && (
+            <div className="board-modal-section">
+              <span className="board-modal-label">{t('board.modalStatus')}</span>
+              <div className="board-modal-statuses">
+                {statuses.map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    className="board-filter-chip"
+                    aria-pressed={card.status === status}
+                    onClick={() => onStatusChange(status)}
+                  >
+                    {t(`task.status.${status}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {card.children.length > 0 && (
+            <div className="board-modal-section">
+              <span className="board-modal-label">{t('board.modalSubtasks')}</span>
+              <ul className="board-subtasks">
+                {card.children.map((child) => {
+                  const isDone = child.status === 'done' || child.status === 'canceled'
+                  return (
+                    <li key={child.mark} className="board-subtask" data-done={isDone || undefined}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={isDone}
+                          disabled={readOnly}
+                          onChange={(event) =>
+                            onToggleSubtask?.(child.mark, event.target.checked ? 'done' : 'todo')
+                          }
+                        />
+                        <span>{plain(child.text)}</span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+
+          <footer className="board-modal-footer">
+            <button type="button" className="button quiet" onClick={onClose}>
+              {t('board.cancel')}
+            </button>
+            {!readOnly && (
+              <button type="submit" className="button primary">
+                {t('board.save')}
+              </button>
+            )}
+          </footer>
+        </form>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export function TaskBoard({
+  body,
+  onChange,
+  onOpenWiki,
+  onOpenCover,
+  compact = false,
+  readOnly = false,
+}) {
   const [tab, setTab] = useState(0)
   const [history, setHistory] = useState([])
   const [adding, setAdding] = useState(null)
@@ -755,6 +1014,18 @@ export function TaskBoard({ body, onChange, onOpenWiki, compact = false, readOnl
             </button>
           )}
           <div className="board-actions">
+            {!readOnly && onOpenCover && (
+              <button
+                type="button"
+                className="board-undo"
+                aria-label={t('board.cover')}
+                title={t('board.cover')}
+                onClick={onOpenCover}
+              >
+                <Image size={15} aria-hidden="true" />
+                {!compact && t('board.cover')}
+              </button>
+            )}
             {!readOnly && isVirtual && (
               <button
                 type="button"
@@ -1083,7 +1354,7 @@ export function TaskBoard({ body, onChange, onOpenWiki, compact = false, readOnl
                                     current={current}
                                     compact={compact}
                                     readOnly={readOnly}
-                                    editing={editing === card.mark}
+                                    editing={false}
                                     expanded={expandedCards.has(card.mark)}
                                     onToggleExpand={() =>
                                       setExpandedCards((prev) => {
@@ -1198,6 +1469,33 @@ export function TaskBoard({ body, onChange, onOpenWiki, compact = false, readOnl
           )}
         </WikiContext.Provider>
       </DndContext>
+      {editing !== null &&
+        (() => {
+          const editingCard = rawColumns
+            .flatMap((col) => col.cards)
+            .find((item) => item.mark === editing)
+          if (!editingCard) return null
+          return (
+            <CardDetailModal
+              card={editingCard}
+              readOnly={readOnly}
+              onSave={(nextText) => {
+                const trimmed = nextText.trim()
+                if (trimmed && trimmed !== editingCard.text) {
+                  apply((source) => setCardText(source, editingCard.mark, trimmed))
+                }
+                setEditing(null)
+              }}
+              onStatusChange={(nextStatus) => {
+                apply((source) => setCardStatus(source, editingCard.mark, nextStatus, taskSettings))
+              }}
+              onToggleSubtask={(mark, nextStatus) => {
+                apply((source) => setCardStatus(source, mark, nextStatus, taskSettings))
+              }}
+              onClose={() => setEditing(null)}
+            />
+          )
+        })()}
     </section>
   )
 }

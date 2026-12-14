@@ -21,6 +21,7 @@ export const BLOCK_LABELS = {
   date: 'mobile.today',
   columns: 'block.columns',
   accordion: 'block.accordion',
+  tabs: 'block.tabs',
   template: 'block.template',
   variable: 'block.variable',
 }
@@ -53,6 +54,7 @@ export const MOBILE_INSERT_BLOCKS = [
   ['date', BLOCK_LABELS.date, 'dd/mm/aaaa'],
   ['columns', BLOCK_LABELS.columns, 'A  |  B'],
   ['accordion', BLOCK_LABELS.accordion, '▸'],
+  ['tabs', BLOCK_LABELS.tabs, '◫'],
   ['template', BLOCK_LABELS.template, '▤'],
   ['variable', BLOCK_LABELS.variable, '{{…}}'],
 ]

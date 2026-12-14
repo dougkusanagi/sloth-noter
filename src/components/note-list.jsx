@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ChevronRight,
@@ -6,11 +6,13 @@ import {
   FilePlus,
   FileText,
   Folder,
+  FolderOpen,
   FolderPlus,
   Pencil,
   Pin,
   Trash2,
   CheckCircle2,
+  X,
 } from 'lucide-react'
 import { noteTasks } from '../tasks.js'
 import { notePreview, displayName } from '../note-title.js'
@@ -54,6 +56,7 @@ export function NoteList({
   openFirst = true,
   query,
   activeId,
+  previewId = null,
   openIds,
   pinnedIds = [],
   onOpen,
@@ -68,12 +71,16 @@ export function NoteList({
   onCreateGroup,
   onRenameNote,
   onCopyPathNote,
+  onRevealNote,
   onTrashNote,
+  onTrashNotes,
   onCompleteNote,
 }) {
   const searching = Boolean(query.trim())
   const [menu, setMenu] = useState(null)
   const [drag, setDrag] = useState(null)
+  const [selectedIds, setSelectedIds] = useState([])
+  const anchorIdRef = useRef(null)
   const dragRef = useRef(null)
   const suppressClick = useRef(false)
   const menuFirst = useRef(null)
@@ -92,6 +99,23 @@ export function NoteList({
     if (target.top < bounds.top) scroller.scrollTop += target.top - bounds.top
     else if (target.bottom > bounds.bottom) scroller.scrollTop += target.bottom - bounds.bottom
   }, [activeId, activeName, query])
+
+  useEffect(() => {
+    const valid = new Set(notes.map((note) => note.id))
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => valid.has(id))
+      return next.length === prev.length ? prev : next
+    })
+  }, [notes])
+
+  useEffect(() => {
+    if (!selectedIds.length) return
+    const onKey = (event) => {
+      if (event.key === 'Escape') setSelectedIds([])
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [selectedIds.length])
 
   useEffect(() => {
     if (!menu) return
@@ -151,8 +175,12 @@ export function NoteList({
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId)
     if (cancelled || !state?.active || state.over === null) return
-    const note = notes.find((item) => item.id === state.id)
-    if (note && (groupOf(note) ?? '') !== state.over) onMoveGroup(state.id, state.over)
+    const movingIds =
+      selectedIds.length > 1 && selectedIds.includes(state.id) ? selectedIds : [state.id]
+    for (const id of movingIds) {
+      const note = notes.find((item) => item.id === id)
+      if (note && (groupOf(note) ?? '') !== state.over) onMoveGroup(id, state.over)
+    }
   }
   // Notes pointing at a folder that no longer exists are shown loose.
   const groupOf = (note) => (groups.includes(note.group) ? note.group : undefined)
@@ -172,28 +200,93 @@ export function NoteList({
     action(target)
   }
 
-  // Open notes follow the tab strip's order; the rest come after them.
-  const tabRank = (id) => {
-    const index = openIds.indexOf(id)
-    return index < 0 ? Infinity : index
+  const { shown, loose, visibleGroups, orderedIds } = useMemo(() => {
+    const groupOfNote = (note) => (groups.includes(note.group) ? note.group : undefined)
+    const tabRank = (id) => {
+      if (id === previewId) return Infinity
+      const index = openIds.indexOf(id)
+      return index < 0 ? Infinity : index
+    }
+    const nextShown = notes
+      .map((note) => ({ note, result: noteSearchResult(note, query) }))
+      .filter(({ result }) => !searching || result.matches.length || result.titleMatches.length)
+      .sort(
+        (a, b) =>
+          (searching ? compareNoteSearch(a, b, query) : 0) ||
+          (openFirst && !searching ? tabRank(a.note.id) - tabRank(b.note.id) : 0) ||
+          (sort === 'alphabetical'
+            ? displayName(a.note.name).localeCompare(displayName(b.note.name), undefined, {
+                sensitivity: 'base',
+                numeric: true,
+              })
+            : (b.note.modifiedAt ?? 0) - (a.note.modifiedAt ?? 0)),
+      )
+    const nextLoose = nextShown.filter(({ note }) => !groupOfNote(note))
+    const nextVisibleGroups = groups
+      .filter((group) => !searching || nextShown.some(({ note }) => groupOfNote(note) === group))
+      .sort((a, b) => {
+        if (!searching) return 0
+        const bestA = nextShown.find(({ note }) => groupOfNote(note) === a)
+        const bestB = nextShown.find(({ note }) => groupOfNote(note) === b)
+        return bestA && bestB ? compareNoteSearch(bestA, bestB, query) : 0
+      })
+    const nextOrderedIds = [
+      ...nextVisibleGroups.flatMap((group) =>
+        nextShown.filter(({ note }) => groupOfNote(note) === group).map(({ note }) => note.id),
+      ),
+      ...nextLoose.map(({ note }) => note.id),
+    ]
+    return {
+      shown: nextShown,
+      loose: nextLoose,
+      visibleGroups: nextVisibleGroups,
+      orderedIds: nextOrderedIds,
+    }
+  }, [notes, groups, query, searching, openFirst, openIds, previewId, sort])
+
+  function handleNoteClick(event, note, result) {
+    if (event.shiftKey) {
+      event.preventDefault()
+      const anchor = anchorIdRef.current ?? activeId ?? note.id
+      const start = orderedIds.indexOf(anchor)
+      const end = orderedIds.indexOf(note.id)
+      if (start >= 0 && end >= 0) {
+        const [from, to] = start <= end ? [start, end] : [end, start]
+        const range = orderedIds.slice(from, to + 1)
+        setSelectedIds((prev) =>
+          event.ctrlKey || event.metaKey ? [...new Set([...prev, ...range])] : range,
+        )
+      } else {
+        setSelectedIds([note.id])
+      }
+      return
+    }
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault()
+      anchorIdRef.current = note.id
+      setSelectedIds((prev) =>
+        prev.includes(note.id) ? prev.filter((id) => id !== note.id) : [...prev, note.id],
+      )
+      return
+    }
+    anchorIdRef.current = note.id
+    if (selectedIds.length) setSelectedIds([])
+    if (searching && result.matches.length) onSearchOpen(note.id, query.trim())
+    else onOpen(note.id)
   }
-  const shown = notes
-    .map((note) => ({ note, result: noteSearchResult(note, query) }))
-    .filter(({ result }) => !searching || result.matches.length || result.titleMatches.length)
-    .sort(
-      (a, b) =>
-        (searching ? compareNoteSearch(a, b, query) : 0) ||
-        (openFirst && !searching ? tabRank(a.note.id) - tabRank(b.note.id) : 0) ||
-        (sort === 'alphabetical'
-          ? displayName(a.note.name).localeCompare(displayName(b.note.name), undefined, {
-              sensitivity: 'base',
-              numeric: true,
-            })
-          : (b.note.modifiedAt ?? 0) - (a.note.modifiedAt ?? 0)),
-    )
+
+  function trashSelectedNotes() {
+    if (!selectedIds.length) return
+    const ids = [...selectedIds]
+    setSelectedIds([])
+    if (onTrashNotes) onTrashNotes(ids)
+    else ids.forEach((id) => onTrashNote(id))
+  }
+
   const renderNote = ({ note, result }) => {
     const preview = notePreview(note.body)
     const pinned = pinnedIds.includes(note.id)
+    const selected = selectedIds.includes(note.id)
     return (
       <div
         className="note-list-row"
@@ -208,8 +301,10 @@ export function NoteList({
             pinned ? `${displayName(note.name)} · ${t('tabs.pinned')}` : displayName(note.name)
           }
           aria-current={note.id === activeId ? 'page' : undefined}
+          aria-selected={selected || undefined}
           data-open={openIds.includes(note.id) || undefined}
           data-pinned={pinned || undefined}
+          data-selected={selected || undefined}
           onPointerDown={(event) => startDrag(event, note.id)}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
@@ -220,11 +315,7 @@ export function NoteList({
             event.preventDefault()
             event.stopPropagation()
           }}
-          onClick={() =>
-            searching && result.matches.length
-              ? onSearchOpen(note.id, query.trim())
-              : onOpen(note.id)
-          }
+          onClick={(event) => handleNoteClick(event, note, result)}
           onDoubleClick={() => onKeep(note.id)}
           onContextMenu={(event) => openMenu(event, { type: 'note', id: note.id })}
         >
@@ -264,15 +355,6 @@ export function NoteList({
     )
   }
 
-  const loose = shown.filter(({ note }) => !groupOf(note))
-  const visibleGroups = groups
-    .filter((group) => !searching || shown.some(({ note }) => groupOf(note) === group))
-    .sort((a, b) => {
-      if (!searching) return 0
-      const bestA = shown.find(({ note }) => groupOf(note) === a)
-      const bestB = shown.find(({ note }) => groupOf(note) === b)
-      return bestA && bestB ? compareNoteSearch(bestA, bestB, query) : 0
-    })
   if (!loose.length && !visibleGroups.length)
     return (
       <div
@@ -298,16 +380,33 @@ export function NoteList({
       [FilePlus, t('menu.newNote'), () => onCreateNote(group)],
       [FolderPlus, t('library.newFolder'), () => onCreateGroup()],
     ]
-    if (target.type === 'note')
-      items.push(
-        null,
-        [Pencil, t('library.rename'), () => onRenameNote(target.id)],
-        ...(onCopyPathNote ? [[Copy, t('library.copyPath'), () => onCopyPathNote(target.id)]] : []),
-        ...(noteTasks(notes.find((note) => note.id === target.id)?.body ?? '').length
-          ? [[CheckCircle2, t('completed.complete'), () => onCompleteNote(target.id)]]
-          : []),
-        [Trash2, t('library.trash'), () => onTrashNote(target.id)],
-      )
+    if (target.type === 'note') {
+      const bulkTarget = selectedIds.length > 1 && selectedIds.includes(target.id)
+      if (bulkTarget) {
+        items.push(
+          null,
+          [
+            Trash2,
+            t('library.trashSelected', { count: selectedIds.length }),
+            () => trashSelectedNotes(),
+          ],
+          [X, t('library.clearSelection'), () => setSelectedIds([])],
+        )
+      } else {
+        items.push(
+          null,
+          [Pencil, t('library.rename'), () => onRenameNote(target.id)],
+          ...(onCopyPathNote ? [[Copy, t('library.copyPath'), () => onCopyPathNote(target.id)]] : []),
+          ...(onRevealNote
+            ? [[FolderOpen, t('library.revealInFiles'), () => onRevealNote(target.id)]]
+            : []),
+          ...(noteTasks(notes.find((note) => note.id === target.id)?.body ?? '').length
+            ? [[CheckCircle2, t('completed.complete'), () => onCompleteNote(target.id)]]
+            : []),
+          [Trash2, t('library.trash'), () => onTrashNote(target.id)],
+        )
+      }
+    }
     if (target.type === 'group')
       items.push(
         null,
@@ -365,6 +464,31 @@ export function NoteList({
       }
       onContextMenu={(event) => openMenu(event, { type: 'empty' })}
     >
+      {selectedIds.length > 0 && (
+        <div className="note-batch-bar" role="toolbar" aria-label={t('library.selectedCount', { count: selectedIds.length })}>
+          <span className="note-batch-count">
+            {t('library.selectedCount', { count: selectedIds.length })}
+          </span>
+          <div className="note-batch-actions">
+            <button
+              type="button"
+              className="button quiet note-batch-btn"
+              title={t('library.trashSelected', { count: selectedIds.length })}
+              onClick={trashSelectedNotes}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="button quiet note-batch-btn"
+              title={t('library.clearSelection')}
+              onClick={() => setSelectedIds([])}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
       {visibleGroups.map((group) => {
         const members = shown.filter(({ note }) => groupOf(note) === group)
         return (

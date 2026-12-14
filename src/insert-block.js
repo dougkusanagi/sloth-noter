@@ -1,5 +1,6 @@
 import { calloutActions, calloutTemplate } from './callout.js'
 import { accordionTemplate } from './accordion.js'
+import { tabsTemplate } from './note-tabs.js'
 import { t } from './i18n.js'
 import { columnsTemplate } from './columns.js'
 import { titleEnd as noteTitleEnd } from './frontmatter.js'
@@ -27,6 +28,17 @@ export function blockTemplate(action) {
   }
   // An empty paragraph clears the block prefix of the current line.
   if (action === 'p') return { text: '', selectionFrom: 0, selectionTo: 0 }
+  if (action === 'tabs') {
+    const first = t('tabs.defaultFirst')
+    const second = t('tabs.defaultSecond')
+    const text = tabsTemplate(first, second)
+    const offset = text.indexOf(first)
+    return {
+      text,
+      select: { from: offset, to: offset + first.length },
+      focus: 'selection',
+    }
+  }
   if (action === 'accordion') {
     const title = t('accordion.defaultTitle')
     const text = accordionTemplate(title)
@@ -128,13 +140,17 @@ export function blockEdit(text, from, to, action) {
   }
   const before = text[from - 1] === '\n' ? '' : '\n\n'
   const after = to < text.length && text[to] !== '\n' ? '\n\n' : ''
-  const selected = ['code', 'columns', 'accordion'].includes(action) ? text.slice(from, to) : ''
+  const selected = ['code', 'columns', 'accordion', 'tabs'].includes(action)
+    ? text.slice(from, to)
+    : ''
   const insert =
     action === 'code' && selected
       ? `\`\`\`\n${selected}\n\`\`\``
       : action === 'columns' && selected
         ? columnsTemplate([selected, ''])
-        : action === 'accordion' && selected
+        : action === 'tabs' && selected
+          ? tabsTemplate(t('tabs.defaultFirst'), t('tabs.defaultSecond'), selected)
+          : action === 'accordion' && selected
           ? accordionTemplate(t('accordion.defaultTitle'), selected)
           : template.text
   return {

@@ -166,16 +166,42 @@ export function useNoteActions({
     }
     if (result.document) commit(result.document)
   }
-  async function deleteNote(id = active?.id) {
-    const note = data.notes.find((item) => item.id === id)
+  function deleteNote(id = active?.id) {
+    const note = current.current.notes.find((item) => item.id === id)
     if (!note) return
-    const confirmed = await ask({
-      kind: 'confirm',
-      message: t('dialog.moveToTrash', { name: note.name }),
-      confirmLabel: t('dialog.moveToTrashConfirm'),
-    })
-    if (!confirmed) return
     commit(moveToTrash(current.current, id, Date.now()))
+    toast(t('toast.movedToTrash', { name: note.name }), {
+      action: {
+        label: t('board.undo'),
+        onClick: () => restoreNote(id),
+      },
+    })
+  }
+  function deleteNotes(ids) {
+    const unique = [...new Set(ids)].filter((id) =>
+      current.current.notes.some((item) => item.id === id),
+    )
+    if (!unique.length) return
+    if (unique.length === 1) {
+      deleteNote(unique[0])
+      return
+    }
+    const now = Date.now()
+    let next = current.current
+    for (const id of unique) next = moveToTrash(next, id, now)
+    commit(next)
+    toast(t('toast.movedToTrashMany', { count: unique.length }), {
+      action: {
+        label: t('board.undo'),
+        onClick: () => {
+          let restored = current.current
+          for (const id of unique) restored = restoreFromTrash(restored, id)
+          commit(restored)
+          if (mode === 'reading') setMode('visual')
+          setSidebarSection('notes')
+        },
+      },
+    })
   }
   async function completeNote(id) {
     const note = current.current.notes.find((item) => item.id === id)
@@ -305,6 +331,7 @@ export function useNoteActions({
     selectAdjacentTab,
     renameNote,
     deleteNote,
+    deleteNotes,
     completeNote,
     reopenNote,
     restoreNote,

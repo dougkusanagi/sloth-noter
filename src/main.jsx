@@ -479,6 +479,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     selectAdjacentTab,
     renameNote,
     deleteNote,
+    deleteNotes,
     completeNote,
     reopenNote,
     restoreNote,
@@ -512,6 +513,19 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       toast.success(t('toast.pathCopied'))
     } catch {
       toast.error(t('toast.pathCopyFailed'))
+    }
+  }
+  async function revealNoteInFiles(id) {
+    if (!persistence.invoke) return
+    const note = current.current.notes.find((item) => item.id === id)
+    const vaultPath =
+      persistence.kind === 'vault' ? (persistence.vault?.path ?? persistence.label ?? null) : null
+    const target = notePath(note, { vaultPath, groups: current.current.groups })
+    if (!target) return
+    try {
+      await persistence.invoke('reveal_path', { path: target })
+    } catch {
+      toast.error(t('toast.revealFailed'))
     }
   }
   const adminActive = adminTab === 'active' && sync.isAdmin
@@ -1058,6 +1072,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       ids.push(note.id)
     }
     if (!ids.length) return
+    setReleaseDoc(null)
     commit({
       ...old,
       notes,
@@ -1116,6 +1131,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       draining = false
     }
 
+    const handleWindowFocus = () => {
+      drainOpenedFiles()
+    }
+    window.addEventListener('focus', handleWindowFocus)
+
     listen('open-note-files', drainOpenedFiles)
       .then((stop) => {
         if (!active) return stop()
@@ -1128,6 +1148,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
 
     return () => {
       active = false
+      window.removeEventListener('focus', handleWindowFocus)
       unlisten()
     }
   }, [persistence])
@@ -2789,6 +2810,19 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       value={sidebarQuery}
                       onChange={(event) => setSidebarQuery(event.target.value)}
                     />
+                    {sidebarQuery && (
+                      <button
+                        type="button"
+                        className="search-clear"
+                        aria-label={t('find.close')}
+                        onClick={() => {
+                          setSidebarQuery('')
+                          sidebarSearchRef.current?.focus()
+                        }}
+                      >
+                        <X size={13} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                   {sidebarSection === 'notes' && (
                     <>
@@ -2846,6 +2880,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                         openFirst={prefs.openFirst ?? true}
                         query={sidebarQuery}
                         activeId={active?.id}
+                        previewId={previewId}
                         openIds={data.openIds}
                         pinnedIds={data.pinnedIds ?? []}
                         onOpen={previewFromLibrary}
@@ -2859,7 +2894,9 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                         onCreateGroup={createGroup}
                         onRenameNote={renameNote}
                         onCopyPathNote={copyNotePath}
+                        onRevealNote={persistence.invoke ? revealNoteInFiles : undefined}
                         onTrashNote={deleteNote}
+                        onTrashNotes={deleteNotes}
                         onCompleteNote={completeNote}
                         onMoveGroup={moveNoteGroup}
                       />
@@ -3218,6 +3255,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     key={active.id}
                     body={active.body}
                     onChange={(next) => updateBody(next)}
+                    onOpenCover={noteEditable ? () => setNotePanel('cover') : undefined}
                   />
                 </div>
               ) : active ? (

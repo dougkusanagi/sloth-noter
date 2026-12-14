@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.96.0] — 2026-12-14
+
+Adicionamos seleção múltipla de notas na barra lateral (com Ctrl e Shift), exclusão direta para a lixeira com botão de desfazer, ação "Mostrar nos arquivos" no menu de contexto, botão de capa e modal de edição com etiquetas no modo Kanban, componente de abas na nota e correções para abrir arquivos Markdown no Windows com o aplicativo já aberto e reproduzir o vídeo da página "Comece aqui". Veja os [detalhes da versão](changelog/0.96.0.md).
+
 ## [0.95.1] — 2026-12-12
 
 Em **Configurações → Sobre**, o botão de atualização indica que a verificação está em andamento antes de mostrar o resultado. Veja os [detalhes da versão](changelog/0.95.1.md).

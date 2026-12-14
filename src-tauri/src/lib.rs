@@ -88,9 +88,28 @@ impl PendingOpenFiles {
     }
 }
 
+fn normalize_cli_path(path: PathBuf) -> Option<PathBuf> {
+    let raw = path.to_string_lossy();
+    let trimmed = raw.trim().trim_matches('"').trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix("file://") {
+        let decoded = percent_encoding::percent_decode_str(rest).decode_utf8_lossy();
+        let stripped = decoded.strip_prefix("localhost").unwrap_or(&decoded);
+        #[cfg(windows)]
+        let cleaned = stripped.strip_prefix('/').unwrap_or(stripped);
+        #[cfg(not(windows))]
+        let cleaned = stripped;
+        return Some(PathBuf::from(cleaned));
+    }
+    Some(PathBuf::from(trimmed))
+}
+
 fn openable_paths(paths: impl IntoIterator<Item = PathBuf>, cwd: &Path) -> Vec<PathBuf> {
     paths
         .into_iter()
+        .filter_map(normalize_cli_path)
         .filter_map(|path| {
             let extension = path.extension()?.to_str()?.to_ascii_lowercase();
             if !matches!(extension.as_str(), "md" | "markdown" | "txt") {
@@ -664,6 +683,18 @@ fn prefer_native_wayland() {
     }
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+async fn reveal_path(path: String) -> Result<(), String> {
+    tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|error| error.to_string())
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+async fn reveal_path(_path: String) -> Result<(), String> {
+    Err("Revealing files is only available on desktop".into())
+}
+
 #[cfg(target_os = "android")]
 use share::share_text;
 
@@ -683,10 +714,14 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
         let paths = openable_paths(args.into_iter().skip(1).map(PathBuf::from), Path::new(&cwd));
-        if app.state::<PendingOpenFiles>().enqueue(paths) {
+        let enqueued = app.state::<PendingOpenFiles>().enqueue(paths);
+        if enqueued {
             let _ = app.emit("open-note-files", ());
         }
         if let Some(window) = app.get_webview_window("main") {
+            if enqueued {
+                let _ = window.emit("open-note-files", ());
+            }
             let _ = window.show();
             let _ = window.unminimize();
             let _ = window.set_focus();
@@ -770,7 +805,8 @@ pub fn run() {
             vault_apply,
             vault_read_aux,
             vault_write_aux,
-            take_opened_files
+            take_opened_files,
+            reveal_path
         ])
         .run(tauri::generate_context!())
         .expect("Sloth Note could not start");

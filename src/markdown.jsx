@@ -7,8 +7,10 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { currentLanguage, t } from './i18n.js'
 import { remarkAccordions } from './accordion.js'
+import { remarkNoteTabs } from './note-tabs.js'
 import { remarkColumns } from './columns.js'
 import { codeTokens, codeLanguageName } from './syntax-highlight.js'
+import { CSS_COLOR_RE, CssColorSwatch, isCssLanguage } from './components/css-color-swatch.jsx'
 import { ChevronDown, Copy, WrapText } from 'lucide-react'
 import { remarkTags, remarkWikiLinks, findNote } from './markdown-model.js'
 import { remarkSections, remarkSourceLayout } from './sections.js'
@@ -31,13 +33,36 @@ import { progressLabel, progressShares } from './progress-badge.js'
 import { remarkVariables } from './variables.js'
 import { triggerHaptic } from './mobile/haptics.js'
 
-function highlightedCode(tokens) {
+function renderTextWithCssColors(text, onCopy) {
+  const parts = String(text).split(CSS_COLOR_RE)
+  if (parts.length === 1) return text
+  return parts.map((part, index) =>
+    index % 2 === 1 ? (
+      <React.Fragment key={index}>
+        <CssColorSwatch value={part} onCopy={onCopy} />
+        {part}
+      </React.Fragment>
+    ) : (
+      part
+    ),
+  )
+}
+
+function highlightedCode(tokens, cssColors = false, onCopy = null) {
   return tokens.map((token, index) =>
     typeof token === 'string' ? (
-      token
+      cssColors ? (
+        <React.Fragment key={index}>{renderTextWithCssColors(token, onCopy)}</React.Fragment>
+      ) : (
+        token
+      )
     ) : (
       <span key={index} className={`token ${token.type}`}>
-        {highlightedCode(Array.isArray(token.content) ? token.content : [token.content])}
+        {highlightedCode(
+          Array.isArray(token.content) ? token.content : [token.content],
+          cssColors,
+          onCopy,
+        )}
       </span>
     ),
   )
@@ -337,7 +362,11 @@ function CodeBlock({ children, node }) {
       </div>
       <pre>
         <code>
-          {highlightedCode(codeTokens(folded ? `${source.split('\n')[0]}…` : source, language))}
+          {highlightedCode(
+            codeTokens(folded ? `${source.split('\n')[0]}…` : source, language),
+            isCssLanguage(language),
+            onCopy,
+          )}
         </code>
       </pre>
     </div>
@@ -610,7 +639,44 @@ function Table({ node, children, ...props }) {
     </div>
   )
 }
+function MarkdownDiv({ children, className, 'data-note-tabs': isTabs, ...props }) {
+  const [activeIndex, setActiveIndex] = useState(0)
+  if (!isTabs) {
+    return (
+      <div className={className} {...props}>
+        {children}
+      </div>
+    )
+  }
+  const panels = React.Children.toArray(children).filter(
+    (child) => React.isValidElement(child) && child.props?.['data-tab-label'],
+  )
+  const current = Math.min(activeIndex, Math.max(0, panels.length - 1))
+  return (
+    <div className="markdown-tabs" data-note-tabs="true">
+      <div className="markdown-tabs-bar" role="tablist">
+        {panels.map((panel, index) => (
+          <button
+            key={`${panel.props['data-tab-label']}-${index}`}
+            type="button"
+            role="tab"
+            className="markdown-tab-btn"
+            aria-selected={current === index}
+            onClick={() => setActiveIndex(index)}
+          >
+            {panel.props['data-tab-label']}
+          </button>
+        ))}
+      </div>
+      <div className="markdown-tabs-content" role="tabpanel">
+        {panels[current]}
+      </div>
+    </div>
+  )
+}
+
 const components = {
+  div: MarkdownDiv,
   table: Table,
   p: Paragraph,
   img: Image,
@@ -678,6 +744,7 @@ export function Markdown({
           remarkPlugins={[
             remarkColumns,
             remarkAccordions,
+            remarkNoteTabs,
             remarkGfm,
             remarkCallouts,
             remarkDocumentColors,

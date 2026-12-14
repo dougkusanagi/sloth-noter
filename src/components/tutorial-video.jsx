@@ -2,11 +2,13 @@ import { useRef, useState, useEffect } from 'react'
 import { Maximize2, Minimize2, Captions, ChevronDown } from 'lucide-react'
 import { t } from '../i18n.js'
 
+const VIDEO_URL = '/tutorial/tutorial-sloth-note.mp4'
 const starts = [8, 18, 29, 45, 54]
 
 /** Offline bundled walkthrough video shown at the top of the "Comece aqui" guide. */
 export function TutorialVideo() {
   const video = useRef(null)
+  const [src, setSrc] = useState(VIDEO_URL)
   const [showList, setShowList] = useState(false)
   const [chapter, setChapter] = useState(-1)
   const [wide, setWide] = useState(false)
@@ -19,6 +21,25 @@ export function TutorialVideo() {
     tracks.addEventListener('change', sync)
     return () => tracks.removeEventListener('change', sync)
   }, [])
+  useEffect(() => {
+    let active = true
+    let objectUrl = null
+    fetch(VIDEO_URL)
+      .then((response) => (response.ok ? response.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return
+        objectUrl = URL.createObjectURL(blob)
+        setSrc(objectUrl)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [])
+  useEffect(() => {
+    video.current?.load()
+  }, [src])
   return (
     <figure className="tutorial-video-card" data-wide={wide || undefined}>
       <video
@@ -27,12 +48,12 @@ export function TutorialVideo() {
           setChapter(starts.findLastIndex((start) => event.currentTarget.currentTime >= start))
         }
         className="tutorial-video-player"
+        src={src}
         controls
-        preload="metadata"
+        preload="auto"
         playsInline
         poster="/tutorial/tutorial-poster.png"
       >
-        <source src="/tutorial/tutorial-sloth-note.mp4" type="video/mp4" />
         <track
           kind="captions"
           srcLang="pt-BR"
