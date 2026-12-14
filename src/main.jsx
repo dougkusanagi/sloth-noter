@@ -1073,13 +1073,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     }
     if (!ids.length) return
     setReleaseDoc(null)
+    setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+    setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
     commit({
       ...old,
       notes,
       openIds: [...old.openIds, ...ids.filter((id) => !old.openIds.includes(id))],
       activeId: ids.at(-1),
     })
-    if (mode === 'reading') setMode('visual')
+    if (mode !== 'visual' && mode !== 'source') setMode('visual')
     setTimeout(focusEditor, 0)
   }
   const openExternalFilesRef = useRef(openExternalFiles)

@@ -192,6 +192,43 @@ export function useAppUpdates(invoke, { beforeInstall, resume }) {
       if (!mounted.current) void resource.current?.close().catch(() => {})
     }
   }
+  // Descomente em modo dev para simular uma atualização disponível na barra de título
+  // e testar o fluxo do botão + animação da onda sem precisar de uma release real.
+  // if (import.meta.env?.DEV && !update) {
+  //   return {
+  //     update: { version: '0.96.2' },
+  //     phase: phase === 'idle' ? 'available' : phase,
+  //     percent,
+  //     checking: false,
+  //     check,
+  //     download: () => {
+  //       if (busy.current) return
+  //       busy.current = true
+  //       setPhase('downloading')
+  //       setPercent(12)
+  //       setTimeout(() => setPercent(48), 350)
+  //       setTimeout(() => setPercent(86), 700)
+  //       setTimeout(() => {
+  //         setPercent(100)
+  //         setPhase('verifying')
+  //       }, 1000)
+  //       setTimeout(() => {
+  //         setPhase('ready')
+  //         busy.current = false
+  //       }, 1350)
+  //     },
+  //     install: async (wave) => {
+  //       if (busy.current) return
+  //       busy.current = true
+  //       setPhase('installing')
+  //       if (wave) await wave
+  //       toast.success('Simulação de atualização concluída (modo dev).')
+  //       setPhase('available')
+  //       setPercent(null)
+  //       busy.current = false
+  //     },
+  //   }
+  // }
   return { update, phase, percent, checking, check, download, install }
 }
 

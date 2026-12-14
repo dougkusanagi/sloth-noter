@@ -709,11 +709,11 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     prefer_native_wayland();
     let cwd = env::current_dir().unwrap_or_default();
-    let initial_files = openable_paths(env::args_os().skip(1).map(PathBuf::from), &cwd);
-    let builder = tauri::Builder::default().manage(PendingOpenFiles::new(initial_files));
+    let initial_files = openable_paths(env::args_os().map(PathBuf::from), &cwd);
+    let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-        let paths = openable_paths(args.into_iter().skip(1).map(PathBuf::from), Path::new(&cwd));
+        let paths = openable_paths(args.into_iter().map(PathBuf::from), Path::new(&cwd));
         let enqueued = app.state::<PendingOpenFiles>().enqueue(paths);
         if enqueued {
             let _ = app.emit("open-note-files", ());
@@ -727,6 +727,7 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
+    let builder = builder.manage(PendingOpenFiles::new(initial_files));
     #[cfg(target_os = "android")]
     let builder = builder.plugin(
         tauri::plugin::Builder::<_, ()>::new("sloth-share")

@@ -3713,115 +3713,14 @@ html:has(
   }
 }
 
-/* Full-screen prismatic light-refraction wave triggered on update download/install */
-.update-wave-canvas,
-.update-wave-refract,
-.update-wave-fallback {
+/* Full-screen prismatic wave triggered on update download/install */
+.update-wave-canvas {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
   pointer-events: none;
-}
-.update-wave-refract {
-  z-index: 9998;
-  opacity: 0;
-  backdrop-filter: blur(2.4px) saturate(1.55) brightness(1.07) contrast(1.04);
-  -webkit-backdrop-filter: blur(2.4px) saturate(1.55) brightness(1.07) contrast(1.04);
-  mask-image: radial-gradient(
-    circle at var(--wave-x, 50%) var(--wave-y, 0%),
-    transparent calc(var(--wave-r, 0px) - var(--wave-band, 48px)),
-    #000 var(--wave-r, 0px),
-    transparent calc(var(--wave-r, 0px) + var(--wave-band, 48px) * 0.65)
-  );
-  -webkit-mask-image: radial-gradient(
-    circle at var(--wave-x, 50%) var(--wave-y, 0%),
-    transparent calc(var(--wave-r, 0px) - var(--wave-band, 48px)),
-    #000 var(--wave-r, 0px),
-    transparent calc(var(--wave-r, 0px) + var(--wave-band, 48px) * 0.65)
-  );
-}
-.update-wave-canvas {
-  z-index: 9999;
-}
-.update-wave-fallback {
-  z-index: 9999;
-  overflow: hidden;
-}
-.update-wave-fallback::before,
-.update-wave-fallback::after {
-  content: '';
-  position: absolute;
-  left: var(--wave-x, 50%);
-  top: var(--wave-y, 0%);
-  width: calc(var(--wave-max, 1200px) * 2);
-  height: calc(var(--wave-max, 1200px) * 2);
-  border-radius: 50%;
-  transform: translate(-50%, -50%) scale(0.02);
-  opacity: 0;
-}
-.update-wave-fallback::before {
-  background: radial-gradient(
-    circle,
-    transparent 50%,
-    rgba(196, 86, 255, 0.48) 57%,
-    rgba(64, 156, 255, 0.52) 62%,
-    rgba(32, 232, 212, 0.56) 67%,
-    rgba(255, 212, 68, 0.58) 72%,
-    rgba(255, 102, 58, 0.52) 77%,
-    transparent 86%
-  );
-  animation: update-wave-expand var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
-}
-.update-wave-fallback::after {
-  background: radial-gradient(
-    circle,
-    transparent 58%,
-    rgba(255, 102, 58, 0.38) 66%,
-    rgba(32, 232, 212, 0.36) 73%,
-    rgba(196, 86, 255, 0.32) 79%,
-    transparent 88%
-  );
-  animation: update-wave-expand var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
-  animation-duration: calc(var(--wave-duration) * 0.84);
-  animation-delay: calc(var(--wave-duration) * 0.16);
-}
-.update-wave-fallback.update-wave-inward::before {
-  animation: update-wave-converge var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
-}
-.update-wave-fallback.update-wave-inward::after {
-  animation: update-wave-converge var(--wave-duration) cubic-bezier(0.4, 0.22, 0.6, 0.78) forwards;
-  animation-duration: calc(var(--wave-duration) * 0.84);
-  animation-delay: calc(var(--wave-duration) * 0.16);
-}
-@keyframes update-wave-expand {
-  0% {
-    transform: translate(-50%, -50%) scale(0.02);
-    opacity: 0.98;
-  }
-  70% {
-    opacity: 0.72;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1.12);
-    opacity: 0;
-  }
-}
-@keyframes update-wave-converge {
-  0% {
-    transform: translate(-50%, -50%) scale(1.12);
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.86;
-  }
-  85% {
-    opacity: 0.92;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(0.02);
-    opacity: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
