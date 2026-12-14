@@ -3155,3 +3155,8 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 [data-platform='mobile'] .mobile-images figcaption {
   overflow-wrap: anywhere;
 }
+
+[data-platform='mobile'] .markdown-tab-btn,
+[data-platform='mobile'] .cm-note-tabs > .button {
+  min-height: 44px;
+}

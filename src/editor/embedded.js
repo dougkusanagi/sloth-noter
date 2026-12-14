@@ -1,5 +1,8 @@
 import { Facet } from '@codemirror/state'
 
+// Only the editable desktop note supplies a transform handler.
+export const noteTransform = Facet.define({ combine: (values) => values[0] ?? null })
+
 /**
  * An editor that holds a piece of the note, not the whole note (a column): it has no title,
  * no properties and no subtitle line, so every line is body text.

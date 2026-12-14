@@ -43,6 +43,7 @@ import {
   ListTree,
   QrCode,
   Shield,
+  Sparkles,
 } from 'lucide-react'
 import { t, LANGUAGES } from './i18n.js'
 import { shortcutKeys } from './shortcut-registry.js'
@@ -109,6 +110,9 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode,
           !active || Boolean(active.external),
         ],
         ['archiveTasks', 'tasks.archive', Archive, 'Shift+A', !active],
+        ['aiSummarize', 'ai.summarize', Sparkles, undefined, !active],
+        ['aiToTable', 'ai.toTable', Sparkles, undefined, !active],
+        ['aiReorderList', 'ai.reorderList', Sparkles, undefined, !active],
         ['reopenTab', 'tabs.reopen', Undo2, 'Shift+T'],
         ['previousTab', 'tabs.previous', PanelsTopLeft, 'PageUp', !active],
         ['nextTab', 'tabs.next', PanelsTopLeft, 'PageDown', !active],

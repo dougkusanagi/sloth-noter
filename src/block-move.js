@@ -1,3 +1,4 @@
+import { tabBlocks } from './note-tabs.js'
 import { readCallout } from './callout.js'
 import { accordionBlocks } from './accordion.js'
 import { blockColorMetadata } from './document-colors.js'
@@ -33,6 +34,7 @@ export function documentBlocks(text, { title = true } = {}) {
   const blocks = []
   const tree = markdownTree(text)
   const accordions = accordionBlocks(text, tree)
+  const tabs = text.includes('<!-- sloth:tabs -->') ? tabBlocks(text, tree) : []
   const lineOf = (offset) => text.slice(0, offset).split('\n').length
   const layouts = text.includes('<!-- sloth:columns -->')
     ? columnBlocks(text).map((block) => ({ first: lineOf(block.from), last: lineOf(block.to) }))
@@ -43,6 +45,11 @@ export function documentBlocks(text, { title = true } = {}) {
     const layout = layouts.find((block) => line >= block.first && line <= block.last)
     if (layout) {
       if (line === layout.first) blocks.push({ ...layout, kind: 'columns', depth: 0 })
+      continue
+    }
+    const tab = tabs.findLast((block) => line >= block.line && line <= block.end)
+    if (tab) {
+      if (line === tab.line) blocks.push({ first: line, last: tab.end, kind: 'tabs', depth: 0 })
       continue
     }
     const accordion = accordions.findLast((block) => line >= block.line && line <= block.end)

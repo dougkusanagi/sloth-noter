@@ -1,3 +1,5 @@
+import { noteTransform } from './editor/embedded.js'
+import { noteTabsField } from './editor/note-tabs.jsx'
 import { BLOCK_LABELS, CALLOUT_VARIANTS } from './block-catalog.js'
 import { autoPairs } from './editor/auto-pairs.js'
 import { selectedColors, blockColorMetadata } from './document-colors.js'
@@ -98,8 +100,10 @@ import {
   Link,
   Quote,
   MessageSquare,
+  Baseline,
   Table as TableIcon,
   Columns2,
+  PanelsTopLeft,
   FileText,
   Braces,
   Copy,
@@ -182,6 +186,7 @@ const blockGroups = [
       { action: 'table', label: BLOCK_LABELS.table, icon: TableIcon },
       { action: 'columns', label: BLOCK_LABELS.columns, icon: Columns2 },
       { action: 'accordion', label: BLOCK_LABELS.accordion, icon: ListCollapse },
+      { action: 'tabs', label: BLOCK_LABELS.tabs, icon: PanelsTopLeft },
     ],
   ],
   [
@@ -244,6 +249,7 @@ function EditorContent({
   onChange,
   onTemplateMode,
   onReady,
+  onTransform,
   onSelectionChange,
   onSelectOccurrence,
   onStatisticsSelection,
@@ -297,6 +303,7 @@ function EditorContent({
   const callbacks = useRef({
     onChange,
     onReady,
+    onTransform,
     onSelectionChange,
     onSelectOccurrence,
     onStatisticsSelection,
@@ -310,6 +317,7 @@ function EditorContent({
   callbacks.current = {
     onChange,
     onReady,
+    onTransform,
     onSelectionChange,
     onSelectOccurrence,
     onStatisticsSelection,
@@ -368,9 +376,11 @@ function EditorContent({
         : {},
       active: inCode ? [] : activeFormats(text, selection.from, selection.to),
     })
-    // A dropdown stays open while the toolbar only moves; another selection closes it.
+    // Color formatting changes the selection offsets. Keep its palette for subsequent edits.
     const key = `${selection.from}:${selection.to}`
-    if (toolbarKey.current !== key) setToolbarMenu(null)
+    if (!toolbarEl) setToolbarMenu(null)
+    else if (toolbarKey.current !== key)
+      setToolbarMenu((current) => (current === 'colors' ? current : null))
     toolbarKey.current = key
   }
 
@@ -645,7 +655,10 @@ function EditorContent({
     if (!edit) return
     view.dispatch({
       changes: { from: edit.from, to: edit.to, insert: edit.insert },
-      selection: EditorSelection.single(edit.selectionFrom, edit.selectionTo),
+      selection:
+        action === 'tabs'
+          ? EditorSelection.single(edit.from + edit.insert.length)
+          : EditorSelection.single(edit.selectionFrom, edit.selectionTo),
       userEvent: 'bloco',
       scrollIntoView: true,
     })
@@ -1100,6 +1113,7 @@ function EditorContent({
       blockHandle,
       blockGaps,
       liveMarkdown,
+      noteTabsField,
       stickyCodeCopy,
       codeCopyHandler.of((source) => callbacks.current.onCopy?.(source)),
     ]
@@ -1204,6 +1218,7 @@ function EditorContent({
               : transaction,
           ),
           staticDocument.of(bundled),
+          onTransform ? noteTransform.of(callbacks) : [],
           mandatoryTitle,
           webkitTailGuard,
           autoPairs,
@@ -1608,6 +1623,7 @@ function EditorContent({
                 ))}
               <details
                 className="document-color-menu"
+                open={toolbarMenu === 'colors'}
                 onToggle={(event) => {
                   if (!event.currentTarget.open) return
                   const box = event.currentTarget.getBoundingClientRect()
@@ -1619,7 +1635,7 @@ function EditorContent({
                   if (event.key === 'Escape') {
                     event.preventDefault()
                     event.stopPropagation()
-                    event.currentTarget.open = false
+                    setToolbarMenu(null)
                     viewRef.current?.focus()
                   }
                 }}
@@ -1627,8 +1643,12 @@ function EditorContent({
                 <summary
                   onMouseDown={(event) => event.preventDefault()}
                   aria-label={t('colors.title')}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setToolbarMenu(toolbarMenu === 'colors' ? null : 'colors')
+                  }}
                 >
-                  A
+                  <Baseline size={16} aria-hidden="true" />
                 </summary>
                 <div
                   className="document-color-panel"
@@ -1711,6 +1731,22 @@ function EditorContent({
                 ))}
               {!toolbar.inCode && (
                 <>
+                  {onTransform && !readOnly && (
+                    <button
+                      type="button"
+                      aria-label={t('ai.toTable')}
+                      title={t('ai.toTable')}
+                      onClick={() => {
+                        const view = viewRef.current
+                        if (!view) return
+                        const range = view.state.selection.main
+                        setToolbarMenu(null)
+                        onTransform('to-table', range)
+                      }}
+                    >
+                      <TableIcon size={16} aria-hidden="true" />
+                    </button>
+                  )}
                   <span className="format-separator" aria-hidden="true" />
                   <button
                     type="button"
@@ -1725,7 +1761,7 @@ function EditorContent({
                   </button>
                 </>
               )}
-              {toolbarMenu && (
+              {toolbarMenu && toolbarMenu !== 'colors' && (
                 <div
                   className={`format-dropdown format-dropdown-${toolbarMenu}`}
                   role="menu"

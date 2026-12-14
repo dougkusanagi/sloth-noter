@@ -405,7 +405,7 @@ test('clicking update triggers a non-blocking prismatic wave and cleans up after
   await page.goto('/')
   await download(page).click()
   await expect(page.locator('html')).toHaveAttribute('data-update-wave', 'download-inward')
-  await expect(page.locator('.update-wave-refract')).toHaveCSS('pointer-events', 'none')
+  await expect(page.locator('.update-wave-canvas')).toHaveCSS('pointer-events', 'none')
   // User can keep interacting while the wave runs.
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
   await page.locator('textarea').fill('# Onda ativa\n\nEditando normalmente.')

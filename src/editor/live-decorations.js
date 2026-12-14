@@ -43,7 +43,7 @@ import { documentChanges } from '../search-scope.js'
 import { hideFrontmatter } from './hide-frontmatter.js'
 import { blockGaps } from './block-gaps.js'
 import { readProperties, titleLineNumber } from '../frontmatter.js'
-import { embeddedDocument } from './embedded.js'
+import { embeddedDocument, noteTransform } from './embedded.js'
 import { lineVariables, resolveVariable } from '../variables.js'
 
 const highlightedBlocks = new WeakMap()
@@ -168,12 +168,53 @@ class EmptyBodyWidget extends WidgetType {
   eq(other) {
     return this.text === other.text
   }
-  toDOM() {
+  toDOM(view) {
     const span = document.createElement('span')
     span.className = 'cm-empty-body-after'
     span.setAttribute('aria-hidden', 'true')
     span.textContent = this.text
+    if (!view.state.readOnly && view.state.facet(noteTransform)) {
+      const wrapper = document.createElement('span')
+      wrapper.className = 'cm-summary-host'
+      wrapper.append(span, new SummaryButtonWidget(t('ai.generateSummary')).toDOM(view))
+      return wrapper
+    }
     return span
+  }
+}
+
+class SummaryButtonWidget extends WidgetType {
+  constructor(label) {
+    super()
+    this.label = label
+  }
+  eq(other) {
+    return this.label === other.label
+  }
+  ignoreEvent() {
+    return true
+  }
+  toDOM(view) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'cm-ai-summary-button'
+    button.setAttribute('aria-label', this.label)
+    button.title = this.label
+    button.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>'
+    const span = document.createElement('span')
+    span.textContent = this.label
+    button.append(span)
+    button.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+    })
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      view.state.facet(noteTransform).current.onTransform('summarize')
+    })
+    return button
   }
 }
 
@@ -722,6 +763,10 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
     setextPairs,
     calloutLines,
   } = documentDecorations(view)
+  const descriptionLine =
+    coverOffset != null && view.state.facet(hideFrontmatter)
+      ? doc.lineAt(coverOffset).number + 1
+      : titleLine + 1
   const noteInfo = view.state
     .facet(taskNotes)
     .find((note) => note.id === view.state.facet(activeNoteId))
@@ -980,9 +1025,18 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
         attrs.class += ' cm-empty-title'
         attrs['data-placeholder'] = t('editor.titleHint')
       }
-      if (number === placeholderLine && !line.text) {
-        attrs.class += ' cm-empty-body'
-        attrs['data-placeholder'] = t('editor.previewHint')
+      if (titleLine > 0 && number === descriptionLine && !view.state.readOnly) {
+        if (!line.text) {
+          attrs.class += ' cm-empty-body'
+          attrs['data-placeholder'] = t('editor.previewHint')
+        }
+        if (view.state.facet(noteTransform))
+          ranges.push(
+            Decoration.widget({
+              widget: new SummaryButtonWidget(t('ai.generateSummary')),
+              side: 1,
+            }).range(line.to),
+          )
       } else if (number === titleLine && doc.lines === titleLine) {
         attrs.class += ' cm-empty-body-host'
         ranges.push(

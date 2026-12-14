@@ -94,3 +94,11 @@ test('task insertion preserves the selected line text and supports undo edits', 
     '# Nota\n\n- [ ] Planejar viagem',
   )
 })
+
+test('tabs preserve selected content and return valid title offsets', () => {
+  const input = '# Feira\n\nComprar frutas'
+  const result = apply(input, 9, input.length, 'tabs')
+  assert.equal(result.text.slice(result.from, result.to), 'Aba 1')
+  assert.ok(result.text.includes('Comprar frutas'))
+  assert.ok(result.text.endsWith('<!-- /sloth:tabs -->\n'))
+})

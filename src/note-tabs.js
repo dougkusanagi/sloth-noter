@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { markdownTree } from './markdown-model.js'
 
 const START = '<!-- sloth:tabs -->'
@@ -37,10 +38,10 @@ export function tabsTemplate(
   return [
     START,
     `<!-- sloth:tab ${firstTitle} -->`,
-    firstContent || 'Conteúdo da primeira aba.',
+    firstContent || t('tabs.firstContent'),
     '',
     `<!-- sloth:tab ${secondTitle} -->`,
-    secondContent || 'Conteúdo da segunda aba.',
+    secondContent || t('tabs.secondContent'),
     END,
   ].join('\n')
 }

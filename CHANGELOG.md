@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.97.0] — 2026-12-14
+
+No desktop, insira abas pelo botão [+], aproveite o espaço da biblioteca e abra um menu de seleção de cada vez. Confira a prévia de resumos, tabelas e listas, configure modelos locais e teste a animação de atualização. Veja os [detalhes da versão](changelog/0.97.0.md).
+
 ## [0.96.1] — 2026-12-14
 
 Corrigimos a onda colorida da atualização para cobrir toda a janela no Linux e aceleramos a duração da animação em todas as plataformas. Veja os [detalhes da versão](changelog/0.96.1.md).

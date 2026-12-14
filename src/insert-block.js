@@ -35,8 +35,8 @@ export function blockTemplate(action) {
     const offset = text.indexOf(first)
     return {
       text,
-      select: { from: offset, to: offset + first.length },
-      focus: 'selection',
+      selectionFrom: offset,
+      selectionTo: offset + first.length,
     }
   }
   if (action === 'accordion') {
@@ -139,7 +139,12 @@ export function blockEdit(text, from, to, action) {
     to = from
   }
   const before = text[from - 1] === '\n' ? '' : '\n\n'
-  const after = to < text.length && text[to] !== '\n' ? '\n\n' : ''
+  const after =
+    action === 'tabs' && to === text.length
+      ? '\n'
+      : to < text.length && text[to] !== '\n'
+        ? '\n\n'
+        : ''
   const selected = ['code', 'columns', 'accordion', 'tabs'].includes(action)
     ? text.slice(from, to)
     : ''
@@ -151,8 +156,8 @@ export function blockEdit(text, from, to, action) {
         : action === 'tabs' && selected
           ? tabsTemplate(t('tabs.defaultFirst'), t('tabs.defaultSecond'), selected)
           : action === 'accordion' && selected
-          ? accordionTemplate(t('accordion.defaultTitle'), selected)
-          : template.text
+            ? accordionTemplate(t('accordion.defaultTitle'), selected)
+            : template.text
   return {
     from,
     to,
