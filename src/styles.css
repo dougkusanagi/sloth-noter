@@ -1691,6 +1691,25 @@ textarea:focus-visible {
   border-radius: 4px;
   display: block;
 }
+.cm-md-h1 .cm-inline-image-thumb,
+.markdown h1 .inline-image-thumb {
+  vertical-align: -0.18em;
+  margin: 0 0.28em 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cm-md-h1 .cm-inline-image-thumb-img,
+.markdown h1 .inline-image-thumb .inline-image-thumb-img {
+  width: 1.05em;
+  height: 1.05em;
+  min-width: 1.05em;
+  max-width: 1.05em;
+  max-height: 1.05em;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
 .cm-inline-image-thumb-fallback,
 .inline-image-thumb-missing {
   display: inline-block;

@@ -16,6 +16,9 @@ import {
 } from 'lucide-react'
 import { noteTasks } from '../tasks.js'
 import { notePreview, displayName } from '../note-title.js'
+import { noteCover } from '../note-cover.js'
+import { noteTitleImage } from '../note-icon.js'
+import { NoteCoverBackdrop, NoteTitleThumb } from './note-media.jsx'
 import { t } from '../i18n.js'
 
 import { compareNoteSearch, noteSearchResult } from '../note-search.js'
@@ -59,6 +62,7 @@ export function NoteList({
   previewId = null,
   openIds,
   pinnedIds = [],
+  imageVersion = 0,
   onOpen,
   onKeep,
   onSearchOpen,
@@ -285,6 +289,8 @@ export function NoteList({
 
   const renderNote = ({ note, result }) => {
     const preview = notePreview(note.body)
+    const cover = noteCover(note.body)
+    const titleImage = noteTitleImage(note.body)
     const pinned = pinnedIds.includes(note.id)
     const selected = selectedIds.includes(note.id)
     return (
@@ -319,8 +325,16 @@ export function NoteList({
           onDoubleClick={() => onKeep(note.id)}
           onContextMenu={(event) => openMenu(event, { type: 'note', id: note.id })}
         >
+          {cover?.url && <NoteCoverBackdrop src={cover.url} version={imageVersion} />}
           <span className="note-title">
             {pinned && <Pin size={12} className="note-pin-icon" aria-hidden="true" />}
+            {titleImage?.src && (
+              <NoteTitleThumb
+                src={titleImage.src}
+                version={imageVersion}
+                className="note-title-thumb"
+              />
+            )}
             <span className="note-title-text">{displayName(note.name)}</span>
           </span>
           {result.snippet ? (
@@ -396,7 +410,9 @@ export function NoteList({
         items.push(
           null,
           [Pencil, t('library.rename'), () => onRenameNote(target.id)],
-          ...(onCopyPathNote ? [[Copy, t('library.copyPath'), () => onCopyPathNote(target.id)]] : []),
+          ...(onCopyPathNote
+            ? [[Copy, t('library.copyPath'), () => onCopyPathNote(target.id)]]
+            : []),
           ...(onRevealNote
             ? [[FolderOpen, t('library.revealInFiles'), () => onRevealNote(target.id)]]
             : []),
@@ -465,7 +481,11 @@ export function NoteList({
       onContextMenu={(event) => openMenu(event, { type: 'empty' })}
     >
       {selectedIds.length > 0 && (
-        <div className="note-batch-bar" role="toolbar" aria-label={t('library.selectedCount', { count: selectedIds.length })}>
+        <div
+          className="note-batch-bar"
+          role="toolbar"
+          aria-label={t('library.selectedCount', { count: selectedIds.length })}
+        >
           <span className="note-batch-count">
             {t('library.selectedCount', { count: selectedIds.length })}
           </span>

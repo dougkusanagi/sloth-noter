@@ -656,6 +656,15 @@ html:has(
   flex: none;
   color: var(--accent);
 }
+.tab-title-thumb {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 4px;
+  background: transparent;
+}
 .tab-controls {
   flex: none;
   display: flex;
@@ -1733,6 +1742,154 @@ html:has(
 .note-pin-icon {
   flex: none;
   color: var(--accent);
+}
+.note-title-thumb {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 5px;
+  background: transparent;
+}
+.note-item:has(> .note-item-cover-img) {
+  --note-shade-a: 166 84 39;
+  --note-shade-b: 92 43 18;
+  --note-shade-opacity: 0.78;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 54px;
+  margin-bottom: 4px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, var(--edge));
+}
+:root[data-theme='dark'] .note-item:has(> .note-item-cover-img) {
+  --note-shade-a: 184 94 43;
+  --note-shade-b: 44 26 16;
+}
+.note-item:has(> .note-item-cover-img)[aria-current] {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+    var(--lift);
+}
+.note-item:has(> .note-item-cover-img)[aria-current]::before {
+  z-index: 4;
+}
+.note-item-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+  transform: scale(1.01);
+  filter: saturate(0.88) brightness(0.95);
+  pointer-events: none;
+  transition:
+    transform 0.34s var(--ease),
+    filter 0.28s var(--ease);
+}
+.note-item-cover-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    95deg,
+    rgb(var(--note-shade-b) / calc(var(--note-shade-opacity) + 0.14)) 0%,
+    rgb(var(--note-shade-a) / var(--note-shade-opacity)) 56%,
+    rgb(var(--note-shade-b) / calc(var(--note-shade-opacity) + 0.04)) 100%
+  );
+  opacity: 1;
+  transition: opacity 0.26s var(--ease);
+}
+.note-item:has(> .note-item-cover-img)[aria-current] .note-item-cover-shade {
+  background: linear-gradient(
+    95deg,
+    rgb(var(--note-shade-b) / calc(var(--note-shade-opacity) + 0.1)) 0%,
+    rgb(var(--note-shade-a) / calc(var(--note-shade-opacity) + 0.06)) 52%,
+    rgb(var(--note-shade-a) / calc(var(--note-shade-opacity) - 0.04)) 100%
+  );
+}
+.note-item-cover-readability {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(14 13 11 / 22%) 0%,
+    rgb(14 13 11 / 54%) 62%,
+    rgb(14 13 11 / 70%) 100%
+  );
+  transition: opacity 0.26s var(--ease);
+}
+.note-item:has(> .note-item-cover-img)
+  > :not(.note-item-cover-img):not(.note-item-cover-shade):not(.note-item-cover-readability) {
+  position: relative;
+  z-index: 2;
+}
+.note-item:has(> .note-item-cover-img) .note-title {
+  color: #fffaf4;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+.note-item:has(> .note-item-cover-img)[aria-current] .note-title {
+  color: #ffd7b8;
+}
+.note-item:has(> .note-item-cover-img) .note-preview,
+.note-item:has(> .note-item-cover-img) .note-search-count {
+  color: rgb(255 245 235 / 88%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 42%);
+}
+.note-item:has(> .note-item-cover-img) .note-pin-icon {
+  color: #ffd7b8;
+}
+.note-item:has(> .note-item-cover-img) .note-title-thumb {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+}
+.note-list-row:hover .note-item:has(> .note-item-cover-img) .note-item-cover-shade,
+.note-item:has(> .note-item-cover-img):focus-visible .note-item-cover-shade {
+  opacity: 0;
+}
+.note-list-row:hover .note-item:has(> .note-item-cover-img) .note-item-cover-readability,
+.note-item:has(> .note-item-cover-img):focus-visible .note-item-cover-readability {
+  opacity: 1;
+}
+.note-list-row:hover .note-item:has(> .note-item-cover-img) .note-item-cover-img,
+.note-item:has(> .note-item-cover-img):focus-visible .note-item-cover-img {
+  transform: scale(1.04);
+  filter: saturate(1.04) brightness(1);
+}
+.note-list-row:hover .note-item:has(> .note-item-cover-img) .note-title,
+.note-item:has(> .note-item-cover-img):focus-visible .note-title {
+  color: #ffffff;
+  text-shadow:
+    0 1px 6px rgb(0 0 0 / 82%),
+    0 1px 2px rgb(0 0 0 / 92%);
+}
+.note-list-row:hover .note-item:has(> .note-item-cover-img) .note-preview,
+.note-item:has(> .note-item-cover-img):focus-visible .note-preview {
+  color: rgb(255 255 255 / 92%);
+  text-shadow: 0 1px 5px rgb(0 0 0 / 85%);
+}
+.note-list-row:has(.note-item-cover-img):hover .library-remove,
+.note-list-row:has(.note-item-cover-img) .library-remove:focus-visible {
+  z-index: 3;
+  color: #fff;
+  background: rgb(16 15 13 / 58%);
+  backdrop-filter: blur(4px);
+}
+.note-list-row:has(.note-item-cover-img) .library-remove:hover {
+  background: rgb(179 56 42 / 82%);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-item-cover-img,
+  .note-item-cover-shade,
+  .note-item-cover-readability {
+    transition: none;
+  }
 }
 .note-item[data-open]:not([aria-current]) .note-title::after {
   content: '';
@@ -6906,10 +7063,23 @@ button.property-type-icon:hover {
   .rail-notes button[aria-current] {
     border-color: var(--accent);
   }
+  .rail-notes button:has(> .rail-note-thumb) {
+    padding: 0;
+  }
+  .rail-note-thumb {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    display: block;
+    border-radius: calc(var(--radius-md) - 1px);
+  }
   .rail-notes svg {
     position: absolute;
     top: -4px;
     right: -3px;
+    z-index: 2;
+    border-radius: 999px;
     color: var(--accent);
     background: var(--paper);
   }
