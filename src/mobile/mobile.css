@@ -2071,9 +2071,64 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   gap: 4px;
 }
 [data-platform='mobile'] .mobile-note-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.96875rem;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+[data-platform='mobile'] .mobile-note-title svg {
+  margin-right: 0;
+  flex: none;
+}
+[data-platform='mobile'] .mobile-note-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) {
+  --note-shade-a: 166 84 39;
+  --note-shade-b: 92 43 18;
+  --note-shade-opacity: 0.78;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+:root[data-theme='dark'] [data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) {
+  --note-shade-a: 184 94 43;
+  --note-shade-b: 44 26 16;
+}
+[data-platform='mobile']
+  .mobile-note-row:has(> .note-item-cover-img)
+  > :not(.note-item-cover-img):not(.note-item-cover-shade):not(.note-item-cover-readability) {
+  position: relative;
+  z-index: 2;
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-title {
+  color: #fffaf4;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-title svg {
+  color: #ffd7b8;
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-preview {
+  color: rgb(255 245 235 / 88%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 42%);
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-icon {
+  color: #fffaf4;
+}
+[data-platform='mobile']
+  .mobile-note-row:has(> .note-item-cover-img):active
+  .note-item-cover-shade {
+  opacity: 0;
+}
+[data-platform='mobile']
+  .mobile-note-row:has(> .note-item-cover-img):active
+  .note-item-cover-readability {
+  opacity: 1;
 }
 [data-platform='mobile'] .mobile-note-preview {
   display: -webkit-box;

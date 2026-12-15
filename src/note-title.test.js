@@ -8,6 +8,7 @@ test('Markdown syntax at the start of a note name is not shown', () => {
   assert.equal(displayName('- [ ] Criar 2 artes.md'), 'Criar 2 artes')
   assert.equal(displayName('1. Modelista (Felipe).md'), 'Modelista (Felipe)')
   assert.equal(displayName('![[Pasted image 2026.png]].md'), 'Pasted image 2026.png')
+  assert.equal(displayName('![logo.png](assets/logo.png) Loja Online.md'), 'Loja Online')
   assert.equal(displayName('# Título.md', true), 'Título.md')
   assert.equal(displayName('Opções- ✅ ❌.md'), 'Opções- ✅ ❌')
 })

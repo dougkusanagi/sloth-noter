@@ -82,6 +82,18 @@ test('reconciliation reserves valid heading names before naming other notes', ()
   assert.strictEqual(reconcileHeadingNames(next), next)
 })
 
+test('headingFileName strips inline images from the H1 title without leaking alt text', () => {
+  assert.equal(
+    headingFileName('# ![denim.png](assets/denim.png) Loja Online\n\nTexto'),
+    'Loja Online.md',
+  )
+  assert.equal(
+    headingFileName('# ![foto](<assets/minha foto.png>) Ideias de Apps'),
+    'Ideias de Apps.md',
+  )
+  assert.equal(headingFileName('# ![so-imagem.png](assets/so-imagem.png)'), null)
+})
+
 test('long heading filenames fit the native temporary-file limit without splitting Unicode', () => {
   for (const title of ['a'.repeat(600), 'á'.repeat(300), '🦥漢字'.repeat(100)]) {
     const name = headingFileName(`# ${title}`)

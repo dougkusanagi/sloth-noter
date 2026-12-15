@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.98.0] — 2026-12-15
+
+Notas com capa agora exibem a imagem no próprio card da lista lateral com um véu na cor laranja do aplicativo que desaparece ao passar o mouse, mantendo o texto legível. Também é possível colocar uma imagem antes do título H1 para usá-la como miniatura na barra lateral recolhida, na lista de notas e nas abas. Veja os [detalhes da versão](changelog/0.98.0.md).
+
 ## [0.97.0] — 2026-12-14
 
 Adicionamos a lista de dispositivos conectados em **Configurações → Sincronização**, com opção de desconectar cada aparelho, e um ícone de brilho nos botões que usam IA. A revisão local também verifica se a sugestão preserva tarefas, links e valores. Veja os [detalhes da versão](changelog/0.97.0.md).

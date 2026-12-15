@@ -453,9 +453,16 @@ function Heading({ node, children, ...props }) {
       {onChange && checklists.get(section?.line) && (
         <SectionChecklist line={section.line} checklist={checklists.get(section.line)} />
       )}
-      {children}
+      <InlineImageContext.Provider value={true}>{children}</InlineImageContext.Provider>
       {tasks && <ProgressBadge {...tasks} />}
     </Tag>
+  )
+}
+function TitleHeading({ node, children, ...props }) {
+  return (
+    <h1 {...props} data-source-line={node.position?.start.line}>
+      <InlineImageContext.Provider value={true}>{children}</InlineImageContext.Provider>
+    </h1>
   )
 }
 function hastText(node) {
@@ -686,6 +693,7 @@ const components = {
   pre: CodeBlock,
   code: InlineCode,
   section: Section,
+  h1: TitleHeading,
   h2: Heading,
   h3: Heading,
   h4: Heading,

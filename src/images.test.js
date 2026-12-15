@@ -126,4 +126,26 @@ test('isChangelogImage accepts versioned filenames and rejects traversal', () =>
 test('formatImageInsertion places images below the title and preserves its text', () => {
   const note = '# Viagem\n\nAnotações'
   assert.equal(formatImageInsertion(note, 8, 8, '![Foto](foto.png)'), '\n![Foto](foto.png)\n')
+  // Before the title text -> inline thumbnail before the H1 heading
+  assert.equal(
+    formatImageInsertion(note, 2, 2, '![Logo](assets/logo.png)'),
+    '![Logo](assets/logo.png) ',
+  )
+})
+
+test('removeDocumentImage removes a leading H1 title image cleanly', () => {
+  const doc = {
+    notes: [
+      {
+        id: 'loja',
+        name: 'Loja Online.md',
+        body: '# ![denim.png](assets/denim.png) Loja Online\n\nPedidos',
+        revision: 0,
+      },
+    ],
+    trash: [],
+    assets: [{ name: 'denim.png', src: 'assets/denim.png' }],
+  }
+  const next = removeDocumentImage(doc, 'assets/denim.png')
+  assert.equal(next.notes[0].body, '# Loja Online\n\nPedidos')
 })

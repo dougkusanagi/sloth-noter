@@ -107,7 +107,8 @@ import { SyncStatusButton } from './components/sync-status-button.jsx'
 import { PropertiesDock } from './components/properties-panel.jsx'
 import { NoteCoverBanner } from './components/note-cover-banner.jsx'
 import { NoteHeader } from './components/note-header.jsx'
-import { setNoteIcon } from './note-icon.js'
+import { NoteTitleThumb } from './components/note-media.jsx'
+import { noteTitleImage, setNoteIcon } from './note-icon.js'
 import { Archive, Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
@@ -536,6 +537,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     commit,
     tabsVisible: prefs.tabsVisible,
     previewId,
+    imageVersion,
     leadingTabs: [
       {
         id: 'admin',
@@ -877,14 +879,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     applyCoverTo(coverNoteId, image, imported)
     closeCover()
   }
-  function applyIcon(noteId, emoji) {
+  function applyIcon(noteId, icon, imported = false) {
     const note = current.current.notes.find((item) => item.id === noteId)
     if (blocked || switching || !note || note.external) {
       toast.error(t('cover.noteUnavailable'))
       return
     }
-    const body = setNoteIcon(note.body, emoji)
-    if (body !== note.body) updateBody(body, undefined, undefined, note.id)
+    const body = setNoteIcon(note.body, icon)
+    if (body !== note.body)
+      updateBody(body, undefined, undefined, note.id, imported ? icon : undefined)
   }
 
   function changeSource(event) {
@@ -2743,6 +2746,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               rail={
                 <LibraryRail
                   data={data}
+                  imageVersion={imageVersion}
                   onNew={() => createNote()}
                   onFind={openPalette}
                   onNote={previewFromLibrary}
@@ -2885,6 +2889,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                         previewId={previewId}
                         openIds={data.openIds}
                         pinnedIds={data.pinnedIds ?? []}
+                        imageVersion={imageVersion}
                         onOpen={previewFromLibrary}
                         onKeep={keepNote}
                         onSearchOpen={openNoteSearch}
@@ -3102,7 +3107,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       onPanel={setNotePanel}
                       actions={noteActions}
                       onCover={(image, imported) => applyCoverTo(active.id, image, imported)}
-                      onIcon={(emoji) => applyIcon(active.id, emoji)}
+                      onIcon={(icon, imported) => applyIcon(active.id, icon, imported)}
                     />
                   </div>
                 )}
@@ -3771,7 +3776,7 @@ createRoot(document.getElementById('root')).render(
   platform === 'mobile' ? <MobileShell /> : <App />,
 )
 
-function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
+function LibraryRail({ data, imageVersion = 0, onNew, onFind, onNote, onTasks, count }) {
   const pinned = new Set(data.pinnedIds)
   const notes = data.notes
     .filter((n) => !n.completedAt)
@@ -3796,6 +3801,7 @@ function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
       <div className="rail-notes">
         {notes.map((note) => {
           const name = displayName(note.name)
+          const titleImage = noteTitleImage(note.body)
           const initials = name
             .trim()
             .split(/\s+/)
@@ -3811,7 +3817,16 @@ function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
               aria-current={data.activeId === note.id ? 'page' : undefined}
               onClick={() => onNote(note.id)}
             >
-              {initials}
+              {titleImage?.src ? (
+                <NoteTitleThumb
+                  src={titleImage.src}
+                  version={imageVersion}
+                  className="rail-note-thumb"
+                  fallback={initials}
+                />
+              ) : (
+                initials
+              )}
               {pinned.has(note.id) && <Pin size={11} aria-label={t('tabs.pinned')} />}
             </ShortcutButton>
           )
