@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.98.1] — 2026-12-15
+
+Ajustamos a exibição das imagens colocadas antes do título H1 para funcionarem como logos de projetos sem cortes e respeitando transparência na barra lateral recolhida, na lista de notas, nas abas e no título. Veja os [detalhes da versão](changelog/0.98.1.md).
+
 ## [0.98.0] — 2026-12-15
 
 Notas com capa agora exibem a imagem no próprio card da lista lateral com um véu na cor laranja do aplicativo que desaparece ao passar o mouse, mantendo o texto legível. Também é possível colocar uma imagem antes do título H1 para usá-la como miniatura na barra lateral recolhida, na lista de notas e nas abas. Veja os [detalhes da versão](changelog/0.98.0.md).

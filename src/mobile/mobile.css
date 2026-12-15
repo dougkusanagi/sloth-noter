@@ -2113,6 +2113,9 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 [data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-title svg {
   color: #ffd7b8;
 }
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .note-title-thumb {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+}
 [data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-preview {
   color: rgb(255 245 235 / 88%);
   text-shadow: 0 1px 2px rgb(0 0 0 / 42%);

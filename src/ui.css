@@ -658,12 +658,11 @@ html:has(
 }
 .tab-title-thumb {
   flex: none;
-  width: 15px;
-  height: 15px;
-  object-fit: cover;
-  border-radius: 3.5px;
-  border: 1px solid var(--edge);
-  background: var(--well-bg);
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: transparent;
 }
 .tab-controls {
   flex: none;
@@ -1745,12 +1744,11 @@ html:has(
 }
 .note-title-thumb {
   flex: none;
-  width: 18px;
-  height: 18px;
-  object-fit: cover;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
   border-radius: 4px;
-  border: 1px solid var(--edge-strong);
-  background: var(--well-bg);
+  background: transparent;
 }
 .note-item:has(> .note-item-cover-img) {
   --note-shade-a: 166 84 39;
@@ -1846,7 +1844,7 @@ html:has(
   color: #ffd7b8;
 }
 .note-item:has(> .note-item-cover-img) .note-title-thumb {
-  border-color: rgb(255 255 255 / 35%);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
 }
 .note-list-row:hover .note-item:has(> .note-item-cover-img) .note-item-cover-shade,
 .note-item:has(> .note-item-cover-img):focus-visible .note-item-cover-shade {
@@ -7064,14 +7062,14 @@ button.property-type-icon:hover {
     border-color: var(--accent);
   }
   .rail-notes button:has(> .rail-note-thumb) {
-    padding: 0;
+    padding: 4px;
   }
   .rail-note-thumb {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
-    border-radius: calc(var(--radius-md) - 1px);
+    border-radius: 4px;
   }
   .rail-notes svg {
     position: absolute;

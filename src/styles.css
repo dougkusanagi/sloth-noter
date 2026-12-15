@@ -1693,15 +1693,19 @@ textarea:focus-visible {
 }
 .cm-md-h1 .cm-inline-image-thumb,
 .markdown h1 .inline-image-thumb {
-  vertical-align: -0.16em;
+  vertical-align: -0.18em;
   margin: 0 0.28em 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .cm-md-h1 .cm-inline-image-thumb-img,
 .markdown h1 .inline-image-thumb .inline-image-thumb-img {
   height: 1.05em;
-  min-width: 1.05em;
-  max-width: 1.8em;
+  min-width: 1em;
+  max-width: 2.6em;
   max-height: 1.05em;
+  object-fit: contain;
 }
 .cm-inline-image-thumb-fallback,
 .inline-image-thumb-missing {
