@@ -1701,11 +1701,14 @@ textarea:focus-visible {
 }
 .cm-md-h1 .cm-inline-image-thumb-img,
 .markdown h1 .inline-image-thumb .inline-image-thumb-img {
+  width: 1.05em;
   height: 1.05em;
-  min-width: 1em;
-  max-width: 2.6em;
+  min-width: 1.05em;
+  max-width: 1.05em;
   max-height: 1.05em;
-  object-fit: contain;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
 }
 .cm-inline-image-thumb-fallback,
 .inline-image-thumb-missing {
