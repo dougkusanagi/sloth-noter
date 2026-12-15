@@ -3,10 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 
-pub const DEFAULT_MODEL_ID: &str = "Qwen3.5-0.8B-Q4_K_M";
-pub const DEFAULT_MODEL_FILENAME: &str = "Qwen3.5-0.8B-Q4_K_M.gguf";
+pub const DEFAULT_MODEL_FILENAME: &str = "Sloth-Qwen3.5-0.8B-Q4_K_M.gguf";
 pub const DEFAULT_MODEL_URL: &str =
-    "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf";
+    "https://huggingface.co/dougkira/Sloth-Qwen3.5-0.8B-GGUF/resolve/1e8ae550ac5818cdaa6228d8caba62674670168a/Sloth-Qwen3.5-0.8B-Q4_K_M.gguf";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +30,12 @@ fn model_file_path(app: &AppHandle) -> Result<PathBuf, String> {
         .app_data_dir()
         .map_err(|e| format!("app_data_dir: {e}"))?
         .join("models");
+    if let Ok(selected) = fs::read_to_string(dir.join("selected-model.txt")) {
+        let path = PathBuf::from(selected);
+        if path.is_file() {
+            return Ok(path);
+        }
+    }
     let current = dir.join(DEFAULT_MODEL_FILENAME);
     if current.exists() {
         return Ok(current);
@@ -54,7 +59,11 @@ pub fn local_ai_status(app: AppHandle) -> Result<LocalAiStatus, String> {
     ));
     Ok(LocalAiStatus {
         supported,
-        model_id: DEFAULT_MODEL_ID.to_string(),
+        model_id: path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
         model_ready: supported && size > 10_000_000,
         model_path: path.to_string_lossy().to_string(),
         model_size_bytes: size,
@@ -78,8 +87,9 @@ mod embedded {
     use std::sync::{Mutex, OnceLock};
 
     struct LoadedModel {
-        backend: LlamaBackend,
+        path: PathBuf,
         model: LlamaModel,
+        backend: LlamaBackend,
     }
 
     static ENGINE: OnceLock<Mutex<Option<LoadedModel>>> = OnceLock::new();
@@ -88,11 +98,23 @@ mod embedded {
         ENGINE.get_or_init(|| Mutex::new(None))
     }
 
+    pub(super) fn unload() -> Result<(), String> {
+        *engine_slot().lock().map_err(|_| "engine_lock_poisoned")? = None;
+        Ok(())
+    }
+
     pub fn download_model(app: &AppHandle) -> Result<LocalAiStatus, String> {
-        let dest = model_file_path(app)?;
+        let dest = app
+            .path()
+            .app_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("models")
+            .join(DEFAULT_MODEL_FILENAME);
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("create_dir_all: {e}"))?;
         }
+        use sha2::{Digest, Sha256};
+        let mut digest = Sha256::new();
         let tmp = dest.with_extension("gguf.part");
         let response = ureq::get(DEFAULT_MODEL_URL)
             .call()
@@ -115,6 +137,7 @@ mod embedded {
             }
             file.write_all(&buf[..n])
                 .map_err(|e| format!("write error: {e}"))?;
+            digest.update(&buf[..n]);
             downloaded += n as u64;
             if downloaded - last_emit >= 2 * 1024 * 1024 || (total > 0 && downloaded >= total) {
                 last_emit = downloaded;
@@ -126,6 +149,12 @@ mod embedded {
         }
         file.flush().map_err(|e| format!("flush error: {e}"))?;
         drop(file);
+        if format!("{:x}", digest.finalize())
+            != "b13011fcfa77b36041f666a72c5a26c1a3988043e6c0e983c45a71ae578d92e0"
+        {
+            let _ = fs::remove_file(&tmp);
+            return Err("model_checksum_mismatch".into());
+        }
         fs::rename(&tmp, &dest).map_err(|e| format!("rename error: {e}"))?;
         local_ai_status(app.clone())
     }
@@ -138,7 +167,7 @@ mod embedded {
                 _ => "Reordene a lista abaixo em Markdown por prioridade (#urgente, #prioridade, #segurança, #bug primeiro), mantendo o formato original:",
             },
             "proofread" => "Revise o português e a clareza do texto abaixo preservando toda a formatação Markdown:",
-            _ => "Resuma o texto abaixo em português em 2 a 4 tópicos curtos em Markdown:",
+            _ => "Resuma o texto abaixo em uma única frase curta em português do Brasil, em uma só linha, sem tópicos, sem título e sem formatação Markdown:",
         };
         format!(
             "<|im_start|>system\nVocê é o assistente offline do Sloth Note. Responda apenas com o Markdown resultante em português do Brasil, sem explicações.<|im_end|>\n<|im_start|>user\n{instruction}\n\n{text}<|im_end|>\n<|im_start|>assistant\n"
@@ -177,6 +206,12 @@ mod embedded {
         let mut guard = engine_slot()
             .lock()
             .map_err(|_| "engine_lock_poisoned".to_string())?;
+        if guard
+            .as_ref()
+            .is_some_and(|loaded| loaded.path != model_path)
+        {
+            *guard = None;
+        }
         if guard.is_none() {
             let backend = LlamaBackend::init().map_err(|e| format!("llama backend init: {e}"))?;
             let model_params = LlamaModelParams::default();
@@ -196,7 +231,11 @@ mod embedded {
             #[cfg(not(feature = "local-ai-vulkan"))]
             let model = LlamaModel::load_from_file(&backend, model_path, &model_params);
             let model = model.map_err(|e| format!("load model: {e}"))?;
-            *guard = Some(LoadedModel { backend, model });
+            *guard = Some(LoadedModel {
+                path: model_path.to_path_buf(),
+                backend,
+                model,
+            });
         }
         let loaded = guard.as_ref().unwrap();
         let prompt = build_prompt(action, text, criterion);
@@ -416,6 +455,7 @@ pub async fn local_ai_generate(
     {
         let crit = criterion.unwrap_or_else(|| "priority".to_string());
         tauri::async_runtime::spawn_blocking(move || {
+            let _guard = INFERENCE.lock().map_err(|_| "inference_lock")?;
             embedded::generate(&app, &action, &text, &crit)
         })
         .await
@@ -429,4 +469,48 @@ pub async fn local_ai_generate(
         let _ = (app, action, text, criterion);
         Err("local_ai_unsupported".to_string())
     }
+}
+
+#[tauri::command]
+pub async fn local_ai_import_model(app: AppHandle) -> Result<LocalAiStatus, String> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        use std::io::Read;
+        use tauri_plugin_dialog::DialogExt;
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("GGUF", &["gguf"])
+            .blocking_pick_file()
+        else {
+            return local_ai_status(app);
+        };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        let mut input = fs::File::open(&path).map_err(|e| e.to_string())?;
+        let mut header = [0u8; 4];
+        input.read_exact(&mut header).map_err(|e| e.to_string())?;
+        if &header != b"GGUF" || input.metadata().map_err(|e| e.to_string())?.len() <= 10_000_000 {
+            return Err("GGUF inválido".into());
+        }
+        let dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("models");
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        fs::write(
+            dir.join("selected-model.txt"),
+            path.to_str().ok_or("Caminho inválido")?,
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    local_ai_status(app)
+}
+
+#[cfg(desktop)]
+pub(crate) static INFERENCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(all(desktop, feature = "local-ai"))]
+pub(crate) fn unload_text() -> Result<(), String> {
+    embedded::unload()
 }

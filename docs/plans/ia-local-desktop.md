@@ -9,7 +9,7 @@ Validar um modelo local para resumir trechos em português, converter dados em t
 - [x] Selecionar candidatos com arquivos GGUF oficiais e registrar tamanho, licença e ferramentas.
 - [x] Medir LFM2.5-1.2B-Instruct e LFM3-1.7B com a mesma versão do llama.cpp, em CPU, usando textos fictícios. Usar Qwen3-1.7B como referência se a licença ou qualidade dos candidatos impedir a adoção. (Medição concluída no Linux em 2026-12-07; resultados abaixo.)
 - [ ] Comparar os resultados em Windows e Linux e decidir se há caminho para o piloto.
-- [ ] Prototipar uma ação de seleção com prévia, cancelar e aplicar com desfazer. Confirmar que uma edição ou troca de nota enquanto a geração está ativa invalida a proposta.
+- [x] Prototipar uma ação de seleção com prévia, cancelar e aplicar com desfazer. Confirmar que uma edição ou troca de nota enquanto a geração está ativa invalida a proposta.
 - [ ] Empacotar o motor nas plataformas escolhidas, com download do modelo sob demanda. Verificar hash, interrupção, retomada, falta de espaço, cancelamento e remoção.
 - [ ] Verificar em binário real, sem conexão após a instalação do modelo. Conferir também a desativação, retomada após falha e ausência de envio, execução de ferramentas ou coleta de conteúdo.
 
@@ -60,10 +60,22 @@ Registro de ideias discutidas em 2026-12-07 para avaliar após validar a base de
 ### Áudio offline (voz → texto estruturado)
 
 - **Candidatos de transcrição local (STT)**: avaliar **NVIDIA Parakeet** (ex.: Parakeet TDT v3 multilingue em ONNX / `sherpa-onnx`, muito rápido em CPU), **`faster-whisper`** (CTranslate2) e **`whisper.cpp`** (modelos quantizados compactos, fácil empacotamento em C++/Rust no Tauri).
+- **Voz para digitação direto no cursor (Parakeet)**: permitir clicar no próprio cursor de digitação no editor para ativar o ditado e escrever diretamente na posição do cursor usando o modelo **Parakeet** offline.
+- **Captura inteligente por voz no celular (Parakeet + Qwen)**: com o **Parakeet** (voz → texto) e o **Qwen** treinado (entendimento e formatação) integrados rodando localmente no celular, permitir ditar comandos livres como *"adicione a tarefa de tirar o lixo"*; o app interpreta a intenção e exibe opções rápidas de destino em chips/botões (ex.: `[Nova nota]`, `[Tarefas diárias]`, notas relacionadas) para o usuário confirmar onde adicionar com um toque.
 - **Voz → Nota estruturada (em 1 passo)**: gravar fala livre e propor direto no editor resumo em tópicos, decisões tomadas e tarefas (`- [ ]`) prontas para o Quadro.
 - **Ditado "mãos-livres" no editor**: ditar parágrafo limpo/pontuado, lista de tarefas ou linhas de uma tabela Markdown direto no cursor.
 - **Áudio ancorado em anotações rápidas**: gravar reunião enquanto a pessoa digita apenas palavras-chave (com timestamp); ao final, expandir localmente só os trechos ligados a cada marcação, mantendo o vínculo com o trecho do áudio.
 
-## Próximo passo
+### Modelo treinado próprio (`Sloth-Qwen3.5-0.8B-Q4_K_M`) e próximas entregas no Desktop
 
-Definir o perfil de modelo para o piloto (ex.: oferecer `Qwen3-1.7B` leve e `Qwen3.5-4B` / `Gemma-4-E2B-it` completo, todos Apache 2.0) e iniciar a Etapa 4: prototipar a ação de seleção no desktop com prévia, cancelar, aplicar com desfazer e invalidação ao editar ou trocar de nota.
+- **Resultado do fine-tuning (2026-12-15, Colab T4, LoRA r16, 1.600 treino / 200 teste, GGUF Q4_K_M de 505 MiB)**: subiu de **1,5% para 92%** de acertos exatos (Revisão 100%, Preservação 100%, Resumo 98%, Tabelas 97,14%, Ordenação 60%, 100% respostas não vazias, ~887 MiB pico RAM).
+- **Ligar ações de IA no editor Desktop**: expor `proofread` (Revisar), `summarize` (Resumir), `to-table` (Converter em tabela) e `reorder-list` (Ordenar lista — determinístico local) na paleta de comandos (`Ctrl+K`) e menu de seleção, com prévia de **Aceitar / Descartar** usando `createAiProposal` / `applyAiProposal`.
+- **Importar GGUF local nas Configurações**: opção no `LocalAiPanel` para apontar um arquivo `.gguf` local sem precisar copiar manualmente.
+
+## Entrega 0.98.0 e validações pendentes
+
+- No desktop, as quatro ações estão na barra de seleção e na paleta (Ctrl+K ou Ctrl+Shift+P). Ctrl+Alt+K cria links. A prévia foi testada com descarte, aplicação e desfazer.
+- O [GGUF publicado](https://huggingface.co/dougkira/Sloth-Qwen3.5-0.8B-GGUF) tem SHA-256 `b13011fcfa77b36041f666a72c5a26c1a3988043e6c0e983c45a71ae578d92e0`. O motor nativo verifica o download. Em Configurações → Dados, a importação usa o caminho local no motor nativo e guarda uma cópia no modo WebAssembly.
+- Para o ditado, toque no cursor do editor visual e importe `encoder-model.int8.onnx`, `decoder_joint-model.int8.onnx` e `vocab.txt` do [Parakeet TDT v3](https://huggingface.co/ysdede/parakeet-tdt-0.6b-v3-onnx). No celular, importe também o GGUF para formatar comandos. Os modelos ficam fora do APK.
+- No Chromium com acesso externo bloqueado, a compilação mobile transcreveu áudio sintético em português, formatou uma tarefa e salvou no destino confirmado. Ainda é preciso avaliar memória e qualidade em aparelhos físicos, comparar Windows e Linux e testar notas inéditas.
+- Continuam pendentes os controles de pausa, retomada, cancelamento e remoção de modelos, além de testes de falta de espaço e recuperação após interrupção. As demais ideias exploratórias desta página não fazem parte da versão 0.98.0.

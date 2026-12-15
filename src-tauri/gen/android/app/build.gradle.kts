@@ -1,4 +1,6 @@
 import java.util.Properties
+import java.security.KeyStore
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -25,14 +27,15 @@ android {
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     signingConfigs {
-        val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-        if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
-            create("release") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "android"
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "androiddebugkey"
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: storePassword
-            }
+        val folder = File(System.getProperty("user.home"), ".sloth-note/android")
+        val configured = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+        val passwordFile = folder.resolve("password.txt")
+        create("release") {
+            storeFile = configured?.let { file(it) } ?: folder.resolve("sloth-note.p12")
+            storePassword = if (configured != null) System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                else passwordFile.takeIf { it.isFile }?.readText()?.trim()
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "sloth-note"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: storePassword
         }
     }
     buildTypes {
@@ -50,7 +53,7 @@ android {
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 *fileTree(".") { include("**/*.pro") }
                     .plus(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -86,3 +89,23 @@ dependencies {
 }
 
 apply(from = "tauri.build.gradle.kts")
+// Keep updates installable across workstations and CI. Only the public fingerprint belongs here.
+val releaseKey = android.signingConfigs.getByName("release")
+val checkReleaseCertificate = tasks.register("checkReleaseCertificate") {
+    doLast {
+        val path = requireNotNull(releaseKey.storeFile)
+        val password = releaseKey.storePassword
+        check(path.isFile && !password.isNullOrBlank()) {
+            "Configure a assinatura do Sloth Note conforme docs/ASSINATURA-ANDROID.md."
+        }
+        val store = KeyStore.getInstance(path, password.toCharArray())
+        val cert = requireNotNull(store.getCertificate(releaseKey.keyAlias)) { "Alias de assinatura inválido" }
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+            .joinToString("") { "%02x".format(it) }
+        check(fingerprint == "ae02cc2e7be59a2f192ef8a379ed43d072b172a318f2af3f5fec26250b313974") {
+            "Assinatura Android incompatível. Consulte docs/ASSINATURA-ANDROID.md."
+        }
+    }
+}
+tasks.matching { it.name.startsWith("validateSigning") && it.name.endsWith("Release") }
+    .configureEach { dependsOn(checkReleaseCertificate) }

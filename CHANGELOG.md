@@ -2,6 +2,22 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.99.0] — 2026-12-15
+
+O ditado offline já processa a fala durante a gravação. Veja os [detalhes da versão](changelog/0.99.0.md).
+
+## [0.98.2] — 2026-12-15
+
+Reduzimos o pico de memória do ditado offline no Linux. Veja os [detalhes da versão](changelog/0.98.2.md).
+
+## [0.98.1] — 2026-12-15
+
+Corrigimos o uso de memória no ditado offline. Veja os [detalhes da versão](changelog/0.98.1.md).
+
+## [0.98.0] — 2026-12-15
+
+Confira as ações de IA na seleção, a importação de modelos e o ditado offline no editor visual. Veja os [detalhes da versão](changelog/0.98.0.md).
+
 ## [0.97.0] — 2026-12-14
 
 Adicionamos a lista de dispositivos conectados em **Configurações → Sincronização**, com opção de desconectar cada aparelho, e um ícone de brilho nos botões que usam IA. A revisão local também verifica se a sugestão preserva tarefas, links e valores. Veja os [detalhes da versão](changelog/0.97.0.md).

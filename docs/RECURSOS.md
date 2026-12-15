@@ -4,7 +4,7 @@ Comportamento atual do editor. O resumo do produto está no [README](../README.m
 
 No celular, as Configurações oferecem idioma, tamanho do texto, largura do documento, quebra de linhas, data ao fechar tarefas, backup, Conta e sincronização, Novidades, Recriar página de ajuda e Sobre. A Lixeira permite esvaziar após confirmação.
 
-**Ctrl+Shift+P** abre a paleta de comandos: todas as ações do app em uma lista pesquisável (as indisponíveis ficam ocultas), com os atalhos ao lado. **Ctrl+P** continua sendo a busca de notas. **Ctrl+,** abre as Configurações (tema, idioma, tamanho do texto, abas, biblioteca, pasta de notas, backup e atalhos); as mudanças valem na hora. Alertas aparecem como toasts empilhados no canto superior direito; o de falha de gravação continua visível até o problema sumir e traz as ações de backup.
+**Ctrl+K** ou **Ctrl+Shift+P** abre a paleta de comandos: todas as ações do app em uma lista pesquisável (as indisponíveis ficam ocultas), com os atalhos ao lado. **Ctrl+P** continua sendo a busca de notas. **Ctrl+,** abre as Configurações (tema, idioma, tamanho do texto, abas, biblioteca, pasta de notas, backup e atalhos); as mudanças valem na hora. Alertas aparecem como toasts empilhados no canto superior direito; o de falha de gravação continua visível até o problema sumir e traz as ações de backup.
 
 A biblioteca mostra o título e uma prévia de uma linha de cada nota, e a busca procura no nome e no texto. Nomes que começam com sintaxe Markdown (`- [ ]`, `![[`) aparecem sem ela; o arquivo não muda. Na aba de imagens, as miniaturas aparecem em grade com a situação de uso.
 
@@ -68,6 +68,17 @@ A biblioteca permite visualizar, pesquisar pelo nome, filtrar imagens sem uso, r
 
 Se dados salvos estiverem corrompidos, a aplicação bloqueia novas gravações para não sobrescrevê-los. A mensagem de erro oferece um download dos dados originais e uma ação explícita para substituí-los. Se o armazenamento falhar, o texto continua em memória até a página ser fechada; baixe o backup completo antes de fechar. A restauração valida o backup e pede confirmação antes de substituir as notas atuais. Com armazenamento bloqueado, a restauração fica em memória até a substituição explícita do armazenamento.
 
+## Ditado offline e IA local
+
+O guia **Docs → Bem-vindo** traz instruções para cada plataforma. Todo o processamento ocorre no dispositivo.
+
+1. No editor Padrão, posicione o cursor e clique no ícone de brilho colado ao cursor (ou clique no próprio cursor) para abrir o menu compacto com **Ditar** e as ações de IA local (**Revisar**, **Resumir**, **Converter em tabela** e **Ordenar lista**).
+2. Ao escolher **Ditar** (ou pressionar **Ctrl+Shift+D** no computador), a gravação começa imediatamente com uma pílula discreta perto do cursor (`Gravando 0:04 · Parar`) e insere o texto transcrito direto na nota. No celular, a pílula exibe chips rápidos de destino (**Inserir aqui**, **Nova nota**, **Tarefas diárias** ou uma nota relacionada).
+3. As ações de IA local funcionam tanto na seleção atual quanto no parágrafo onde está o cursor, sempre com prévia **Aceitar / Descartar** e desfazer com **Ctrl+Z**.
+4. Se os recursos offline ainda não estiverem ativos no dispositivo, o app mostra um aviso simples com o botão **Ativar**, levando a **Configurações → Dados** (onde também fica a seção **Configuração avançada** para importação manual dos arquivos do [Parakeet TDT v3](https://huggingface.co/ysdede/parakeet-tdt-0.6b-v3-onnx/tree/main) e do [Sloth-Qwen](https://huggingface.co/dougkira/Sloth-Qwen3.5-0.8B-GGUF)).
+
+No computador, importe o GGUF em **Configurações → Dados**. Selecione texto e pressione **Ctrl+K** ou clique no brilho da seleção para revisar, resumir, converter em tabela ou ordenar uma lista por prioridade. Use **Aceitar** ou **Descartar** e **Ctrl+Z** para desfazer. A ordenação é local e determinística. Sem modelo, há resumo e tabela simplificados.
+
 ## Pasta de notas (desktop)
 
 **Menu → Pasta de notas…** abre um diálogo com a pasta atual e o botão que chama o seletor nativo. Cada arquivo `.md` no nível superior da pasta é uma nota; subpastas, arquivos ocultos e arquivos que não são UTF-8 são ignorados e nunca alterados. Antes da troca, o app conclui as gravações e oferece **Copiar**, **Abrir sem copiar** ou **Cancelar**. Copiar leva as notas atuais e imagens, incluindo as de outra pasta conectada, preservando os originais. Todos os conflitos são verificados antes da cópia: arquivos iguais podem ser reaproveitados; arquivos diferentes com o mesmo nome interrompem a operação. Falhas durante a cópia removem os novos arquivos criados por ela. A nova pasta só é ativada depois do sucesso. Um registro de migração permite recuperar uma interrupção na próxima abertura: a configuração identifica se a operação terminou; arquivos novos sem alterações externas são removidos quando a operação não terminou. O aplicativo aceita apenas uma instância por vez para evitar gravações concorrentes. Abrir sem copiar carrega as notas da pasta escolhida e mantém a anterior intacta; Cancelar não troca de pasta. **Usar o armazenamento do app** volta ao armazenamento anterior, que continua intacto.
@@ -101,7 +112,7 @@ O menu **Atalhos de teclado** (e **Configurações → Atalhos**) lista as combi
 | Fechar aba / renomear / mover para lixeira        | Ctrl+W / F2 / Ctrl+Shift+Delete |
 | Importar / exportar Markdown                      | Ctrl+O / Ctrl+E                 |
 | Biblioteca de imagens                             | Ctrl+Shift+L                    |
-| Paleta de comandos / configurações                | Ctrl+Shift+P / Ctrl+,           |
+| Paleta de comandos / configurações                | Ctrl+K ou Ctrl+Shift+P / Ctrl+,           |
 | Backup / pasta de notas (desktop)                 | Ctrl+Shift+S / Ctrl+Shift+O     |
 | Menu principal                                    | F10                             |
 | Mostrar ou ocultar biblioteca                     | Ctrl+Alt+B                      |
@@ -109,7 +120,7 @@ O menu **Atalhos de teclado** (e **Configurações → Atalhos**) lista as combi
 | Status da tarefa na linha do cursor               | Alt+1 a Alt+5                   |
 | Modo de foco                                      | Ctrl+Alt+F                      |
 | Negrito / itálico / tachado                       | Ctrl+B / Ctrl+I / Ctrl+Shift+X  |
-| Código em linha / link                            | Ctrl+` / Ctrl+K                 |
+| Código em linha / link                            | Ctrl+` / Ctrl+Alt+K                 |
 | Lista / citação                                   | Ctrl+Shift+8 / Ctrl+Shift+.     |
 | Títulos H2 / H3 / H4                              | Ctrl+Shift+2 / 3 / 4            |
 | Tabela / imagem / lista numerada                  | Ctrl+Shift+5 / 6 / 7            |

@@ -1,3 +1,6 @@
+import { VoiceInput } from '../components/voice-input.jsx'
+import { LocalAiPanel } from '../components/local-ai-panel.jsx'
+import { useSelectionAi } from '../components/ai-preview.jsx'
 import { CoverPicker } from '../components/cover-picker.jsx'
 import { NoteCoverBanner } from '../components/note-cover-banner.jsx'
 import { ConflictBanner, InlineConflictReview } from '../components/conflict-diff.jsx'
@@ -409,6 +412,22 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const content = useRef(null)
   const editor = useRef(null)
+  const mobileSelectionAi = useSelectionAi(
+    active,
+    'visual',
+    () => {
+      const view = editor.current
+      if (!view) return { from: active?.body.length ?? 0, to: active?.body.length ?? 0 }
+      return { from: view.state.selection.main.from, to: view.state.selection.main.to }
+    },
+    editor,
+    { current: null },
+    (body) => {
+      if (!active) return
+      commit(updateMobileNote(current.current, active.id, body))
+    },
+    () => dispatch({ type: 'push', route: { name: 'settings', id: 'data' } }),
+  )
   const focusAfterClose = useRef(null)
   const dialog = useRef(null)
   const hadLayer = useRef(false)
@@ -2499,6 +2518,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               hidden
               onChange={(event) => chooseBackup(event.target.files?.[0])}
             />
+            <div className="settings-card settings-local-ai">
+              <LocalAiPanel />
+            </div>
           </section>
         )}
         {route.name === 'settings' && route.id === 'sync' && (
@@ -2652,6 +2674,27 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           </>
         )}
       </div>
+      {editing && !blocked && !sourceMode && (
+        <>
+          <VoiceInput
+            key={active.id}
+            editor={editor}
+            notes={data.notes}
+            onAiAction={(action) => mobileSelectionAi.run(action, { fallbackToParagraph: true })}
+            onOpenSettings={() => dispatch({ type: 'push', route: { name: 'settings', id: 'data' } })}
+            onSave={(text, id, title = 'Ditado') => {
+              const doc = current.current
+              const target = doc.notes.find((note) => note.id === id)
+              const next = target
+                ? updateMobileNote(doc, id, target.body + '\n' + text)
+                : newMobileNote(doc, title, crypto.randomUUID(), '# ' + title + '\n\n' + text)
+              commit(next)
+              openNote(target?.id ?? next.activeId, true)
+            }}
+          />
+          {mobileSelectionAi.dialog}
+        </>
+      )}
       {editing && !sourceMode && keyboardOpen && (
         <FormattingBar
           view={editor.current}

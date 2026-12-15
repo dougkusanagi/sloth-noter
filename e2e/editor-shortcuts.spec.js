@@ -28,7 +28,7 @@ for (const mode of ['visual', 'source']) {
     await page.keyboard.press('Control+Shift+x')
     await expect.poll(() => body(page)).toBe('# Atalhos\n\n~~texto~~')
     await page.keyboard.press('Control+Shift+x')
-    await page.keyboard.press('Control+k')
+    await page.keyboard.press('Control+Alt+k')
     await expect.poll(() => body(page)).toBe('# Atalhos\n\n[texto]()')
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })

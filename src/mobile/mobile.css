@@ -3155,3 +3155,37 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 [data-platform='mobile'] .mobile-images figcaption {
   overflow-wrap: anywhere;
 }
+
+[data-platform='mobile'] .caret-hotspot {
+  width: 32px;
+}
+[data-platform='mobile'] .caret-menu-item {
+  min-height: 44px;
+  font-size: 14px;
+}
+[data-platform='mobile'] .voice-pill-stop,
+[data-platform='mobile'] .voice-pill-action,
+[data-platform='mobile'] .voice-chip {
+  min-height: 38px;
+}
+[data-platform='mobile'] .voice-pill-close {
+  width: 36px;
+  height: 36px;
+}
+[data-platform='mobile'] .settings-local-ai {
+  padding: 14px 16px;
+}
+[data-platform='mobile'] .settings-local-ai .setting {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+}
+[data-platform='mobile'] .settings-local-ai .setting-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-platform='mobile'] .settings-local-ai .button {
+  min-height: 44px;
+}

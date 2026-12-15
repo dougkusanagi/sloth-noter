@@ -244,7 +244,7 @@ export function SettingsDialog({
                 label={t('settings.choose')}
                 onClick={() => onRun('restoreBackup')}
               />
-              {desktop && <LocalAiPanel />}
+              <LocalAiPanel />
             </>
           )}
           {section === 'history' &&

@@ -27,7 +27,7 @@ export function credentials(home = homedir(), repo = REPO) {
     {
       file: 'android-debug.keystore',
       path: join(home, '.android/debug.keystore'),
-      what: 'chave que assina o APK; sem ela o app não atualiza no celular (essencial)',
+      what: 'chave antiga de desenvolvimento. A assinatura de release fica em ~/.sloth-note/android',
     },
     {
       file: 'recovery-key.txt',

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { CheckCircle2, Cpu, Download, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, CheckCircle2, Circle, Cpu, Download, Sparkles } from 'lucide-react'
+import { importLocalModels, voiceFiles } from '../voice-local.js'
 import { downloadEmbeddedAiModel, getEmbeddedAiStatus } from '../local-ai-session.js'
 
 function formatMb(bytes) {
@@ -7,18 +8,32 @@ function formatMb(bytes) {
   return `${(bytes / 1_048_576).toFixed(1)} MB`
 }
 
-/** Settings card for the embedded Rust llama.cpp local AI model (Qwen3.5-0.8B GGUF). */
+/** Settings card for local AI and offline dictation in Configurações → Dados. */
 export function LocalAiPanel() {
+  const picker = useRef(null)
+  const [files, setFiles] = useState([])
   const [status, setStatus] = useState(null)
+  const [loaded, setLoaded] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
 
+  async function refreshVoiceFiles() {
+    try {
+      setFiles(await voiceFiles())
+    } catch {
+      setFiles([])
+    }
+  }
+
   useEffect(() => {
     let active = true
     let unlisten = null
-    void getEmbeddedAiStatus().then((res) => {
-      if (active) setStatus(res)
+    void Promise.all([getEmbeddedAiStatus(), voiceFiles().catch(() => [])]).then(([res, vf]) => {
+      if (!active) return
+      setStatus(res)
+      setFiles(vf)
+      setLoaded(true)
     })
     ;(async () => {
       try {
@@ -36,7 +51,12 @@ export function LocalAiPanel() {
     }
   }, [])
 
-  if (!status) return null
+  if (!loaded) return null
+
+  const desktopSupported = Boolean(status?.supported)
+  const aiReady = desktopSupported ? Boolean(status?.modelReady) : Boolean(files[3])
+  const voiceReady = files.length >= 3 && files.slice(0, 3).every(Boolean)
+  const anyReady = aiReady || voiceReady
 
   async function handleDownload() {
     setError('')
@@ -46,7 +66,7 @@ export function LocalAiPanel() {
       const next = await downloadEmbeddedAiModel()
       setStatus(next)
     } catch {
-      setError('Não foi possível baixar o modelo local. Verifique sua conexão e tente novamente.')
+      setError('Não foi possível ativar agora. Verifique sua conexão e tente novamente.')
     } finally {
       setDownloading(false)
     }
@@ -57,18 +77,27 @@ export function LocalAiPanel() {
       ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100))
       : null
 
+  const manualItems = [
+    ['Codificador de fala', 'encoder-model.int8.onnx', files[0]],
+    ['Decodificador de fala', 'decoder_joint-model.int8.onnx', files[1]],
+    ['Vocabulário', 'vocab.txt', files[2]],
+    ...(!desktopSupported ? [['Modelo de texto (opcional)', 'arquivo .gguf', files[3]]] : []),
+  ]
+
   return (
     <div className="setting">
       <div className="setting-text">
-        <span className="setting-label">
-          IA local embutida ({status.modelId})
-        </span>
+        <span className="setting-label">IA local e ditado offline</span>
         <p>
-          {!status.supported
-            ? 'Este build não inclui o runtime llama.cpp embutido (compile com --features local-ai).'
-            : status.modelReady
-              ? `Modelo pronto para uso offline (${formatMb(status.modelSizeBytes)}).`
-              : 'Roda 100% offline dentro do aplicativo (~510 MB). Baixe o modelo sob demanda para ativar.'}
+          {aiReady && voiceReady
+            ? 'Pronto para uso 100% offline neste dispositivo.'
+            : desktopSupported
+              ? status.modelReady
+                ? `IA local pronta (${formatMb(status.modelSizeBytes)}). Tudo roda neste dispositivo.`
+                : 'Roda 100% offline neste dispositivo (~510 MB). Ative sob demanda para revisar e resumir notas.'
+              : anyReady
+                ? 'Recursos offline parcialmente ativados neste dispositivo.'
+                : 'Funciona 100% offline neste dispositivo. Ative na configuração avançada abaixo.'}
         </p>
         {downloading && progress && (
           <p>
@@ -77,14 +106,84 @@ export function LocalAiPanel() {
           </p>
         )}
         {error && <p>{error}</p>}
+
+        <details className="local-ai-advanced">
+          <summary>Configuração avançada</summary>
+          <div className="local-ai-advanced-body">
+            <ul className="local-ai-advanced-list">
+              {manualItems.map(([label, fileName, ok]) => (
+                <li key={fileName} data-ok={ok ? '' : undefined}>
+                  {ok ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    <Circle size={14} aria-hidden="true" />
+                  )}
+                  <span>
+                    {label} ({fileName})
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <input
+              type="file"
+              hidden
+              multiple
+              accept=".onnx,.txt,.gguf"
+              ref={picker}
+              onChange={async (event) => {
+                const selected = [...(event.target.files || [])]
+                if (!selected.length) return
+                setError('')
+                setDownloading(true)
+                try {
+                  await importLocalModels(selected, !desktopSupported)
+                  await refreshVoiceFiles()
+                } catch {
+                  setError('Algum arquivo não foi reconhecido. Confira os arquivos e tente novamente.')
+                } finally {
+                  event.target.value = ''
+                  setDownloading(false)
+                }
+              }}
+            />
+            <div className="local-ai-advanced-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={downloading}
+                onClick={() => picker.current?.click()}
+              >
+                Importar arquivos de ditado / IA
+              </button>
+              {desktopSupported && (
+                <button
+                  className="button"
+                  disabled={downloading}
+                  type="button"
+                  onClick={async () => {
+                    setError('')
+                    try {
+                      const { invoke } = await import('@tauri-apps/api/core')
+                      setStatus(await invoke('local_ai_import_model'))
+                    } catch {
+                      setError('Não foi possível abrir o arquivo. Confira as permissões.')
+                    }
+                  }}
+                >
+                  Importar GGUF local
+                </button>
+              )}
+            </div>
+          </div>
+        </details>
       </div>
       <div className="setting-control">
-        {status.supported && status.modelReady ? (
+        {aiReady ? (
           <span className="sync-status-pill" data-kind="ok">
             <CheckCircle2 size={14} aria-hidden="true" />
             <span>Pronto</span>
           </span>
-        ) : status.supported ? (
+        ) : desktopSupported ? (
           <button
             type="button"
             className="button primary"
@@ -95,12 +194,12 @@ export function LocalAiPanel() {
               <Download size={14} />
               <Sparkles size={9} className="ai-icon-sparkle" />
             </span>
-            <span>{downloading ? 'Baixando…' : 'Baixar modelo'}</span>
+            <span>{downloading ? 'Ativando…' : 'Ativar'}</span>
           </button>
         ) : (
           <span className="sync-status-pill">
             <Cpu size={14} aria-hidden="true" />
-            <span>Inativo</span>
+            <span>{voiceReady ? 'Ditado pronto' : 'Inativo'}</span>
           </span>
         )}
       </div>

@@ -7,6 +7,8 @@ mod errors;
 mod history;
 mod images;
 mod local_ai;
+#[cfg(desktop)]
+mod voice;
 mod migration;
 mod secrets;
 #[cfg(target_os = "android")]
@@ -708,7 +710,14 @@ async fn share_text(_text: String, _title: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
-    prefer_native_wayland();
+    {
+        // Set before GTK/WebKit starts any threads. Parallel optimizing compilation
+        // of ONNX Runtime exhausted 6 GiB on WebKitGTK even for 3 seconds of audio.
+        // Keep the baseline SIMD JIT, which the offline voice model requires.
+        env::set_var("JSC_useOMGJIT", "false");
+        env::set_var("JSC_numberOfWasmCompilerThreads", "1");
+        prefer_native_wayland();
+    }
     let cwd = env::current_dir().unwrap_or_default();
     let initial_files = openable_paths(env::args_os().map(PathBuf::from), &cwd);
     let builder = tauri::Builder::default();
@@ -809,7 +818,14 @@ pub fn run() {
             vault_write_aux,
             take_opened_files,
             reveal_path,
+            #[cfg(desktop)]
+            voice::voice_ready,
+            #[cfg(desktop)]
+            voice::voice_cache,
+            #[cfg(desktop)]
+            voice::voice_decode,
             local_ai::local_ai_status,
+            local_ai::local_ai_import_model,
             local_ai::local_ai_download_model,
             local_ai::local_ai_generate
         ])

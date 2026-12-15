@@ -4,6 +4,7 @@
  * Guarantees that any edit or note switch while generation is running invalidates the proposal.
  */
 
+import { withAiMemory } from './ai-memory.js'
 import { preservesNote } from './ai-integrity.js'
 
 export function createAiProposal({ noteId, from, to, baseBody, suggestion = '' }) {
@@ -38,18 +39,79 @@ export function applyAiProposal(proposal, { currentNoteId, currentBody }) {
 }
 
 function fallbackSummarize(text) {
-  const lines = String(text)
-    .split('\n')
-    .map((line) => line.replace(/^[-*+#>\s]+/, '').trim())
-    .filter(Boolean)
+  const seen = new Set()
+  const lines = []
+  for (const raw of String(text).split('\n')) {
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    // Ignore code fences (```sh, ````sh, ~~~) and horizontal rules (---, ***, ___)
+    if (/^(`{3,}|~{3,})/.test(trimmed)) continue
+    if (/^[-*_]{3,}$/.test(trimmed)) continue
+    const clean = trimmed
+      .replace(/^[-*+#>\s]+/, '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .trim()
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    lines.push(clean)
+  }
   if (!lines.length) return text
   const sentences = lines
-    .join(' ')
+    .join('. ')
     .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
+    .map((s) => s.replace(/\.+$/, '').trim())
     .filter(Boolean)
-  const picked = (sentences.length > 1 ? sentences : lines).slice(0, 3)
-  return `**Resumo:**\n${picked.map((item) => `- ${item}`).join('\n')}`
+  const picked = []
+  const pickedKeys = new Set()
+  for (const item of sentences.length > 1 ? sentences : lines) {
+    const key = item.toLowerCase()
+    if (pickedKeys.has(key)) continue
+    pickedKeys.add(key)
+    picked.push(item)
+    if (picked.length === 4) break
+  }
+  if (!picked.length) return text
+  return picked.slice(0, 2).join(' · ').slice(0, 160)
+}
+
+export function applyNoteSummaryLine(body, summaryLine) {
+  const clean = String(summaryLine ?? '')
+    .replace(/^(\*\*Resumo:\*\*|Resumo:)\s*/i, '')
+    .replace(/^\s*[-*+]\s*/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!clean) return body
+
+  const eol = body.includes('\r\n') ? '\r\n' : '\n'
+  const lines = String(body ?? '').split(/\r?\n/)
+
+  // Skip optional YAML frontmatter
+  let idx = 0
+  if (lines[0]?.trim() === '---') {
+    const end = lines.indexOf('---', 1)
+    if (end !== -1) idx = end + 1
+  }
+
+  // First line after frontmatter is the title (# ...)
+  if (idx >= lines.length) {
+    return [clean].join(eol)
+  }
+
+  const subtitleIdx = idx + 1
+  if (subtitleIdx >= lines.length) {
+    lines.push(clean)
+  } else {
+    const existing = lines[subtitleIdx]
+    // Replace empty subtitle line or existing plain subtitle line; otherwise insert before body block
+    if (!existing.trim() || (!/^(#{1,6}\s|[-*+]\s|\d+[.)]\s|```|~~~|>|\|)/.test(existing.trim()) && !/^[-*_]{3,}$/.test(existing.trim()))) {
+      lines[subtitleIdx] = clean
+    } else {
+      lines.splice(subtitleIdx, 0, clean)
+    }
+  }
+  return lines.join(eol)
 }
 
 function fallbackToTable(text) {
@@ -138,7 +200,19 @@ export async function runLocalAiTransform(action, text, { criterion = 'priority'
   if (typeof window !== 'undefined' && window.__TAURI_INTERNALS__) {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
-      const content = await invoke('local_ai_generate', { action, text, criterion })
+      const status = await getEmbeddedAiStatus()
+      let content
+      if (status?.supported === false) {
+        const { runWasmQwen } = await import('./voice-local.js')
+        const instruction = {
+          proofread: 'Revise o português preservando a formatação Markdown.',
+          summarize: 'Resuma em uma única frase curta em português, em uma só linha, sem tópicos nem formatação Markdown.',
+          'to-table': 'Converta em uma tabela Markdown.',
+        }[action]
+        content = await runWasmQwen(text, instruction + ' Responda só com o resultado em português.')
+      } else {
+        content = await withAiMemory(() => invoke('local_ai_generate', { action, text, criterion }))
+      }
       if (typeof content === 'string' && preservesNote(action, text, content)) {
         return { text: content.trimEnd(), source: 'embedded-llama' }
       }

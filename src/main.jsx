@@ -1,3 +1,4 @@
+import { VoiceInput } from './components/voice-input.jsx'
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
@@ -39,6 +40,7 @@ import {
 } from './components/library-menus.jsx'
 import { friendlyError } from './errors.js'
 import { ToastButtons } from './components/toast-buttons.jsx'
+import { transforms, useSelectionAi } from './components/ai-preview.jsx'
 import { CommandPalette } from './components/command-palette.jsx'
 import { SettingsDialog } from './components/settings-dialog.jsx'
 import { QrNoteDialog } from './components/qr-note-dialog.jsx'
@@ -149,6 +151,7 @@ import {
   FilePenLine,
   Shield,
   Sparkles,
+  Mic,
   X,
 } from 'lucide-react'
 import { platform } from './platform.js'
@@ -1282,6 +1285,20 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     }
     return { from: active?.body.length ?? 0, to: active?.body.length ?? 0 }
   }
+  const selectionAi = useSelectionAi(
+    active,
+    mode,
+    insertionPoint,
+    visualRef,
+    editorRef,
+    updateBody,
+    () => {
+      setSettingsSection('data')
+      setSettingsOpen(true)
+    },
+  )
+  const canTransform =
+    active && !releaseDoc && !changelogActive && !adminActive && ['visual', 'source'].includes(mode)
   function pickImages() {
     imagePoint.current = insertionPoint()
     imageInput.current?.click()
@@ -3357,6 +3374,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       onSelectionChange={captureSearchSelection}
                       onSelectOccurrence={findSelectedOccurrence}
                       onStatisticsSelection={updateSelectionStatistics}
+                      onTransform={canTransform ? selectionAi.run : null}
                       onReady={(view) => {
                         visualRef.current = view
                       }}
@@ -3614,29 +3632,60 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           }}
         />
       )}
+      {canTransform && mode === 'visual' && (
+        <VoiceInput
+          key={active.id}
+          editor={visualRef}
+          onAiAction={(action) => selectionAi.run(action, { fallbackToParagraph: true })}
+          onOpenSettings={() => {
+            setSettingsSection('data')
+            setSettingsOpen(true)
+          }}
+        />
+      )}
+      {canTransform && selectionAi.dialog}
       {commandsOpen && (
         <CommandPalette
-          commands={buildCommands({
-            active: guideId ? null : active,
-            activePinned: data.pinnedIds?.includes(data.activeId),
-            prefs,
-            trashCount: data.trash.length,
-            desktop: Boolean(persistence.invoke),
-            mode,
-            isAdmin: sync.isAdmin,
-          })
-            .flatMap(([, entries]) => entries)
-            .filter(([id]) => id !== 'commands')
-            .map(([id, label, Icon, keys, disabled]) => ({
-              id,
-              label: t(label),
-              Icon,
-              keys,
-              disabled: Boolean(disabled),
-            }))}
+          commands={[
+            ...(canTransform && mode === 'visual'
+              ? [{ id: 'dictate', label: 'Ditado offline no cursor', Icon: Mic, keys: 'Shift+D' }]
+              : []),
+            ...(canTransform
+              ? Object.entries(transforms).map(([id, label]) => {
+                  const empty = insertionPoint().from === insertionPoint().to
+                  return {
+                    id,
+                    label: 'IA local · ' + label + (empty ? ' (selecione um trecho antes)' : ''),
+                    Icon: Sparkles,
+                    disabled: empty,
+                  }
+                })
+              : []),
+            ...buildCommands({
+              active: guideId ? null : active,
+              activePinned: data.pinnedIds?.includes(data.activeId),
+              prefs,
+              trashCount: data.trash.length,
+              desktop: Boolean(persistence.invoke),
+              mode,
+              isAdmin: sync.isAdmin,
+            })
+              .flatMap(([, entries]) => entries)
+              .filter(([id]) => id !== 'commands')
+              .map(([id, label, Icon, keys, disabled]) => ({
+                id,
+                label: t(label),
+                Icon,
+                keys,
+                disabled: Boolean(disabled),
+              })),
+          ]}
           onRun={(id) => {
             setCommandsOpen(false)
-            menuActions[id]?.()
+            if (id === 'dictate')
+              requestAnimationFrame(() => window.dispatchEvent(new Event('sloth:dictate')))
+            else if (Object.hasOwn(transforms, id)) selectionAi.run(id)
+            else menuActions[id]?.()
           }}
           onClose={closeCommands}
         />

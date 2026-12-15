@@ -1,3 +1,4 @@
+import { transforms } from './components/ai-preview.jsx'
 import { BLOCK_LABELS, CALLOUT_VARIANTS } from './block-catalog.js'
 import { autoPairs } from './editor/auto-pairs.js'
 import { selectedColors, blockColorMetadata } from './document-colors.js'
@@ -109,6 +110,7 @@ import {
   Italic,
   Strikethrough,
   ChevronDown,
+  Sparkles,
   Ellipsis,
   Check,
 } from 'lucide-react'
@@ -246,6 +248,7 @@ function EditorContent({
   onReady,
   onSelectionChange,
   onSelectOccurrence,
+  onTransform,
   onStatisticsSelection,
   onOpenWiki,
   onImageFiles,
@@ -1725,11 +1728,26 @@ function EditorContent({
                   </button>
                 </>
               )}
+              {onTransform && !toolbar.inCode && (
+                <button
+                  type="button"
+                  aria-label="IA local"
+                  title="IA local"
+                  aria-expanded={toolbarMenu === 'ai'}
+                  onClick={() => setToolbarMenu(toolbarMenu === 'ai' ? null : 'ai')}
+                >
+                  <Sparkles size={16} />
+                </button>
+              )}
               {toolbarMenu && (
                 <div
                   className={`format-dropdown format-dropdown-${toolbarMenu}`}
                   role="menu"
-                  aria-label={t(toolbarMenu === 'type' ? 'block.turnInto' : 'format.more')}
+                  aria-label={
+                    toolbarMenu === 'ai'
+                      ? 'IA local'
+                      : t(toolbarMenu === 'type' ? 'block.turnInto' : 'format.more')
+                  }
                   onKeyDown={(event) => {
                     const buttons = [...event.currentTarget.querySelectorAll('button')]
                     const index = buttons.indexOf(document.activeElement)
@@ -1745,71 +1763,85 @@ function EditorContent({
                     }
                   }}
                 >
-                  {toolbarMenu === 'type'
-                    ? TURN_INTO_MENU.map((entry) => {
-                        const kind = menuKind(entry, toolbar.kind)
-                        const current = isMenuEntryCurrent(entry, toolbar.kind)
-                        const button = (
-                          <button
-                            key={entry}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={current}
-                            onClick={() => turnSelectionInto(kind)}
-                          >
-                            <span
-                              className="format-menu-icon"
-                              dangerouslySetInnerHTML={{ __html: blockIconMarkup[kind] }}
-                            />
-                            <span className="menu-item-label">{t(`block.${entry}`)}</span>
-                            {current && entry !== 'heading' && (
-                              <Check size={14} aria-hidden="true" />
-                            )}
-                          </button>
-                        )
-                        if (entry !== 'heading') return button
-                        // One row for the headings, with the level beside it.
-                        return (
-                          <div key={entry} className="menu-variant-row">
-                            {button}
-                            <span
-                              className="menu-variants"
-                              role="group"
-                              aria-label={t('block.headingLevel')}
-                            >
-                              {HEADING_LEVELS.map((level) => (
-                                <button
-                                  key={level}
-                                  type="button"
-                                  role="menuitemradio"
-                                  className="menu-variant"
-                                  aria-checked={level === toolbar.kind}
-                                  aria-label={t(`block.${level}`)}
-                                  title={t(`block.${level}`)}
-                                  onClick={() => turnSelectionInto(level)}
-                                >
-                                  {level.toUpperCase()}
-                                </button>
-                              ))}
-                            </span>
-                          </div>
-                        )
-                      })
-                    : clipboardButtons.map(([action, label, icon, keys]) => (
+                  {toolbarMenu === 'ai'
+                    ? Object.entries(transforms).map(([action, label]) => (
                         <button
                           key={action}
                           type="button"
                           role="menuitem"
                           onClick={() => {
                             setToolbarMenu(null)
-                            runClipboard(action)
+                            onTransform(action)
                           }}
                         >
-                          <span className="format-menu-icon">{icon}</span>
-                          <span className="menu-item-label">{t(label)}</span>
-                          <Shortcut keys={keys} />
+                          {label}
                         </button>
-                      ))}
+                      ))
+                    : toolbarMenu === 'type'
+                      ? TURN_INTO_MENU.map((entry) => {
+                          const kind = menuKind(entry, toolbar.kind)
+                          const current = isMenuEntryCurrent(entry, toolbar.kind)
+                          const button = (
+                            <button
+                              key={entry}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={current}
+                              onClick={() => turnSelectionInto(kind)}
+                            >
+                              <span
+                                className="format-menu-icon"
+                                dangerouslySetInnerHTML={{ __html: blockIconMarkup[kind] }}
+                              />
+                              <span className="menu-item-label">{t(`block.${entry}`)}</span>
+                              {current && entry !== 'heading' && (
+                                <Check size={14} aria-hidden="true" />
+                              )}
+                            </button>
+                          )
+                          if (entry !== 'heading') return button
+                          // One row for the headings, with the level beside it.
+                          return (
+                            <div key={entry} className="menu-variant-row">
+                              {button}
+                              <span
+                                className="menu-variants"
+                                role="group"
+                                aria-label={t('block.headingLevel')}
+                              >
+                                {HEADING_LEVELS.map((level) => (
+                                  <button
+                                    key={level}
+                                    type="button"
+                                    role="menuitemradio"
+                                    className="menu-variant"
+                                    aria-checked={level === toolbar.kind}
+                                    aria-label={t(`block.${level}`)}
+                                    title={t(`block.${level}`)}
+                                    onClick={() => turnSelectionInto(level)}
+                                  >
+                                    {level.toUpperCase()}
+                                  </button>
+                                ))}
+                              </span>
+                            </div>
+                          )
+                        })
+                      : clipboardButtons.map(([action, label, icon, keys]) => (
+                          <button
+                            key={action}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setToolbarMenu(null)
+                              runClipboard(action)
+                            }}
+                          >
+                            <span className="format-menu-icon">{icon}</span>
+                            <span className="menu-item-label">{t(label)}</span>
+                            <Shortcut keys={keys} />
+                          </button>
+                        ))}
                 </div>
               )}
             </>

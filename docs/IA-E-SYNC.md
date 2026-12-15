@@ -1,6 +1,6 @@
 # IA local, sincronização com GitHub e assistente de trabalho
 
-> Status: **ideia / proposta** para implementação futura. Nada disto está implementado.
+> Status: as ações de seleção e o ditado offline estão descritos em [Recursos](RECURSOS.md#ditado-offline-e-ia-local). As demais ideias abaixo são propostas.
 > Prioridade: tarefas, recorrência, lembretes, sincronização e mobile vêm antes da IA local, conforme o [roteiro do projeto](ROADMAP.md#tarefas-sincronização-e-mobile).
 > Protótipo navegável: [`ai-prototype/prototype.html`](ai-prototype/prototype.html) (dados fictícios; capturas na mesma pasta).
 

@@ -1,6 +1,6 @@
 [package]
 name = "sloth-note"
-version = "0.97.0"
+version = "0.99.0"
 description = "Offline Markdown editor with notes in files the user controls"
 edition = "2021"
 rust-version = "1.85"
@@ -36,12 +36,14 @@ tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "=2.12.0"
 arboard = { version = "3.6.1", features = ["wayland-data-control"] }
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "download-binaries"] }
 keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust", "windows-native", "apple-native"] }
 llama-cpp-2 = { version = "0.1", optional = true }
 ureq = { version = "2", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "2", features = ["v2_40"] }
+libc = "0.2"
 
 [profile.release]
 codegen-units = 1

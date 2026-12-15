@@ -1,5 +1,11 @@
 # Instruções do Sloth Note
 
+## Limites locais para agentes no Linux
+
+- Para compilar, executar testes pesados ou carregar modelos completos, use `bash scripts/limited-run.sh <comando> [argumentos...]` na raiz do projeto. Exemplos: `bash scripts/limited-run.sh bun run desktop:check` e `bash scripts/limited-run.sh bun run e2e --workers=1`.
+- Execute uma operação pesada por vez e espere terminar, inclusive ao restaurar uma compilação depois de um teste. Não inicie outra enquanto houver uma compilação ou teste pesado externo em andamento. Não aumente o paralelismo nem rode fora do limitador se ele recusar a execução.
+- O limite é de 4 GiB para o grupo, com contenção a partir de 3 GiB, sem swap adicional. Se o sistema estiver sob pressão ou o grupo atingir o limite, interrompa as validações pesadas e informe o usuário.
+
 ## Changelog do aplicativo
 
 - Em toda mudança que afete quem usa o aplicativo, atualize a seção **Novidades** na mesma entrega e confira a entrada na interface; não deixe esse registro para depois.

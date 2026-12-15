@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EmojiPicker } from 'frimousse'
-import { Ellipsis, ImagePlus, Search, Shuffle, SmilePlus } from 'lucide-react'
+import {
+  Ellipsis,
+  Flag,
+  Hand,
+  Hash,
+  ImagePlus,
+  Leaf,
+  Lightbulb,
+  Plane,
+  Search,
+  Shuffle,
+  Smile,
+  SmilePlus,
+  Trophy,
+  Utensils,
+} from 'lucide-react'
 import { CoverPicker } from './cover-picker.jsx'
 import { noteCover } from '../note-cover.js'
 import { noteIcon } from '../note-icon.js'
@@ -175,8 +189,69 @@ function CoverPanel({ images, invoke, selected, onApply }) {
   )
 }
 
+const CATEGORY_ICONS = {
+  0: Smile,
+  1: Hand,
+  3: Leaf,
+  4: Utensils,
+  5: Plane,
+  6: Trophy,
+  7: Lightbulb,
+  8: Hash,
+  9: Flag,
+}
+
+const normalizeSearch = (text) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
 function IconPanel({ icon, onApply }) {
   const language = currentLanguage()
+  const locale = emojiLocale(language)
+  const [data, setData] = useState(null)
+  const [query, setQuery] = useState('')
+  const [activeCategory, setActiveCategory] = useState(0)
+  const viewportRef = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    resolveEmojiData(locale).then((resolved) => {
+      if (!cancelled) setData(resolved)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [locale])
+
+  const trimmed = query.trim()
+  const searching = trimmed.length > 0
+
+  const shownEmojis = useMemo(() => {
+    if (!data) return []
+    if (searching) {
+      const needle = normalizeSearch(trimmed)
+      return data.emojis.filter(
+        (item) =>
+          normalizeSearch(item.label).includes(needle) ||
+          item.tags.some((tag) => normalizeSearch(tag).includes(needle)),
+      )
+    }
+    return data.emojis.filter((item) => item.category === activeCategory)
+  }, [data, searching, trimmed, activeCategory])
+
+  const activeCategoryLabel = useMemo(
+    () => data?.categories.find((cat) => cat.index === activeCategory)?.label ?? '',
+    [data, activeCategory],
+  )
+
+  function selectCategory(index) {
+    setActiveCategory(index)
+    if (query) setQuery('')
+    viewportRef.current?.scrollTo({ top: 0 })
+  }
+
   return (
     <>
       <div className="note-popover-head">
@@ -193,45 +268,68 @@ function IconPanel({ icon, onApply }) {
           )}
         </div>
       </div>
-      <EmojiPicker.Root
-        className="emoji-picker"
-        locale={emojiLocale(language)}
-        columns={10}
-        resolveEmojiData={resolveEmojiData}
-        onEmojiSelect={({ emoji }) => onApply(emoji)}
-      >
+      <div className="emoji-picker">
         <label className="emoji-picker-search">
           <Search size={15} aria-hidden="true" />
-          <EmojiPicker.Search
+          <input
+            type="search"
             autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
             aria-label={t('noteHeader.searchEmoji')}
             placeholder={t('noteHeader.searchEmoji')}
           />
         </label>
-        <EmojiPicker.Viewport className="emoji-picker-viewport">
-          <EmojiPicker.Loading className="emoji-picker-note">
-            {t('noteHeader.loadingEmoji')}
-          </EmojiPicker.Loading>
-          <EmojiPicker.Empty className="emoji-picker-note">
-            {t('noteHeader.noEmoji')}
-          </EmojiPicker.Empty>
-          <EmojiPicker.List
-            className="emoji-picker-list"
-            components={{
-              CategoryHeader: ({ category, ...props }) => (
-                <div className="emoji-picker-category" {...props}>
-                  {category.label}
-                </div>
-              ),
-              Emoji: ({ emoji, ...props }) => (
-                <button className="emoji-picker-emoji" {...props}>
-                  {emoji.emoji}
+        {data && (
+          <div className="emoji-picker-tabs" role="tablist" aria-label={t('noteHeader.emoji')}>
+            {data.categories.map((category) => {
+              const Icon = CATEGORY_ICONS[category.index] ?? Smile
+              const selected = !searching && activeCategory === category.index
+              return (
+                <button
+                  key={category.index}
+                  type="button"
+                  role="tab"
+                  className="emoji-picker-tab"
+                  aria-selected={selected}
+                  title={category.label}
+                  aria-label={category.label}
+                  onClick={() => selectCategory(category.index)}
+                >
+                  <Icon size={15} aria-hidden="true" />
                 </button>
-              ),
-            }}
-          />
-        </EmojiPicker.Viewport>
-      </EmojiPicker.Root>
+              )
+            })}
+          </div>
+        )}
+        <div ref={viewportRef} className="emoji-picker-viewport" role="tabpanel">
+          {!data ? (
+            <div className="emoji-picker-note">{t('noteHeader.loadingEmoji')}</div>
+          ) : shownEmojis.length === 0 ? (
+            <div className="emoji-picker-note">{t('noteHeader.noEmoji')}</div>
+          ) : (
+            <div className="emoji-picker-list">
+              {!searching && activeCategoryLabel && (
+                <div className="emoji-picker-category">{activeCategoryLabel}</div>
+              )}
+              <div className="emoji-picker-grid">
+                {shownEmojis.map((item) => (
+                  <button
+                    key={item.emoji}
+                    type="button"
+                    className="emoji-picker-emoji"
+                    title={item.label}
+                    aria-label={item.label}
+                    onClick={() => onApply(item.emoji)}
+                  >
+                    {item.emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </>
   )
 }
