@@ -62,6 +62,7 @@ import {
   Share2,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   ChevronRight,
   Cloud,
   History,
@@ -3581,7 +3582,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       disabled={blocked}
                       onClick={() => runAiAction(actionsNote, 'summarize')}
                     >
-                      <FileText size={20} aria-hidden="true" />
+                      <span className="ai-icon-wrap" aria-hidden="true">
+                        <FileText size={20} />
+                        <Sparkles size={11} className="ai-icon-sparkle" />
+                      </span>
                       {t('mobile.aiSummarize')}
                     </button>
                   ),
@@ -3591,7 +3595,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       disabled={blocked}
                       onClick={() => runAiAction(actionsNote, 'proofread')}
                     >
-                      <FileText size={20} aria-hidden="true" />
+                      <span className="ai-icon-wrap" aria-hidden="true">
+                        <FileText size={20} />
+                        <Sparkles size={11} className="ai-icon-sparkle" />
+                      </span>
                       {t('mobile.aiProofread')}
                     </button>
                   ),

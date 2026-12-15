@@ -7357,3 +7357,40 @@ button.property-type-icon:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ai-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ai-icon-sparkle {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.sync-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sync-refresh-btn {
+  padding: 4px 8px;
+  min-height: 28px;
+}
+.sync-device-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  vertical-align: middle;
+}

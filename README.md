@@ -193,6 +193,7 @@ A pasta `site/` tem a página de apresentação e venda da sincronização. O wo
 
 ## Documentação
 
+- [Treinar o Qwen no Colab e medir a IA local em CPU ou Vulkan](scripts/finetune-local-ai/README.md)
 - [Arquitetura](docs/architecture.md)
 - [Recursos, comportamento e atalhos](docs/RECURSOS.md)
 - [Desenvolvimento, testes e releases](docs/DESENVOLVIMENTO.md)

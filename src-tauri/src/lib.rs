@@ -6,6 +6,7 @@ mod clipboard;
 mod errors;
 mod history;
 mod images;
+mod local_ai;
 mod migration;
 mod secrets;
 #[cfg(target_os = "android")]
@@ -807,7 +808,10 @@ pub fn run() {
             vault_read_aux,
             vault_write_aux,
             take_opened_files,
-            reveal_path
+            reveal_path,
+            local_ai::local_ai_status,
+            local_ai::local_ai_download_model,
+            local_ai::local_ai_generate
         ])
         .run(tauri::generate_context!())
         .expect("Sloth Note could not start");

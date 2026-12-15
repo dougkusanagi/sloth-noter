@@ -6,9 +6,11 @@ import {
   createAdminInvite,
   fetchAccountProfile,
   fetchAdminOverview,
+  fetchSessions,
   recoverAccount,
   revokeAccountSessions,
   revokeAdminInvite,
+  revokeSession,
   signIn,
   signOut,
   signUp,
@@ -306,6 +308,22 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       retryUntil.current = 0
       if (previous?.email) void signOut({ server: previous.server, token: previous.token })
       await run()
+    },
+    /** Lists active devices/sessions logged into the current account. */
+    async listSessions() {
+      const saved = secrets.current
+      if (!saved?.server || !saved?.token || !saved?.email) return []
+      return fetchSessions({ server: saved.server, token: saved.token })
+    },
+    /** Revokes a specific session by ID; signs out locally when revoking the current device. */
+    async revokeSession(sessionId, { current = false } = {}) {
+      const saved = secrets.current
+      if (!saved?.server || !saved?.token || !saved?.email) return
+      if (current) {
+        await this.disconnect()
+        return
+      }
+      await revokeSession({ server: saved.server, token: saved.token, sessionId })
     },
     async disconnect() {
       const saved = secrets.current

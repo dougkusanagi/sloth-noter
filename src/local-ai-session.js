@@ -4,8 +4,7 @@
  * Guarantees that any edit or note switch while generation is running invalidates the proposal.
  */
 
-export const LOCAL_AI_ENDPOINT_KEY = 'sloth-note.local-ai-endpoint'
-export const LOCAL_AI_MODEL_KEY = 'sloth-note.local-ai-model'
+import { preservesNote } from './ai-integrity.js'
 
 export function createAiProposal({ noteId, from, to, baseBody, suggestion = '' }) {
   const start = Math.max(0, Math.min(from, to))
@@ -81,8 +80,9 @@ function fallbackToTable(text) {
   ].join('\n')
 }
 
-function fallbackReorderList(text, criterion = 'priority') {
-  const lines = String(text).split('\n').filter((line) => line.trim())
+function reorderList(text, criterion = 'priority') {
+  const lines = String(text).split(/\r?\n/)
+  if (lines.some(line => line.trim() && !/^[-*+] /.test(line))) return text
   if (lines.length <= 1) return text
   const score = (line) => {
     const lower = line.toLowerCase()
@@ -95,60 +95,61 @@ function fallbackReorderList(text, criterion = 'priority') {
     }
     return 0
   }
-  const sorted = [...lines].sort((a, b) => {
+  const sorted = lines.filter(line => line.trim()).sort((a, b) => {
     if (criterion === 'length') return a.length - b.length
     if (criterion === 'priority') {
       const diff = score(a) - score(b)
       if (diff !== 0) return diff
     }
-    return a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true })
+    return 0
   })
-  return sorted.join('\n')
+  let index = 0
+  return lines.map(line => line.trim() ? sorted[index++] : line).join(text.includes('\r\n') ? '\r\n' : '\n')
 }
 
 /**
- * Runs a local AI transform against a configured local OpenAI-compatible runtime
- * (e.g. llama.cpp / Ollama running LFM3-omni or similar lightweight model),
- * falling back to fast deterministic offline transforms when no runtime is active.
+ * Returns embedded llama.cpp model status when running in the Tauri desktop app, or null on web.
  */
-export async function runLocalAiTransform(action, text, { criterion = 'priority' } = {}) {
-  const endpoint =
-    typeof localStorage !== 'undefined' ? localStorage.getItem(LOCAL_AI_ENDPOINT_KEY) : null
-  const model =
-    (typeof localStorage !== 'undefined' ? localStorage.getItem(LOCAL_AI_MODEL_KEY) : null) ||
-    'lfm3-omni'
+export async function getEmbeddedAiStatus() {
+  if (typeof window === 'undefined' || !window.__TAURI_INTERNALS__) return null
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    return await invoke('local_ai_status')
+  } catch {
+    return null
+  }
+}
 
-  if (endpoint) {
-    const prompts = {
-      summarize: 'Resuma o texto abaixo em português em 2 a 4 tópicos curtos em Markdown:',
-      'to-table': 'Converta o texto ou lista abaixo em uma tabela Markdown limpa:',
-      'reorder-list': `Reordene a lista abaixo em Markdown pelo critério "${criterion}", mantendo o formato original:`,
-    }
+/**
+ * Downloads the default Qwen3.5-0.8B GGUF model on demand for the embedded llama.cpp runtime.
+ */
+export async function downloadEmbeddedAiModel() {
+  if (typeof window === 'undefined' || !window.__TAURI_INTERNALS__) {
+    throw new Error('local_ai_unsupported')
+  }
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke('local_ai_download_model')
+}
+
+export async function runLocalAiTransform(action, text, { criterion = 'priority' } = {}) {
+  if (action === 'reorder-list') {
+    return { text: reorderList(text, criterion), source: 'offline-fallback' }
+  }
+  if (typeof window !== 'undefined' && window.__TAURI_INTERNALS__) {
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          messages: [
-            { role: 'system', content: 'Responda apenas com o Markdown resultante, sem explicações.' },
-            { role: 'user', content: `${prompts[action] ?? prompts.summarize}\n\n${text}` },
-          ],
-        }),
-      })
-      if (response.ok) {
-        const json = await response.json()
-        const content = json?.choices?.[0]?.message?.content?.trim()
-        if (content) return { text: content, source: 'local-model' }
+      const { invoke } = await import('@tauri-apps/api/core')
+      const content = await invoke('local_ai_generate', { action, text, criterion })
+      if (typeof content === 'string' && preservesNote(action, text, content)) {
+        return { text: content.trimEnd(), source: 'embedded-llama' }
       }
     } catch {
-      // Fallback to instant offline transform below
+      // A note must never leave the device when generation fails.
     }
   }
-
-  if (action === 'to-table') return { text: fallbackToTable(text), source: 'offline-fallback' }
-  if (action === 'reorder-list')
-    return { text: fallbackReorderList(text, criterion), source: 'offline-fallback' }
-  return { text: fallbackSummarize(text), source: 'offline-fallback' }
+  if (action === 'summarize') return { text: fallbackSummarize(text), source: 'offline-fallback' }
+  if (action === 'to-table') {
+    const table = fallbackToTable(text)
+    if (preservesNote(action, text, table)) return { text: table, source: 'offline-fallback' }
+  }
+  return { text, source: 'offline-fallback' }
 }

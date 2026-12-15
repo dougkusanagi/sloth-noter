@@ -13,6 +13,21 @@ const MAX_BODY = 4096
 const ACCOUNT_ROUTES = new Set(['/v1/accounts', '/v1/sessions', '/v1/recover', '/v1/pairing'])
 const PAIRING_TTL_MS = 2 * 60 * 1000
 const PAIRING_ID_RE = /^\/v1\/pairing\/([a-f0-9-]{8,64})(\/approve)?$/
+const SESSION_ID_RE = /^\/v1\/sessions\/([A-Za-z0-9_-]{8,64})$/
+
+function parseDeviceMeta(body) {
+  const rawName = typeof body?.deviceName === 'string' ? body.deviceName.trim().slice(0, 80) : ''
+  const rawPlatform = typeof body?.platform === 'string' ? body.platform.trim().toLowerCase() : ''
+  const platform =
+    rawPlatform === 'mobile' || rawPlatform === 'desktop' || rawPlatform === 'web'
+      ? rawPlatform
+      : null
+  return {
+    sessionId: crypto.randomUUID(),
+    deviceName: rawName || null,
+    platform,
+  }
+}
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -139,6 +154,7 @@ export function createServer({
       publicKey,
       wrappedPrivateKey,
       sessionHash: await hash(token),
+      ...parseDeviceMeta(body),
     })
     if (result === 'invalid_invite') return fail(403, 'invalid_invite')
     if (result === 'email_taken') return fail(409, 'email_taken')
@@ -157,7 +173,7 @@ export function createServer({
     if (!account || !sameHex(await hash(body.authKey), account.authHash))
       return fail(401, 'invalid_login')
     const token = newToken()
-    await directory.createSession(account.id, await hash(token))
+    await directory.createSession(account.id, await hash(token), parseDeviceMeta(body))
     return json(200, {
       token,
       name: account.name,
@@ -189,6 +205,7 @@ export function createServer({
       authHash: await hash(body.authKey),
       wrappedKey: body.wrappedKey,
       sessionHash: await hash(token),
+      ...parseDeviceMeta(body),
     })
     return json(200, { token, name: account.name, wrappedKey: body.wrappedKey })
   }
@@ -275,6 +292,21 @@ export function createServer({
           finishTelemetry(204)
           return new Response(null, { status: 204, headers: CORS })
         }
+        if (request.method === 'GET' && path === '/v1/sessions') {
+          const sessions = directory.listSessions
+            ? await directory.listSessions(account, tokenHash)
+            : []
+          finishTelemetry(200)
+          return json(200, { sessions })
+        }
+        const sessionMatch = SESSION_ID_RE.exec(path)
+        if (request.method === 'DELETE' && sessionMatch && sessionMatch[1] !== 'current') {
+          const revoked = directory.revokeSessionById
+            ? await directory.revokeSessionById(account, sessionMatch[1])
+            : false
+          finishTelemetry(revoked ? 204 : 404)
+          return revoked ? new Response(null, { status: 204, headers: CORS }) : fail(404, 'not_found')
+        }
         const adminResponse = await routeAdmin({
           request,
           accountId: account,
@@ -339,6 +371,9 @@ export function d1Directory(db) {
       publicKey = null,
       wrappedPrivateKey = null,
       sessionHash,
+      sessionId = null,
+      deviceName = null,
+      platform = null,
     }) {
       const invite = await db
         .prepare('SELECT 1 FROM invites WHERE code_hash = ? AND used_by IS NULL')
@@ -376,10 +411,10 @@ export function d1Directory(db) {
             .bind(id, inviteHash),
           db
             .prepare(
-              `INSERT INTO sessions (token_hash, account_id)
-               SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?2)`,
+              `INSERT INTO sessions (token_hash, account_id, id, device_name, platform, last_seen_at)
+               SELECT ?1, ?2, ?3, ?4, ?5, CURRENT_TIMESTAMP WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?2)`,
             )
-            .bind(sessionHash, id),
+            .bind(sessionHash, id, sessionId, deviceName, platform),
         ])
         return created.meta.changes ? 'ok' : 'invalid_invite'
       } catch (error) {
@@ -427,10 +462,16 @@ export function d1Directory(db) {
         .bind(publicKey, wrappedPrivateKey, accountId)
         .run()
     },
-    async createSession(accountId, sessionHash) {
+    async createSession(
+      accountId,
+      sessionHash,
+      { sessionId = null, deviceName = null, platform = null } = {},
+    ) {
       await db
-        .prepare('INSERT INTO sessions (token_hash, account_id) VALUES (?, ?)')
-        .bind(sessionHash, accountId)
+        .prepare(
+          'INSERT INTO sessions (token_hash, account_id, id, device_name, platform, last_seen_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+        )
+        .bind(sessionHash, accountId, sessionId, deviceName, platform)
         .run()
     },
     async sessionAccount(sessionHash) {
@@ -440,13 +481,46 @@ export function d1Directory(db) {
         .first()
       return row?.account_id ?? null
     },
+    async listSessions(accountId, currentTokenHash) {
+      const { results } = await db
+        .prepare(
+          `SELECT token_hash, id, device_name, platform, created_at, last_seen_at
+           FROM sessions
+           WHERE account_id = ? AND revoked_at IS NULL
+           ORDER BY COALESCE(last_seen_at, created_at) DESC`,
+        )
+        .bind(accountId)
+        .all()
+      return (results ?? []).map((row) => ({
+        id: row.id || row.token_hash.slice(0, 16),
+        deviceName: row.device_name ?? null,
+        platform: row.platform ?? null,
+        createdAt: row.created_at ?? null,
+        lastSeenAt: row.last_seen_at ?? row.created_at ?? null,
+        current: row.token_hash === currentTokenHash,
+      }))
+    },
+    async revokeSessionById(accountId, sessionId) {
+      const result = await db
+        .prepare(
+          `UPDATE sessions
+           SET revoked_at = CURRENT_TIMESTAMP
+           WHERE account_id = ? AND revoked_at IS NULL AND (id = ? OR substr(token_hash, 1, 16) = ?)`,
+        )
+        .bind(accountId, sessionId, sessionId)
+        .run()
+      return (result?.meta?.changes ?? 0) > 0
+    },
     async revokeSession(sessionHash) {
       await db
         .prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ?')
         .bind(sessionHash)
         .run()
     },
-    async resetPassword(accountId, { authHash, wrappedKey, sessionHash }) {
+    async resetPassword(
+      accountId,
+      { authHash, wrappedKey, sessionHash, sessionId = null, deviceName = null, platform = null },
+    ) {
       await db.batch([
         db
           .prepare('UPDATE accounts SET auth_hash = ?, wrapped_key = ? WHERE id = ?')
@@ -457,8 +531,10 @@ export function d1Directory(db) {
           )
           .bind(accountId),
         db
-          .prepare('INSERT INTO sessions (token_hash, account_id) VALUES (?, ?)')
-          .bind(sessionHash, accountId),
+          .prepare(
+            'INSERT INTO sessions (token_hash, account_id, id, device_name, platform, last_seen_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+          )
+          .bind(sessionHash, accountId, sessionId, deviceName, platform),
       ])
     },
   }
@@ -484,6 +560,9 @@ export function memoryDirectory() {
       publicKey = null,
       wrappedPrivateKey = null,
       sessionHash,
+      sessionId = null,
+      deviceName = null,
+      platform = null,
     }) {
       if (!invites.has(inviteHash) || invites.get(inviteHash)) return 'invalid_invite'
       if ([...accounts.values()].some((account) => account.email === email)) return 'email_taken'
@@ -498,7 +577,15 @@ export function memoryDirectory() {
         wrappedPrivateKey,
       })
       invites.set(inviteHash, id)
-      sessions.set(sessionHash, id)
+      const now = new Date().toISOString()
+      sessions.set(sessionHash, {
+        accountId: id,
+        id: sessionId || sessionHash.slice(0, 16),
+        deviceName,
+        platform,
+        createdAt: now,
+        lastSeenAt: now,
+      })
       return 'ok'
     },
     async findAccount(email) {
@@ -513,19 +600,69 @@ export function memoryDirectory() {
       const account = accounts.get(accountId)
       if (account) Object.assign(account, { publicKey, wrappedPrivateKey })
     },
-    async createSession(accountId, sessionHash) {
-      sessions.set(sessionHash, accountId)
+    async createSession(
+      accountId,
+      sessionHash,
+      { sessionId = null, deviceName = null, platform = null } = {},
+    ) {
+      const now = new Date().toISOString()
+      sessions.set(sessionHash, {
+        accountId,
+        id: sessionId || sessionHash.slice(0, 16),
+        deviceName,
+        platform,
+        createdAt: now,
+        lastSeenAt: now,
+      })
     },
     async sessionAccount(sessionHash) {
-      return sessions.get(sessionHash) ?? null
+      return sessions.get(sessionHash)?.accountId ?? null
+    },
+    async listSessions(accountId, currentTokenHash) {
+      const items = []
+      for (const [tokenHash, entry] of sessions) {
+        if (entry.accountId !== accountId) continue
+        items.push({
+          id: entry.id,
+          deviceName: entry.deviceName ?? null,
+          platform: entry.platform ?? null,
+          createdAt: entry.createdAt ?? null,
+          lastSeenAt: entry.lastSeenAt ?? entry.createdAt ?? null,
+          current: tokenHash === currentTokenHash,
+        })
+      }
+      return items
+    },
+    async revokeSessionById(accountId, sessionId) {
+      for (const [tokenHash, entry] of sessions) {
+        if (
+          entry.accountId === accountId &&
+          (entry.id === sessionId || tokenHash.slice(0, 16) === sessionId)
+        ) {
+          sessions.delete(tokenHash)
+          return true
+        }
+      }
+      return false
     },
     async revokeSession(sessionHash) {
       sessions.delete(sessionHash)
     },
-    async resetPassword(accountId, { authHash, wrappedKey, sessionHash }) {
+    async resetPassword(
+      accountId,
+      { authHash, wrappedKey, sessionHash, sessionId = null, deviceName = null, platform = null },
+    ) {
       Object.assign(accounts.get(accountId), { authHash, wrappedKey })
-      for (const [key, value] of sessions) if (value === accountId) sessions.delete(key)
-      sessions.set(sessionHash, accountId)
+      for (const [key, value] of sessions) if (value.accountId === accountId) sessions.delete(key)
+      const now = new Date().toISOString()
+      sessions.set(sessionHash, {
+        accountId,
+        id: sessionId || sessionHash.slice(0, 16),
+        deviceName,
+        platform,
+        createdAt: now,
+        lastSeenAt: now,
+      })
     },
   }
 }

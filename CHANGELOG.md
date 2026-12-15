@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.97.0] — 2026-12-14
+
+Adicionamos a lista de dispositivos conectados em **Configurações → Sincronização**, com opção de desconectar cada aparelho, e um ícone de brilho nos botões que usam IA. A revisão local também verifica se a sugestão preserva tarefas, links e valores. Veja os [detalhes da versão](changelog/0.97.0.md).
+
 ## [0.96.1] — 2026-12-14
 
 Corrigimos a onda colorida da atualização para cobrir toda a janela no Linux e aceleramos a duração da animação em todas as plataformas. Veja os [detalhes da versão](changelog/0.96.1.md).
