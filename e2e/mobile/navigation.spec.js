@@ -376,9 +376,8 @@ test('mobile layouts and changelog remain usable with long content in both theme
     await expect(changelog).toContainText('arrastar sobre tarefas e links')
     const selectionComparison = changelog.getByRole('img', { name: /^Mesmo arraste/ })
     await selectionComparison.scrollIntoViewIfNeeded()
-    await expect
-      .poll(() => selectionComparison.evaluate((image) => image.naturalWidth))
-      .toBeGreaterThan(0)
+    await expect(selectionComparison).toHaveAttribute('src', '/changelog/selecao-texto-tarefas.png')
+    await selectionComparison.evaluate((image) => image.decode())
     if (process.env.SLOTH_SELECTION_CAPTURE)
       await page.screenshot({ path: testInfo.outputPath(`selection-news-390-${theme}.png`) })
     await changelog.getByRole('link', { name: '← Todas as versões' }).tap()

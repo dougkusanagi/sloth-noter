@@ -1714,7 +1714,10 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   function toggleMainMenu() {
     if (document.querySelector('[aria-modal="true"]')) return
     if (menuOpen) closeMenu()
-    else setMenuOpen(true)
+    else {
+      setFocusMode(false)
+      setMenuOpen(true)
+    }
   }
   useLayoutEffect(() => {
     const view = mode !== 'source' ? visualRef.current : null
