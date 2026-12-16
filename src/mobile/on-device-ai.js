@@ -1,3 +1,4 @@
+import { preservesNote } from '../ai-integrity.js'
 import { frontmatterEnd } from '../frontmatter.js'
 
 let nextAiRequestId = 1
@@ -66,6 +67,14 @@ export function requestOnDeviceAi({
       try {
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
         if (parsed?.ok && typeof parsed.text === 'string' && parsed.text.trim()) {
+          const original = text.slice(frontmatterEnd(text))
+          const candidate = action === 'proofread' && /^# .+\n/.test(original) && !/^# /.test(parsed.text)
+            ? original.split('\n')[0] + '\n' + parsed.text
+            : parsed.text
+          if (!preservesNote(action, original, candidate)) {
+            finish({ ok: false, suggestion: '', error: 'unsafe_suggestion' })
+            return
+          }
           finish({ ok: true, suggestion: parsed.text.trim(), error: null })
         } else {
           finish({ ok: false, suggestion: '', error: parsed?.error || 'failed' })

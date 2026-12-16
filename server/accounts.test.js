@@ -169,3 +169,39 @@ test('the Worker without SYNC_TOKEN refuses unknown credentials instead of faili
   assert.equal((await call('/v1/changes', { token: LEGACY })).status, 401)
   assert.equal((await call('/v1/changes')).status, 401)
 })
+
+test('lists active device sessions and allows signing out another device', async () => {
+  const { call, invite, signup } = await setup()
+  await invite('DDDDDDDDDD')
+  const first = await (await signup('dev@example.com', 'DDDDDDDDDD')).json()
+  const secondRes = await call('/v1/sessions', {
+    method: 'POST',
+    body: {
+      email: 'dev@example.com',
+      authKey: key('a'),
+      deviceName: 'Sloth Note (Android)',
+      platform: 'mobile',
+    },
+  })
+  assert.equal(secondRes.status, 200)
+  const second = await secondRes.json()
+
+  const listRes = await call('/v1/sessions', { token: first.token })
+  assert.equal(listRes.status, 200)
+  const { sessions } = await listRes.json()
+  assert.equal(sessions.length, 2)
+  const other = sessions.find((s) => !s.current)
+  assert.ok(other)
+  assert.equal(other.deviceName, 'Sloth Note (Android)')
+  assert.equal(other.platform, 'mobile')
+
+  const revokeRes = await call(`/v1/sessions/${other.id}`, {
+    method: 'DELETE',
+    token: first.token,
+  })
+  assert.equal(revokeRes.status, 204)
+  assert.equal((await call('/v1/sessions', { token: second.token })).status, 401)
+  const afterList = await (await call('/v1/sessions', { token: first.token })).json()
+  assert.equal(afterList.sessions.length, 1)
+  assert.equal(afterList.sessions[0].current, true)
+})

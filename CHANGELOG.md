@@ -2,9 +2,25 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.99.0] — 2026-12-16
+
+No desktop, confira a prévia de resumos, tabelas e listas, insira abas dentro das notas e configure modelos de IA local. Veja os [detalhes da versão](changelog/0.99.0.md).
+
+## [0.98.2] — 2026-12-15
+
+Definimos proporção quadrada (`1:1`) com preenchimento completo para os logos colocados antes do título H1 na barra lateral recolhida, na lista de notas, nas abas e no título. Veja os [detalhes da versão](changelog/0.98.2.md).
+
+## [0.98.1] — 2026-12-15
+
+Ajustamos a exibição das imagens colocadas antes do título H1 para funcionarem como logos de projetos sem cortes e respeitando transparência na barra lateral recolhida, na lista de notas, nas abas e no título. Veja os [detalhes da versão](changelog/0.98.1.md).
+
+## [0.98.0] — 2026-12-15
+
+Notas com capa agora exibem a imagem no próprio card da lista lateral com um véu na cor laranja do aplicativo que desaparece ao passar o mouse, mantendo o texto legível. Também é possível colocar uma imagem antes do título H1 para usá-la como miniatura na barra lateral recolhida, na lista de notas e nas abas. Veja os [detalhes da versão](changelog/0.98.0.md).
+
 ## [0.97.0] — 2026-12-14
 
-No desktop, insira abas pelo botão [+], aproveite o espaço da biblioteca e abra um menu de seleção de cada vez. Confira a prévia de resumos, tabelas e listas, configure modelos locais e teste a animação de atualização. Veja os [detalhes da versão](changelog/0.97.0.md).
+Adicionamos a lista de dispositivos conectados em **Configurações → Sincronização**, com opção de desconectar cada aparelho, e um ícone de brilho nos botões que usam IA. A revisão local também verifica se a sugestão preserva tarefas, links e valores. Veja os [detalhes da versão](changelog/0.97.0.md).
 
 ## [0.96.1] — 2026-12-14
 

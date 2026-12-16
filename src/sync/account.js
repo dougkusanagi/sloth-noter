@@ -36,6 +36,26 @@ export const normalizeEmail = (value) =>
     .trim()
     .toLowerCase()
 
+/** Detects a friendly device label and platform for session listing. */
+export function currentDeviceInfo() {
+  const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent ?? '') : ''
+  const isMobile =
+    (typeof document !== 'undefined' && document.documentElement?.dataset?.platform === 'mobile') ||
+    /Android|iPhone|iPad|iPod/i.test(ua)
+  let os = 'Dispositivo'
+  if (/Android/i.test(ua)) os = 'Android'
+  else if (/iPhone/i.test(ua)) os = 'iPhone'
+  else if (/iPad/i.test(ua)) os = 'iPad'
+  else if (/Windows/i.test(ua)) os = 'Windows'
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS'
+  else if (/Linux/i.test(ua)) os = 'Linux'
+  const isTauri = typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__)
+  return {
+    deviceName: isTauri ? `Sloth Note (${os})` : `${os} (Web)`,
+    platform: isMobile ? 'mobile' : isTauri ? 'desktop' : 'web',
+  }
+}
+
 function checkEmail(email) {
   if (email.length > 254 || !EMAIL.test(email)) throw new SyncError('bad_email')
 }
@@ -102,6 +122,7 @@ export async function signUp({ server, name, email, password, invite, fetch, ite
       recoveryAuth: await recoveryProof(key),
       publicKey: publicKeyJwk,
       wrappedPrivateKey: await wrapPrivateKey(wrapKey, privateKeyPkcs8, email),
+      ...currentDeviceInfo(),
     },
     { fetch },
   )
@@ -121,7 +142,12 @@ export async function signIn({ server, email, password, fetch, iterations }) {
   checkEmail(email)
   if (!password) throw new SyncError('invalid_login')
   const { authKey, wrapKey } = await accountKeys(email, password, iterations)
-  const result = await post(server, '/v1/sessions', { email, authKey }, { fetch })
+  const result = await post(
+    server,
+    '/v1/sessions',
+    { email, authKey, ...currentDeviceInfo() },
+    { fetch },
+  )
   let key
   try {
     key = await unwrapNoteKey(wrapKey, result.wrappedKey, email)
@@ -175,6 +201,7 @@ export async function recoverAccount({ server, email, recovery, password, fetch,
       recoveryAuth: await recoveryProof(key),
       authKey,
       wrappedKey: await wrapNoteKey(wrapKey, key, email),
+      ...currentDeviceInfo(),
     },
     { fetch },
   )
@@ -188,6 +215,21 @@ export async function signOut({ server, token, fetch }) {
   } catch {
     // Offline or already revoked.
   }
+}
+
+/** Lists active sessions (devices) for the authenticated account. */
+export async function fetchSessions({ server, token, fetch }) {
+  const result = await post(server, '/v1/sessions', null, { fetch, token, method: 'GET' })
+  return Array.isArray(result?.sessions) ? result.sessions : []
+}
+
+/** Revokes a specific session (signs out that device). */
+export async function revokeSession({ server, token, sessionId, fetch }) {
+  await post(server, `/v1/sessions/${encodeURIComponent(sessionId)}`, null, {
+    fetch,
+    token,
+    method: 'DELETE',
+  })
 }
 
 /** Returns `{ id, email, name, isAdmin }` for the active session, or null on older servers. */

@@ -1,5 +1,6 @@
 import { titleEnd, titleStart } from './frontmatter.js'
 import { noteCover, setNoteCover } from './note-cover.js'
+import { noteTitleImage, setNoteIcon } from './note-icon.js'
 import { desktopInvoke } from './persistence-desktop.js'
 import {
   noteReferences,
@@ -148,6 +149,9 @@ export function removeDocumentImage(document, source) {
     const cover = noteCover(body)
     if (cover && normalizeImageSource(cover.url) === normalizeImageSource(source))
       body = setNoteCover(body, null)
+    const titleImage = noteTitleImage(body)
+    if (titleImage && normalizeImageSource(titleImage.src) === normalizeImageSource(source))
+      body = setNoteIcon(body, null)
     const references = imageReferences(body).filter(
       (entry) => normalizeImageSource(entry.src) === normalizeImageSource(source),
     )

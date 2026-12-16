@@ -31,7 +31,11 @@ function stripLeading(text) {
  */
 export function displayName(name, keepExtension = false) {
   const extension = /\.md$/i.exec(name)?.[0] ?? ''
-  let text = stripLeading(extension ? name.slice(0, -extension.length) : name)
+  let text = (extension ? name.slice(0, -extension.length) : name).replace(
+    /!\[[^\]]*\]\((?:<[^>\n]+>|[^)\n]+)\)/g,
+    '',
+  )
+  text = stripLeading(text)
   text = text.replace(/(?:\]\]|`+)\s*$/, '').trim()
   if (!/[\p{L}\p{N}]/u.test(text)) return t('sidebar.untitled')
   return keepExtension ? text + extension : text

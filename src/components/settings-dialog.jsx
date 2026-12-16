@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { AboutPanel } from './about-panel.jsx'
 import { HistoryPanel } from './history-panel.jsx'
+import { LocalAiPanel } from './local-ai-panel.jsx'
 import { SpacesPanel } from './spaces-panel.jsx'
 import { SyncPanel } from './sync-panel.jsx'
 import { Modal, ShortcutList } from './dialogs.jsx'
@@ -422,6 +423,7 @@ export function SettingsDialog({
                 label={t('settings.choose')}
                 onClick={() => onRun('restoreBackup')}
               />
+              {desktop && <LocalAiPanel />}
             </>
           )}
           {section === 'history' &&

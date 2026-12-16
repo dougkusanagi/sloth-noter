@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Cloud, Eye, EyeOff, LogOut, Monitor, QrCode, RefreshCw, Smartphone } from 'lucide-react'
 import { t } from '../i18n.js'
 import { DEFAULT_SERVER, MIN_PASSWORD } from '../sync/account.js'
@@ -77,6 +77,39 @@ function SyncStatus({ sync }) {
   const [pairingMsg, setPairingMsg] = useState('')
   const [pasteMode, setPasteMode] = useState(false)
   const [pasteCode, setPasteCode] = useState('')
+  const [devices, setDevices] = useState([])
+  const [devicesState, setDevicesState] = useState('idle')
+  const [revokingId, setRevokingId] = useState(null)
+
+  const loadDevices = useCallback(async () => {
+    if (!status.account || typeof sync.listSessions !== 'function') return
+    setDevicesState('loading')
+    try {
+      const list = await sync.listSessions()
+      setDevices(list)
+      setDevicesState('ready')
+    } catch (error) {
+      setDevicesState(error?.code === 'no_accounts' ? 'unavailable' : 'error')
+    }
+  }, [status.account, sync])
+
+  useEffect(() => {
+    if (status.state === 'idle' || status.state === 'error') void loadDevices()
+  }, [status.state, status.account?.email, loadDevices])
+
+  async function handleRevokeDevice(device) {
+    const label = device.deviceName || t('sync.deviceFallback')
+    if (!window.confirm(t('sync.deviceSignOutConfirm', { device: label }))) return
+    setRevokingId(device.id)
+    try {
+      await sync.revokeSession(device.id, { current: Boolean(device.current) })
+      if (!device.current) setDevices((prev) => prev.filter((item) => item.id !== device.id))
+    } catch {
+      setDevicesState('error')
+    } finally {
+      setRevokingId(null)
+    }
+  }
 
   async function approveReverseQr(raw) {
     setPairingMsg('')
@@ -256,6 +289,91 @@ function SyncStatus({ sync }) {
             </p>
           )}
         </section>
+
+        {account && (
+          <section className="sync-group" aria-label={t('sync.devicesSection')}>
+            <div className="sync-group-head">
+              <h4 className="sync-group-title">{t('sync.devicesSection')}</h4>
+              <button
+                type="button"
+                className="button sync-refresh-btn"
+                disabled={devicesState === 'loading'}
+                onClick={() => void loadDevices()}
+                aria-label={t('sync.devicesRefresh')}
+              >
+                <RefreshCw
+                  size={13}
+                  className={devicesState === 'loading' ? 'sync-spin' : undefined}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+            <div className="sync-card-list">
+              {devicesState === 'loading' && devices.length === 0 ? (
+                <div className="sync-row">
+                  <span className="sync-row-desc">{t('sync.devicesLoading')}</span>
+                </div>
+              ) : devicesState === 'unavailable' ? (
+                <div className="sync-row">
+                  <span className="sync-row-desc">{t('sync.devicesUnavailable')}</span>
+                </div>
+              ) : devicesState === 'error' ? (
+                <div className="sync-row">
+                  <span className="sync-row-desc">{t('sync.devicesError')}</span>
+                </div>
+              ) : devices.length === 0 ? (
+                <div className="sync-row">
+                  <span className="sync-row-desc">{t('sync.devicesEmpty')}</span>
+                </div>
+              ) : (
+                devices.map((device) => {
+                  const label = device.deviceName || t('sync.deviceFallback')
+                  const dateText = device.createdAt
+                    ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      }).format(new Date(device.createdAt))
+                    : null
+                  return (
+                    <div className="sync-row" key={device.id}>
+                      <span className="sync-row-icon" aria-hidden="true">
+                        {device.platform === 'mobile' ? (
+                          <Smartphone size={17} />
+                        ) : (
+                          <Monitor size={17} />
+                        )}
+                      </span>
+                      <div className="sync-row-copy">
+                        <span className="sync-row-title">
+                          {label}
+                          {device.current && (
+                            <span className="sync-device-badge">
+                              {t('sync.deviceCurrentBadge')}
+                            </span>
+                          )}
+                        </span>
+                        {dateText && (
+                          <span className="sync-row-desc">
+                            {t('sync.deviceSince', { date: dateText })}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="button sync-row-btn sync-danger-btn"
+                        disabled={revokingId === device.id}
+                        onClick={() => void handleRevokeDevice(device)}
+                      >
+                        <LogOut size={14} aria-hidden="true" />
+                        <span>{t('sync.deviceSignOut')}</span>
+                      </button>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          </section>
+        )}
 
         <section className="sync-group" aria-label={t('sync.sessionSection')}>
           <h4 className="sync-group-title">{t('sync.sessionSection')}</h4>

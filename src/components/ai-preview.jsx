@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { runLocalAiTransform, tableRows, LOCAL_AI_ENDPOINT_KEY } from '../local-ai-session.js'
+import {
+  getEmbeddedAiStatus,
+  runLocalAiTransform,
+  tableRows,
+  LOCAL_AI_ENDPOINT_KEY,
+} from '../local-ai-session.js'
 import { Loader2 } from 'lucide-react'
 import { t } from '../i18n.js'
 import { Segmented } from './controls.jsx'
@@ -18,6 +23,16 @@ export function AiPreview({ request, onApply, onClose }) {
     element.showModal()
     return () => element.close()
   }, [])
+  useEffect(() => {
+    if (action === 'reorder-list' || localStorage.getItem(LOCAL_AI_ENDPOINT_KEY)) return
+    let active = true
+    void getEmbeddedAiStatus().then((status) => {
+      if (active && status?.modelReady) setOffline(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [action])
   useEffect(() => {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort('timeout'), 60000)
@@ -62,7 +77,9 @@ export function AiPreview({ request, onApply, onClose }) {
             : error
               ? 'ai.failed'
               : result
-                ? 'ai.model'
+                ? result.source === 'offline-fallback'
+                  ? 'ai.noModel'
+                  : 'ai.model'
                 : 'ai.running',
         )}
       </p>

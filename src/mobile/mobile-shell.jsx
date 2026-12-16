@@ -1,5 +1,7 @@
 import { CoverPicker } from '../components/cover-picker.jsx'
 import { NoteCoverBanner } from '../components/note-cover-banner.jsx'
+import { NoteCoverBackdrop, NoteTitleThumb } from '../components/note-media.jsx'
+import { noteTitleImage } from '../note-icon.js'
 import { ConflictBanner, InlineConflictReview } from '../components/conflict-diff.jsx'
 import { resolveSyncConflict } from '../sync/document.js'
 import { ensureTitle } from '../title.js'
@@ -62,6 +64,7 @@ import {
   Share2,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   ChevronRight,
   Cloud,
   History,
@@ -1755,6 +1758,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               const renderNoteRow = ({ note, result }) => {
                 const pinned = Boolean(data.pinnedIds?.includes(note.id))
                 const selected = selecting && selection.includes(note.id)
+                const cover = noteCover(note.body)
+                const titleImage = noteTitleImage(note.body)
                 return (
                   <SwipeNoteRow
                     key={note.id}
@@ -1764,6 +1769,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     onTrash={() => removeNote(note.id, false)}
                   >
                     <div className={`mobile-note-row${selected ? ' is-selected' : ''}`}>
+                      {cover?.url && <NoteCoverBackdrop src={cover.url} />}
                       <button
                         data-note-id={note.id}
                         className="mobile-note-open"
@@ -1782,7 +1788,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                               <Circle size={18} className="mobile-note-check" aria-hidden="true" />
                             ))}
                           {pinned && <Pin size={14} aria-label={t('mobile.pinned')} />}
-                          {displayName(note.name)}
+                          {titleImage?.src && (
+                            <NoteTitleThumb src={titleImage.src} className="note-title-thumb" />
+                          )}
+                          <span className="mobile-note-title-text">{displayName(note.name)}</span>
                           {result.matches.length > 0 && (
                             <span className="mobile-match-count">
                               {t(
@@ -3581,7 +3590,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       disabled={blocked}
                       onClick={() => runAiAction(actionsNote, 'summarize')}
                     >
-                      <FileText size={20} aria-hidden="true" />
+                      <span className="ai-icon-wrap" aria-hidden="true">
+                        <FileText size={20} />
+                        <Sparkles size={11} className="ai-icon-sparkle" />
+                      </span>
                       {t('mobile.aiSummarize')}
                     </button>
                   ),
@@ -3591,7 +3603,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       disabled={blocked}
                       onClick={() => runAiAction(actionsNote, 'proofread')}
                     >
-                      <FileText size={20} aria-hidden="true" />
+                      <span className="ai-icon-wrap" aria-hidden="true">
+                        <FileText size={20} />
+                        <Sparkles size={11} className="ai-icon-sparkle" />
+                      </span>
                       {t('mobile.aiProofread')}
                     </button>
                   ),

@@ -8,6 +8,8 @@ import { noteCover } from './note-cover.js'
  * Guarantees that any edit or note switch while generation is running invalidates the proposal.
  */
 
+import { preservesNote } from './ai-integrity.js'
+
 export const LOCAL_AI_ENDPOINT_KEY = 'sloth-note.local-ai-endpoint'
 export const LOCAL_AI_MODEL_KEY = 'sloth-note.local-ai-model'
 
@@ -86,8 +88,10 @@ export function listAt(body, from, to = from) {
 }
 
 function listParts(text) {
-  const list = listAt(text, 0, text.length)
-  if (!list || list.children.length < 2) throw Error('list')
+  const end = text.trimEnd().length
+  const list = listAt(text, 0, end)
+  if (!list) throw Error('list')
+  const suffix = text.slice(list.position.end.offset)
   const items = list.children.map(({ position: p }) => text.slice(p.start.offset, p.end.offset))
   const gaps = list.children.map(({ position: p }, i) =>
     text.slice(i ? list.children[i - 1].position.end.offset : 0, p.start.offset),
@@ -102,13 +106,15 @@ function listParts(text) {
         !order.every((i) => Number.isInteger(i) && i >= 0 && i < items.length)
       )
         throw Error('invalid')
-      return order
-        .map(
-          (id, i) =>
-            gaps[i] +
-            (list.ordered ? items[id].replace(/^\d+/, items[i].match(/^\d+/)[0]) : items[id]),
-        )
-        .join('')
+      return (
+        order
+          .map(
+            (id, i) =>
+              gaps[i] +
+              (list.ordered ? items[id].replace(/^\d+/, items[i].match(/^\d+/)[0]) : items[id]),
+          )
+          .join('') + suffix
+      )
     },
   }
 }
@@ -180,6 +186,30 @@ export async function localRequest(endpoint, init = {}) {
   return response.json()
 }
 
+/**
+ * Returns embedded llama.cpp model status when running in the Tauri desktop app, or null on web.
+ */
+export async function getEmbeddedAiStatus() {
+  if (typeof window === 'undefined' || !window.__TAURI_INTERNALS__) return null
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    return await invoke('local_ai_status')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Downloads the default Qwen3.5-0.8B GGUF model on demand for the embedded llama.cpp runtime.
+ */
+export async function downloadEmbeddedAiModel() {
+  if (typeof window === 'undefined' || !window.__TAURI_INTERNALS__) {
+    throw new Error('local_ai_unsupported')
+  }
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke('local_ai_download_model')
+}
+
 export async function runLocalAiTransform(
   action,
   text,
@@ -190,6 +220,9 @@ export async function runLocalAiTransform(
 
   const model = endpoint && (globalThis.localStorage?.getItem(LOCAL_AI_MODEL_KEY) || 'lfm3-omni')
   const list = action === 'reorder-list' ? listParts(text) : null
+  if (list?.items.length === 1) return { text, source: 'offline-fallback' }
+  if (action === 'proofread') return { text, source: 'offline-fallback' }
+  let usedModel = Boolean(endpoint)
   let output
   if (endpoint) {
     const instruction = list
@@ -217,6 +250,18 @@ export async function runLocalAiTransform(
     output = content.trim().replace(/^\x60{3}(?:json|markdown|md)?\s*\n([\s\S]*?)\n\x60{3}$/i, '$1')
     if (list) output = list.join(JSON.parse(output))
     else if (/!\[|<\/?[a-z]|<!--/i.test(output)) throw Error('invalid')
+  } else if (!offline && !list && (await getEmbeddedAiStatus())?.modelReady) {
+    const nativeAction = action === 'summarize-line' ? 'summarize' : action
+    const { invoke } = await import('@tauri-apps/api/core')
+    output = await invoke('local_ai_generate', { action: nativeAction, text, criterion })
+    signal?.throwIfAborted()
+    if (
+      typeof output !== 'string' ||
+      /!\[|<\/?[a-z]|<!--/i.test(output) ||
+      !preservesNote(nativeAction, text, output)
+    )
+      throw Error('invalid')
+    usedModel = true
   } else if (list) {
     const label = (item) => item.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX~?-]\]\s+)?/, '')
     const key = (item) => {
@@ -242,5 +287,5 @@ export async function runLocalAiTransform(
     if (!output || /^([#>]|[-*+]\s|\d+[.)]\s|<!--|!\[|\x60{3})/.test(output)) throw Error('invalid')
     if (output.length > length) output = output.slice(0, length - 1).trimEnd() + '…'
   }
-  return { text: output, source: endpoint ? 'local-model' : 'offline-fallback' }
+  return { text: output, source: usedModel ? 'local-model' : 'offline-fallback' }
 }
