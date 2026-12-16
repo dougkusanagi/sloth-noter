@@ -3549,29 +3549,20 @@ html:has(
 .update-button::before {
   content: '';
   position: absolute;
-  inset: -2px;
+  inset: 0;
   border-radius: 999px;
-  background: linear-gradient(
-    115deg,
-    #ff7a45 0%,
-    #ffd166 28%,
-    #38e8ff 56%,
-    #a87cff 80%,
-    #ff7a45 100%
-  );
-  background-size: 240% 240%;
+  box-shadow:
+    -3px 0 7px #ff7a45,
+    0 0 6px #ffd166,
+    3px 0 7px #38e8ff;
   opacity: 0.62;
-  filter: blur(4px);
   z-index: -1;
   pointer-events: none;
-  transition:
-    opacity 200ms ease,
-    filter 200ms ease;
+  transition: opacity 200ms ease;
   animation: update-prism-flow 6s ease-in-out infinite;
 }
 .update-button:hover::before {
   opacity: 0.92;
-  filter: blur(6px);
 }
 .update-button[data-phase='ready']::before,
 .update-button[data-phase='restart']::before {
@@ -3595,7 +3586,7 @@ html:has(
   overflow: hidden;
   box-shadow:
     var(--accent-bevel),
-    0 3px 12px -2px color-mix(in srgb, var(--accent) 52%, transparent);
+    0 1px 6px -2px color-mix(in srgb, var(--accent) 52%, transparent);
   transition:
     transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 180ms ease,
@@ -3620,7 +3611,7 @@ html:has(
   filter: brightness(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 6px 18px -3px color-mix(in srgb, var(--accent) 64%, transparent);
+    0 2px 8px -3px color-mix(in srgb, var(--accent) 64%, transparent);
 }
 .update-button .button:active:not(:disabled) {
   transform: translateY(0) scale(0.98);
@@ -3697,12 +3688,11 @@ html:has(
   }
 }
 @keyframes update-prism-flow {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
   50% {
-    background-position: 100% 50%;
+    box-shadow:
+      -3px 0 7px #38e8ff,
+      0 0 6px #a87cff,
+      3px 0 7px #ff7a45;
   }
 }
 @keyframes update-sheen {

@@ -120,6 +120,13 @@ for (const width of [390, 1280]) {
     await download(page).click()
     await expect(page.getByRole('progressbar')).toHaveAttribute('value', '40')
     await expect(page.getByRole('button', { name: 'Baixando 40%', exact: true })).toBeDisabled()
+    const glow = await notice(page).evaluate((element) => {
+      const style = getComputedStyle(element, '::before')
+      return { filter: style.filter, shadow: style.boxShadow, radius: style.borderRadius }
+    })
+    expect(glow.filter).toBe('none')
+    expect(glow.shadow).not.toBe('none')
+    expect(glow.radius).toBe('999px')
     await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
     await page.locator('textarea').fill('# Minha nota\n\nÚltima edição durante o download.')
     if (process.env.CAPTURE_UI)
@@ -405,7 +412,7 @@ test('clicking update triggers a non-blocking prismatic wave and cleans up after
   await page.goto('/')
   await download(page).click()
   await expect(page.locator('html')).toHaveAttribute('data-update-wave', 'download-inward')
-  await expect(page.locator('.update-wave-refract')).toHaveCSS('pointer-events', 'none')
+  await expect(page.locator('.update-wave-canvas')).toHaveCSS('pointer-events', 'none')
   // User can keep interacting while the wave runs.
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
   await page.locator('textarea').fill('# Onda ativa\n\nEditando normalmente.')
