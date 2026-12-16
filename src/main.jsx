@@ -1,6 +1,7 @@
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
+import { SharedSidebar } from './components/shared-sidebar.jsx'
 import { MoveToSpaceDialog } from './components/shared-note-actions.jsx'
 import { AiPreview } from './components/ai-preview.jsx'
 import { TestUpdateButton } from './components/app-updates.jsx'
@@ -280,6 +281,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [noteToShare, setNoteToShare] = useState(null)
+  const [sharedDestination, setSharedDestination] = useState(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [coverNoteId, setCoverNoteId] = useState(null)
   const [notePanel, setNotePanel] = useState(null)
@@ -2738,6 +2740,12 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             if (!latest || latest.body !== note.body || latest.name !== note.name) return false
             commit(moveToTrash(current.current, note.id, Date.now()))
             setNoteToShare(null)
+            setSharedDestination({ id: space.id, noteId: note.id })
+            setSidebarSection('notes')
+            setSidebarQuery('')
+            setImageNoteFilter(null)
+            if (focusMode) setFocusSidebarOpen(true)
+            else updatePrefs({ sidebarVisible: true })
             toast.success(t('spaces.movedNote', { space: space.name }))
             return true
           }}
@@ -2985,6 +2993,17 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                             setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
                             setReleaseDoc(`guide:${id}`)
                           }}
+                        />
+                      )}
+                      {!sidebarQuery.trim() && !imageNoteFilter && sync.status.account && (
+                        <SharedSidebar
+                          key={JSON.stringify([
+                            sync.status.server,
+                            sync.status.account.email,
+                            sharedDestination?.noteId,
+                          ])}
+                          sync={sync}
+                          destination={sharedDestination?.id}
                         />
                       )}
                       <NoteList

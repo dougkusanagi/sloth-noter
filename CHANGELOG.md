@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.101.0] — 2026-12-16
+
+No desktop, abra as notas compartilhadas pelas pastas na barra lateral. Veja os [detalhes da versão](changelog/0.101.0.md).
+
 ## [0.100.0] — 2026-12-16
 
 No desktop, mova uma nota pessoal para um espaço compartilhado. Os membros podem abrir a nota pelo painel Espaços. Veja os [detalhes da versão](changelog/0.100.0.md).

@@ -175,6 +175,22 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await expect(desktop.getByText('Nota movida para Projeto Casa.', { exact: false })).toBeVisible()
   await expect(editor).not.toContainText('Comprar tinta azul')
 
+  const sidebar = desktop.getByRole('region', { name: 'Espaços compartilhados' })
+  const sharedNote = sidebar.getByRole('button', { name: 'Lista de materiais', exact: true })
+  await expect(sharedNote).toBeVisible()
+  if (process.env.SLOTH_SIDEBAR_CAPTURE) {
+    await sidebar.scrollIntoViewIfNeeded()
+    await desktop.screenshot({ path: process.env.TEMP + '/sloth-sidebar-after-1280.png' })
+    await desktop.setViewportSize({ width: 390, height: 844 })
+    await sharedNote.click({ trial: true })
+    await desktop.screenshot({ path: process.env.TEMP + '/sloth-sidebar-after-390.png' })
+    await desktop.setViewportSize({ width: 1280, height: 720 })
+  }
+  await sharedNote.click()
+  const sharedReader = desktop.getByRole('dialog', { name: 'Lista de materiais' })
+  await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
+  await sharedReader.getByRole('button', { name: 'Fechar nota' }).click()
+
   await mobile.bringToFront()
   await mobile.getByRole('button', { name: 'Gerenciar' }).click()
   await mobile.getByRole('button', { name: 'Mostrar notas' }).click()

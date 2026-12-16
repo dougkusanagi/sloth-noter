@@ -1434,6 +1434,22 @@ html:has(
   padding: 2px 16px 16px 6px;
   overflow-y: auto;
 }
+.shared-sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font: 600 12px var(--ui);
+}
+.shared-sidebar p,
+.shared-sidebar-reader {
+  overflow-wrap: anywhere;
+}
+.shared-sidebar .shared-sidebar-note {
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .note-group {
   margin: 2px 0 8px;
   padding: 2px;
@@ -3047,7 +3063,7 @@ html:has(
   .notes-sidebar {
     position: fixed;
     left: 0;
-    z-index: 4;
+    z-index: 5;
     width: min(312px, 88vw);
     box-shadow: var(--shadow-pop);
   }

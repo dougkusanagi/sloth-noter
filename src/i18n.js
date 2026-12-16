@@ -288,7 +288,7 @@ const messages = {
     'spaces.moveNote': 'Mover para um espaço',
     'spaces.moveHint':
       'Os membros do espaço poderão acessar “{name}”. Após o envio, a nota pessoal vai para a lixeira.',
-    'spaces.movedNote': 'Nota movida para {space}. Veja a nota em Configurações → Espaços.',
+    'spaces.movedNote': 'Nota movida para {space}. Veja a nota na barra lateral.',
     'spaces.moving': 'Movendo nota…',
     'spaces.moveChanged':
       'A versão enviada está no espaço. A nota pessoal mudou durante o envio e foi mantida.',
@@ -304,6 +304,8 @@ const messages = {
       'Uma imagem está indisponível. Confira se o arquivo existe na biblioteca de imagens.',
     'spaces.error.shared_note_exists':
       'Já existe uma versão diferente dessa nota no espaço. A nota pessoal foi mantida.',
+    'spaces.sidebarLoadError': 'Não foi possível abrir o espaço. Confira sua conexão e tente novamente.',
+    'spaces.refreshSidebar': 'Atualizar espaços compartilhados',
     'spaces.title': 'Espaços compartilhados',
     'spaces.hint': 'Compartilhe notas cifradas de ponta a ponta com outras contas.',
     'spaces.requireAccount':
@@ -1940,7 +1942,7 @@ const messages = {
     'spaces.moveNote': 'Move to a shared space',
     'spaces.moveHint':
       'Space members will have access to “{name}”. After upload, the personal note goes to the trash.',
-    'spaces.movedNote': 'Note moved to {space}. Find it under Settings → Spaces.',
+    'spaces.movedNote': 'Note moved to {space}. Find it in the sidebar.',
     'spaces.moving': 'Moving note…',
     'spaces.moveChanged':
       'The uploaded version is in the space. The personal note changed during upload and was kept.',
@@ -1955,6 +1957,8 @@ const messages = {
       'An image is unavailable. Check whether the file exists in the image library.',
     'spaces.error.shared_note_exists':
       'A different version already exists in the space. The personal note was kept.',
+    'spaces.sidebarLoadError': 'Could not open the space. Check your connection and try again.',
+    'spaces.refreshSidebar': 'Refresh shared spaces',
     'spaces.title': 'Shared spaces',
     'spaces.hint': 'Share end-to-end encrypted notes with other accounts.',
     'spaces.requireAccount': 'Sign in under Account and sync to create or join shared spaces.',
