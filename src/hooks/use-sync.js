@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SyncError, createClient } from '../sync/client.js'
-import { createSpacesClient } from '../sync/spaces.js'
+import { createSpacesClient, createSpaceSyncClient } from '../sync/spaces.js'
+import { listSharedNotes, publishSharedNote, readSharedNote } from '../sync/shared-notes.js'
 import { runSync, previewFirstSync } from '../sync/engine.js'
 import {
   createAdminInvite,
@@ -54,6 +55,28 @@ function imageAdapter(invoke, onWrite) {
  * Secrets stay in the platform vault; the sync state is saved with the document.
  */
 export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
+  async function withSharedNotes(spaceId, action) {
+    const saved = secrets.current
+    if (!saved?.server || !saved.token || !saved.email || !saved.privateKey)
+      throw new SyncError('unauthorized')
+    const auth = { server: saved.server, token: saved.token }
+    const spaces = createSpacesClient(auth)
+    const space = await spaces.getSpace(spaceId)
+    const keys = await spaces.keyContext(
+      spaceId,
+      space.wrappedSpaceKey,
+      fromBase64(saved.privateKey),
+    )
+    if (secrets.current !== saved) throw new SyncError('unauthorized')
+    const result = await action({
+      client: createSpaceSyncClient({ ...auth, spaceId }),
+      ...keys,
+      space,
+    })
+    if (secrets.current !== saved) throw new SyncError('unauthorized')
+    return result
+  }
+
   const vault = useRef(platformVault(globalThis))
   const secrets = useRef(null)
   const running = useRef(false)
@@ -245,6 +268,19 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       const saved = secrets.current
       if (!saved?.server || !saved?.token || !saved?.email) return null
       return createSpacesClient({ server: saved.server, token: saved.token })
+    },
+    listSharedNotes(spaceId) {
+      return withSharedNotes(spaceId, listSharedNotes)
+    },
+    readSharedNote(spaceId, id) {
+      return withSharedNotes(spaceId, (context) => readSharedNote({ ...context, id }))
+    },
+    publishSharedNote(spaceId, note) {
+      return withSharedNotes(spaceId, (context) => {
+        if (!['owner', 'editor'].includes(context.space.role)) throw new SyncError('forbidden')
+        const adapter = imageAdapter(live.current.invoke)
+        return publishSharedNote({ ...context, note, readImage: (name) => adapter?.read(name) })
+      })
     },
     /** Returns an admin API client when signed in with an account, or null. */
     adminClient() {

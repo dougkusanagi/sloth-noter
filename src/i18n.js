@@ -285,6 +285,25 @@ const messages = {
     'settings.about': 'Sobre',
     'settings.sync': 'Conta e sincronização',
     'settings.spaces': 'Espaços',
+    'spaces.moveNote': 'Mover para um espaço',
+    'spaces.moveHint':
+      'Os membros do espaço poderão acessar “{name}”. Após o envio, a nota pessoal vai para a lixeira.',
+    'spaces.movedNote': 'Nota movida para {space}. Veja a nota em Configurações → Espaços.',
+    'spaces.moving': 'Movendo nota…',
+    'spaces.moveChanged':
+      'A versão enviada está no espaço. A nota pessoal mudou durante o envio e foi mantida.',
+    'spaces.noWritable':
+      'Crie um espaço em Configurações → Espaços ou peça acesso de Editor ao dono.',
+    'spaces.selectDestination': 'Escolha o espaço de destino',
+    'spaces.sharedNotes': 'Notas do espaço',
+    'spaces.showNotes': 'Mostrar notas',
+    'spaces.loadingNotes': 'Consultando o espaço…',
+    'spaces.noNotes': 'Este espaço ainda não tem notas.',
+    'spaces.closeNote': 'Fechar nota',
+    'spaces.error.missing_image':
+      'Uma imagem está indisponível. Confira se o arquivo existe na biblioteca de imagens.',
+    'spaces.error.shared_note_exists':
+      'Já existe uma versão diferente dessa nota no espaço. A nota pessoal foi mantida.',
     'spaces.title': 'Espaços compartilhados',
     'spaces.hint': 'Compartilhe notas cifradas de ponta a ponta com outras contas.',
     'spaces.requireAccount':
@@ -1918,6 +1937,24 @@ const messages = {
     'settings.about': 'About',
     'settings.sync': 'Account and sync',
     'settings.spaces': 'Spaces',
+    'spaces.moveNote': 'Move to a shared space',
+    'spaces.moveHint':
+      'Space members will have access to “{name}”. After upload, the personal note goes to the trash.',
+    'spaces.movedNote': 'Note moved to {space}. Find it under Settings → Spaces.',
+    'spaces.moving': 'Moving note…',
+    'spaces.moveChanged':
+      'The uploaded version is in the space. The personal note changed during upload and was kept.',
+    'spaces.noWritable': 'Create a space in Settings → Spaces or ask the owner for Editor access.',
+    'spaces.selectDestination': 'Choose the destination space',
+    'spaces.sharedNotes': 'Space notes',
+    'spaces.showNotes': 'Show notes',
+    'spaces.loadingNotes': 'Loading space data…',
+    'spaces.noNotes': 'This space has no notes yet.',
+    'spaces.closeNote': 'Close note',
+    'spaces.error.missing_image':
+      'An image is unavailable. Check whether the file exists in the image library.',
+    'spaces.error.shared_note_exists':
+      'A different version already exists in the space. The personal note was kept.',
     'spaces.title': 'Shared spaces',
     'spaces.hint': 'Share end-to-end encrypted notes with other accounts.',
     'spaces.requireAccount': 'Sign in under Account and sync to create or join shared spaces.',

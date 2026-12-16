@@ -38,6 +38,13 @@ flowchart TD
   android[MainActivity Android] --> insets[Boot de insets e useInsets]
   insets --> mobile
   desktop --> syncEngine[src/sync: motor, criptografia e cofre]
+  desktop --> sharedNotes[Transferência de nota para espaço compartilhado]
+  desktop --> sharedReader[Leitura em Configurações → Espaços]
+  mobile --> sharedReader
+  sharedNotes --> sharedApi[API de espaços e chaves cifradas]
+  sharedReader --> sharedApi
+  sharedApi --> syncServer
+  sharedNotes --> store
   syncEngine --> store
   syncEngine --> syncServer[Servidor de sincronização Worker]
   syncServer --> d1[D1: contas, sessões, revisão atual e cursor]

@@ -11,6 +11,7 @@ import {
   wrapSpaceKey,
 } from './sync/crypto.js'
 import { emptyState, runSync } from './sync/engine.js'
+import { listSharedNotes, publishSharedNote, readSharedNote } from './sync/shared-notes.js'
 import { createSpaceSyncClient, createSpacesClient } from './sync/spaces.js'
 
 const labels = { conflict: 'Conflito', end: 'Fim', ours: 'Este', theirs: 'Outro' }
@@ -147,6 +148,34 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
     spaceId: space.id,
     fetch: fakeFetch,
   })
+  // A move sends the encrypted image before the note and safely accepts a retry.
+  const moved = { id: 'n2', name: 'Imagem', body: '# Imagem\n\n![Foto](assets/a.png)' }
+  const params = { client: aliceSyncClient, key: space.spaceKey, note: moved }
+  await assert.rejects(() => publishSharedNote({ ...params, readImage: () => null }), {
+    code: 'missing_image',
+  })
+  assert.equal(await aliceSyncClient.getNote(moved.id), null)
+  const readImage = () => Uint8Array.of(1, 2, 3)
+  await publishSharedNote({ ...params, readImage })
+  const first = await aliceSyncClient.getNote(moved.id)
+  await publishSharedNote({ ...params, readImage })
+  assert.equal((await aliceSyncClient.getNote(moved.id)).revision, first.revision)
+  await assert.rejects(
+    () => publishSharedNote({ ...params, note: { ...moved, body: '# Outro' }, readImage }),
+    { code: 'shared_note_exists' },
+  )
+  const bobContext = { client: bobSyncClient, key: bobSpaceKey }
+  assert.ok((await listSharedNotes(bobContext)).some(({ id }) => id === moved.id))
+  assert.match(
+    (await readSharedNote({ ...bobContext, id: moved.id })).body,
+    /data:image\/png;base64,AQID/,
+  )
+  await aliceSyncClient.putNote(moved.id, first.revision, {
+    envelope: null,
+    hash: '0'.repeat(64),
+    deleted: true,
+  })
+
   const bobPull = await runSync({
     client: bobSyncClient,
     key: bobSpaceKey,
@@ -200,11 +229,30 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
   const carolMember = detail.members.find((m) => m.email === 'carol@example.com')
   await aliceSpaces.removeMember(space.id, carolMember.accountId)
   const remaining = detail.members.filter((m) => m.accountId !== carolMember.accountId)
-  const rotated = await aliceSpaces.rotateSpaceKey(space.id, remaining)
+  await assert.rejects(() => aliceSpaces.rotateSpaceKey(space.id, remaining), {
+    code: 'space_key_history_required',
+  })
+  const previous = await aliceSpaces.keyContext(space.id, detail.wrappedSpaceKey, alice.privateKey)
+  const rotated = await aliceSpaces.rotateSpaceKey(space.id, remaining, previous, detail.keyVersion)
+  await assert.rejects(
+    () => aliceSpaces.rotateSpaceKey(space.id, remaining, previous, detail.keyVersion),
+    { code: 'space_key_changed' },
+  )
   assert.equal(rotated.keyVersion, 2)
 
   // Bob can unwrap the new key after rotation
   const bobDetail = await bobSpaces.getSpace(space.id)
   const bobNewKey = await bobSpaces.unwrapKey(bobDetail.wrappedSpaceKey, bob.privateKey)
   assert.deepEqual(bobNewKey, rotated.spaceKey)
+  const rotatedContext = await bobSpaces.keyContext(
+    space.id,
+    bobDetail.wrappedSpaceKey,
+    bob.privateKey,
+  )
+  assert.deepEqual(rotatedContext.previousKeys, [bobSpaceKey])
+  assert.equal(
+    (await readSharedNote({ client: bobSyncClient, ...rotatedContext, id: 'n1' })).body,
+    '# Lista\n- Pão\n- Leite',
+  )
+  await assert.rejects(() => carolSyncClient.getBlob(rotatedContext.history), { code: 'forbidden' })
 })

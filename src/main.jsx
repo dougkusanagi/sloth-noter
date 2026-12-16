@@ -1,6 +1,7 @@
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
+import { MoveToSpaceDialog } from './components/shared-note-actions.jsx'
 import { AiPreview } from './components/ai-preview.jsx'
 import { TestUpdateButton } from './components/app-updates.jsx'
 import { useAppUpdates, UpdateButton } from './components/app-updates.jsx'
@@ -278,6 +279,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const [selectedImage, setSelectedImage] = useState(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [noteToShare, setNoteToShare] = useState(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [coverNoteId, setCoverNoteId] = useState(null)
   const [notePanel, setNotePanel] = useState(null)
@@ -2686,6 +2688,16 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           ? [{ id: 'history', label: t('history.title'), icon: History, run: menuActions.history }]
           : []),
         { id: 'export', label: t('menu.export'), icon: FileOutput, run: menuActions.export },
+        ...(!active.external && !blocked && !switching
+          ? [
+              {
+                id: 'moveToSpace',
+                label: t('spaces.moveNote'),
+                icon: FileOutput,
+                run: () => setNoteToShare(active),
+              },
+            ]
+          : []),
         '-',
         { id: 'trash', label: t('menu.trashMove'), icon: Trash2, run: menuActions.trashMove },
       ]
@@ -2716,6 +2728,21 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           addImages(others, insertionPoint(event))
       }}
     >
+      {noteToShare && (
+        <MoveToSpaceDialog
+          note={noteToShare}
+          sync={sync}
+          onClose={() => setNoteToShare(null)}
+          onMoved={(note, space) => {
+            const latest = current.current.notes.find(({ id }) => id === note.id)
+            if (!latest || latest.body !== note.body || latest.name !== note.name) return false
+            commit(moveToTrash(current.current, note.id, Date.now()))
+            setNoteToShare(null)
+            toast.success(t('spaces.movedNote', { space: space.name }))
+            return true
+          }}
+        />
+      )}
       {aiRequest && (
         <AiPreview request={aiRequest} onClose={() => setAiRequest(null)} onApply={acceptAi} />
       )}

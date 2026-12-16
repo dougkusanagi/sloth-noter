@@ -128,6 +128,8 @@ A paleta de comandos (`Ctrl+Shift+P`, ou `⌘+Shift+P` no Mac) permite alternar 
 
 ## Sincronização (em testes)
 
+No desktop, abra **Ações da nota → Mover para um espaço** e escolha um espaço em que você é Dono ou Editor. O app envia o texto e as imagens antes de colocar a nota pessoal na lixeira. Os membros podem abrir as notas em **Espaços → Gerenciar → Mostrar notas**. No desktop, **Espaços** fica em Configurações. No Android, fica em **Configurações → Conta e sincronização**.
+
 No app desktop e no Android, **Configurações › Conta e sincronização** pede só uma conta: nome, e-mail,
 senha e o código de convite, no primeiro aparelho; nos outros, basta **Entrar** com e-mail e senha
 ([ADR 0024](docs/adr/0024-contas-com-email-e-senha.md)). O endereço do servidor já vem no app e

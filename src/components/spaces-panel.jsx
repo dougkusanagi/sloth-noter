@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { t } from '../i18n.js'
+import { SharedNotes } from './shared-note-actions.jsx'
 import { Segmented } from './controls.jsx'
 
 const ROLE_OPTIONS = [
@@ -59,7 +60,7 @@ export function SpacesPanel({ sync }) {
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState('editor')
   const [busyId, setBusyId] = useState(null)
-  const [hasKeys, setHasKeys] = useState(() => Boolean(sync?.accountKeys?.()?.publicKey))
+  const hasKeys = Boolean(sync?.accountKeys?.()?.publicKey)
   const [password, setPassword] = useState('')
   const [activating, setActivating] = useState(false)
 
@@ -71,7 +72,6 @@ export function SpacesPanel({ sync }) {
     try {
       await sync.activateSpaceKeys(password)
       setPassword('')
-      setHasKeys(true)
       await refresh()
     } catch (err) {
       setError(
@@ -190,12 +190,17 @@ export function SpacesPanel({ sync }) {
     setBusyId(space.id)
     setError('')
     try {
-      const spaceKey = await client.unwrapKey(space.wrappedSpaceKey, keys.privateKey)
+      const { key: spaceKey, history } = await client.keyContext(
+        space.id,
+        space.wrappedSpaceKey,
+        keys.privateKey,
+      )
       await client.inviteMember({
         spaceId: space.id,
         email,
         role: inviteRole,
         spaceKey,
+        history,
       })
       setInviteEmail('')
       await loadDetail(space.id)
@@ -227,11 +232,17 @@ export function SpacesPanel({ sync }) {
     setBusyId(accountId)
     setError('')
     try {
-      await client.removeMember(spaceId, accountId)
+      const keys = sync.accountKeys()
+      if (!keys) throw new Error('noKeys')
       const detail = await client.getSpace(spaceId)
-      if (detail?.members?.length) {
-        await client.rotateSpaceKey(spaceId, detail.members)
-      }
+      const previous = await client.keyContext(spaceId, detail.wrappedSpaceKey, keys.privateKey)
+      await client.removeMember(spaceId, accountId)
+      await client.rotateSpaceKey(
+        spaceId,
+        detail.members.filter((member) => member.accountId !== accountId),
+        previous,
+        detail.keyVersion,
+      )
       await loadDetail(spaceId)
       await refresh()
     } catch (err) {
@@ -460,6 +471,7 @@ export function SpacesPanel({ sync }) {
                       </div>
                     )}
 
+                    {hasKeys && <SharedNotes sync={sync} spaceId={space.id} />}
                     {detail?.members && (
                       <div className="spaces-subsection">
                         <h5 className="spaces-subsection-title">{t('spaces.members')}</h5>

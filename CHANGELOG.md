@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.100.0] — 2026-12-16
+
+No desktop, mova uma nota pessoal para um espaço compartilhado. Os membros podem abrir a nota pelo painel Espaços. Veja os [detalhes da versão](changelog/0.100.0.md).
+
 ## [0.99.1] — 2026-12-16
 
 No desktop, F10 abre o menu principal mesmo com o modo foco ativo. Veja os [detalhes da versão](changelog/0.99.1.md).

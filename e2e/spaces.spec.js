@@ -132,14 +132,69 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   // 4. Bruno accepts the invite on mobile
   await mobile.bringToFront()
-  await mobile.getByRole('button', { name: 'Atualizar' }).click()
+  await mobile.getByRole('button', { name: 'Atualizar', exact: true }).click()
   await expect(mobile.getByText('Projeto Casa')).toBeVisible({ timeout: 10000 })
   await mobile.getByRole('button', { name: 'Aceitar' }).click()
   await expect(mobile.getByRole('button', { name: 'Gerenciar' })).toBeVisible({ timeout: 10000 })
 
+  // The personal note stays accessible after a failed upload.
+  await desktop.bringToFront()
+  await desktopDialog.locator('.settings-head').getByRole('button', { name: 'Fechar' }).click()
+  await expect(desktopDialog).toHaveCount(0)
+  await desktop.keyboard.press('Control+t')
+  const editor = desktop.locator('.cm-content').first()
+  await editor.focus()
+  await desktop.keyboard.press('Control+a')
+  await desktop.keyboard.insertText('# Lista de materiais\n\nComprar tinta azul')
+  await desktop.getByRole('button', { name: 'Ações da nota' }).click()
+  await desktop.getByRole('menuitem', { name: 'Mover para um espaço' }).click()
+  const move = desktop.getByRole('dialog', { name: 'Mover para um espaço' })
+  await move.getByLabel('Espaços').selectOption({ label: 'Projeto Casa' })
+  const capture = process.env.SLOTH_SPACE_CAPTURE
+  if (capture) {
+    await desktop.screenshot({ path: capture + '-after-1280.png' })
+    await desktop.setViewportSize({ width: 390, height: 844 })
+    await expect(move.getByRole('button', { name: 'Mover para um espaço' })).toBeVisible()
+    expect(await move.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true)
+    await desktop.screenshot({ path: capture + '-after-390.png' })
+    await desktop.setViewportSize({ width: 1280, height: 720 })
+  }
+  const uploadPattern = SERVER + '/v1/spaces/*/notes/*'
+  await desktopContext.route(uploadPattern, async (route) => {
+    if (route.request().method() === 'PUT') await route.abort()
+    else await route.fallback()
+  })
+  const submit = move.getByRole('button', { name: 'Mover para um espaço' })
+  await submit.click()
+  await expect(move.getByRole('alert')).toContainText('Sem conexão')
+  await expect(editor).toContainText('Comprar tinta azul')
+  await desktopContext.unroute(uploadPattern)
+
+  await submit.click()
+  await expect(move).toHaveCount(0)
+  await expect(desktop.getByText('Nota movida para Projeto Casa.', { exact: false })).toBeVisible()
+  await expect(editor).not.toContainText('Comprar tinta azul')
+
+  await mobile.bringToFront()
+  await mobile.getByRole('button', { name: 'Gerenciar' }).click()
+  await mobile.getByRole('button', { name: 'Mostrar notas' }).click()
+  await mobile.getByRole('button', { name: 'Lista de materiais' }).click()
+  await expect(mobile.getByText('Comprar tinta azul')).toBeVisible()
+  if (capture) {
+    await mobile.getByText('Comprar tinta azul').scrollIntoViewIfNeeded()
+    expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    )
+    await mobile.screenshot({ path: capture + '-after-mobile.png' })
+  }
+  await mobile.getByRole('button', { name: 'Fechar nota' }).click()
+
+  await desktop.bringToFront()
+  await desktop.keyboard.press('Control+,')
+  await desktopDialog.getByRole('button', { name: /Espaços/ }).click()
+
   // 5. Ana sees Bruno, changes role to viewer, then removes him (key rotation)
   await desktop.bringToFront()
-  await desktopDialog.getByRole('button', { name: 'Fechar' }).last().click()
   await desktopDialog.getByRole('button', { name: 'Gerenciar' }).click()
   const memberRow = desktopDialog.locator('.space-member-row', { hasText: 'bruno@example.com' })
   await expect(memberRow).toBeVisible({ timeout: 10000 })
@@ -151,7 +206,10 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   // 6. Bruno refreshes and no longer sees the space
   await mobile.bringToFront()
-  await mobile.getByRole('button', { name: 'Atualizar' }).click()
+  await mobile
+    .locator('.spaces-header')
+    .getByRole('button', { name: 'Atualizar', exact: true })
+    .click()
   await expect(mobile.getByText('Projeto Casa')).toHaveCount(0, { timeout: 10000 })
 
   // 7. Ana deletes the space

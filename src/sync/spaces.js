@@ -1,9 +1,27 @@
 // Client for shared spaces (ADR 0054): CRUD, invites, members, key rotation,
 // and a per-space sync client compatible with `runSync`.
 import { SyncError, serverRoot } from './client.js'
-import { generateKeyBytes, unwrapSpaceKey, wrapSpaceKey } from './crypto.js'
+import {
+  decryptBlob,
+  encryptBlob,
+  generateKeyBytes,
+  unwrapSpaceKey,
+  wrapSpaceKey,
+} from './crypto.js'
 
 const TIMEOUT = 30_000
+const HISTORY = 'shared-space-key-history'
+const withHistory = (wrapped, history) =>
+  history ? JSON.stringify({ ...JSON.parse(wrapped), history }) : wrapped
+
+async function previousSpaceKeys(client, key, history) {
+  if (!history) return []
+  if (!/^[a-f0-9]{64}$/.test(history)) throw new SyncError('failed')
+  const sealed = await client.getBlob(history)
+  if (!sealed) throw new SyncError('failed')
+  const bytes = await decryptBlob(key, HISTORY, sealed, history)
+  return JSON.parse(new TextDecoder().decode(bytes)).map((key) => Uint8Array.from(key))
+}
 
 async function apiRequest(
   server,
@@ -96,11 +114,11 @@ export function createSpacesClient({ server, token, fetch = globalThis.fetch }) 
       if (response.status === 404) return null
       return parseJsonOrThrow(response)
     },
-    async inviteMember({ spaceId, email, role, spaceKey }) {
+    async inviteMember({ spaceId, email, role, spaceKey, history }) {
       const target = await this.lookupAccount(email)
       if (!target) throw new SyncError('account_not_found')
       if (!target.publicKey) throw new SyncError('recipient_no_keys')
-      const wrappedSpaceKey = await wrapSpaceKey(spaceKey, target.publicKey)
+      const wrappedSpaceKey = withHistory(await wrapSpaceKey(spaceKey, target.publicKey), history)
       return parseJsonOrThrow(
         await call(`/v1/spaces/${encodeURIComponent(spaceId)}/invites`, {
           method: 'POST',
@@ -150,17 +168,38 @@ export function createSpacesClient({ server, token, fetch = globalThis.fetch }) 
         ),
       )
     },
-    async rotateSpaceKey(spaceId, members) {
+    async keyContext(spaceId, wrapped, privateKey) {
+      const key = await unwrapSpaceKey(wrapped, privateKey)
+      const { history } = JSON.parse(wrapped)
+      const client = createSpaceSyncClient({ server, token, spaceId, fetch })
+      return { key, history, previousKeys: await previousSpaceKeys(client, key, history) }
+    },
+    async rotateSpaceKey(spaceId, members, previous, expectedVersion) {
       const newSpaceKey = generateKeyBytes()
+      let history
+      if (previous) {
+        const client = createSpaceSyncClient({ server, token, spaceId, fetch })
+        const chain = [previous.key, ...previous.previousKeys].map((key) => Array.from(key))
+        const sealed = await encryptBlob(
+          newSpaceKey,
+          HISTORY,
+          new TextEncoder().encode(JSON.stringify(chain)),
+        )
+        await client.putBlob(sealed.sha256, sealed.bytes)
+        history = sealed.sha256
+      }
       const keys = {}
       for (const member of members) {
         if (!member.publicKey) continue
-        keys[member.accountId] = await wrapSpaceKey(newSpaceKey, member.publicKey)
+        keys[member.accountId] = withHistory(
+          await wrapSpaceKey(newSpaceKey, member.publicKey),
+          history,
+        )
       }
       const res = await parseJsonOrThrow(
         await call(`/v1/spaces/${encodeURIComponent(spaceId)}/rotate-key`, {
           method: 'POST',
-          body: { keys },
+          body: { keys, expectedVersion },
         }),
       )
       return { keyVersion: res.keyVersion, spaceKey: newSpaceKey }

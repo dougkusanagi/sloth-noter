@@ -6368,6 +6368,19 @@ button.property-type-icon:hover {
   font-size: 0.9rem;
 }
 
+.space-move-dialog label {
+  display: grid;
+  gap: 6px;
+}
+.space-move-dialog select,
+.shared-notes .button {
+  max-width: 100%;
+}
+.shared-notes .button,
+.shared-notes article {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .spaces-input:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

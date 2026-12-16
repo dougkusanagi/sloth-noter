@@ -180,7 +180,39 @@ export async function routeSpaces({
     for (const [accId, wrapped] of Object.entries(body.keys)) {
       if (!ID.test(accId) || !validWrapped(wrapped)) return fail(400, 'bad_request')
     }
-    const keyVersion = await spaces.rotateSpaceKey(spaceId, body.keys)
+    const store = spaceStoreFor?.(spaceId)
+    if (store) {
+      let cursor = 0
+      for (;;) {
+        const page = await store.changes(cursor, 100)
+        if (page.changes.some((change) => !change.deleted)) {
+          // An older app can discard the only keys that decrypt existing notes.
+          const detail = await spaces.getSpace(spaceId, accountId)
+          const histories = detail.members.map(({ accountId: id }) => {
+            try {
+              return JSON.parse(body.keys[id] ?? 'null')?.history
+            } catch {
+              return null
+            }
+          })
+          const history = histories[0]
+          if (
+            !/^[0-9a-f]{64}$/.test(history) ||
+            !histories.every((hash) => hash === history) ||
+            !(await store.getBlob(history))
+          )
+            return fail(409, 'space_key_history_required')
+          break
+        }
+        if (!page.hasMore) break
+        cursor = page.last
+      }
+    }
+    const expected = body.expectedVersion
+    if (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 1))
+      return fail(400, 'bad_request')
+    const keyVersion = await spaces.rotateSpaceKey(spaceId, body.keys, expected)
+    if (!keyVersion) return fail(409, 'space_key_changed')
     return json(200, { keyVersion })
   }
 
@@ -480,25 +512,28 @@ export function d1Spaces(db) {
         .run()
       return Boolean(result.meta.changes)
     },
-    async rotateSpaceKey(spaceId, wrappedKeysByAccountId) {
-      const statements = [
-        db.prepare('UPDATE spaces SET key_version = key_version + 1 WHERE id = ?').bind(spaceId),
-      ]
+    async rotateSpaceKey(spaceId, wrappedKeysByAccountId, expected) {
+      const statements = []
       for (const [accId, wrapped] of Object.entries(wrappedKeysByAccountId)) {
         statements.push(
           db
             .prepare(
-              'UPDATE space_members SET wrapped_space_key = ? WHERE space_id = ? AND account_id = ?',
+              `UPDATE space_members SET wrapped_space_key = ? WHERE space_id = ? AND account_id = ?
+               AND EXISTS (SELECT 1 FROM spaces WHERE id = ? AND (? IS NULL OR key_version = ?))`,
             )
-            .bind(wrapped, spaceId, accId),
+            .bind(wrapped, spaceId, accId, spaceId, expected ?? null, expected ?? null),
         )
       }
-      await db.batch(statements)
-      const row = await db
-        .prepare('SELECT key_version FROM spaces WHERE id = ?')
-        .bind(spaceId)
-        .first()
-      return row?.key_version ?? 1
+      statements.push(
+        db
+          .prepare(
+            `UPDATE spaces SET key_version = key_version + 1
+           WHERE id = ? AND (? IS NULL OR key_version = ?) RETURNING key_version`,
+          )
+          .bind(spaceId, expected ?? null, expected ?? null),
+      )
+      const results = await db.batch(statements)
+      return results.at(-1).results[0]?.key_version ?? null
     },
   }
 }
@@ -664,9 +699,9 @@ export function memorySpaces(directory) {
       spaceMembers.delete(memberAccountId)
       return true
     },
-    async rotateSpaceKey(spaceId, wrappedKeysByAccountId) {
+    async rotateSpaceKey(spaceId, wrappedKeysByAccountId, expected) {
       const space = spaces.get(spaceId)
-      if (!space) return 1
+      if (!space || (expected !== undefined && space.keyVersion !== expected)) return null
       space.keyVersion += 1
       const spaceMembers = members.get(spaceId)
       for (const [accId, wrapped] of Object.entries(wrappedKeysByAccountId)) {
