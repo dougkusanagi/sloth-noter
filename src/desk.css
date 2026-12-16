@@ -8,9 +8,6 @@
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   box-shadow: none;
 }
-.note-list-row .note-item[aria-current]::before {
-  display: none;
-}
 .note-list-row .note-item[aria-current] .note-title {
   color: var(--accent-ink);
 }

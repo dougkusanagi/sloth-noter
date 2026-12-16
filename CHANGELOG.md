@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.99.0] — 2026-12-16
+
+No desktop, confira a prévia de resumos, tabelas e listas, insira abas dentro das notas e configure modelos de IA local. Veja os [detalhes da versão](changelog/0.99.0.md).
+
 ## [0.98.2] — 2026-12-15
 
 Definimos proporção quadrada (`1:1`) com preenchimento completo para os logos colocados antes do título H1 na barra lateral recolhida, na lista de notas, nas abas e no título. Veja os [detalhes da versão](changelog/0.98.2.md).

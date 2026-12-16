@@ -1,6 +1,8 @@
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
+import { AiPreview } from './components/ai-preview.jsx'
+import { TestUpdateButton } from './components/app-updates.jsx'
 import { useAppUpdates, UpdateButton } from './components/app-updates.jsx'
 import { changelogDocument, changelogTarget } from './components/changelog-panel.jsx'
 import { pasteGesture } from './paste-intent.js'
@@ -110,6 +112,7 @@ import { NoteHeader } from './components/note-header.jsx'
 import { NoteTitleThumb } from './components/note-media.jsx'
 import { noteTitleImage, setNoteIcon } from './note-icon.js'
 import { Archive, Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
+import { applyAiProposal, createAiProposal, summaryTarget, listAt } from './local-ai-session.js'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
 import { useImageImport } from './hooks/use-image-import.js'
@@ -2205,6 +2208,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }, [menuOpen])
   useEffect(() => {
     const onKey = (event) => {
+      if (event.target.closest?.('.ai-preview')) return
       if (conflict) {
         if (event.key === 'Escape') closeConflict()
         return
@@ -2311,6 +2315,77 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     replaceActiveBody(body)
     if (visualRef.current) foldArchive(visualRef.current)
     toast(t('tasks.archived', { count }))
+  }
+
+  const [aiRequest, setAiRequest] = useState(null)
+  const generatedSummaries = useRef(new Map())
+  useEffect(() => {
+    if (
+      aiRequest &&
+      (active?.id !== aiRequest.noteId ||
+        active.body !== aiRequest.baseBody ||
+        mode !== aiRequest.mode ||
+        releaseDoc)
+    ) {
+      setAiRequest(null)
+      toast(t('ai.stale'))
+    }
+  }, [active?.id, active?.body, mode, releaseDoc, aiRequest])
+  function runDesktopLocalAi(action, range) {
+    if (
+      !active ||
+      releaseDoc ||
+      aiRequest ||
+      blocked ||
+      switching ||
+      !['visual', 'source'].includes(mode)
+    )
+      return
+    const baseBody = active.body
+    let { from, to } = range ?? insertionPoint()
+    let source,
+      suffix = '',
+      prefix = ''
+    if (action === 'summarize') {
+      action = 'summarize-line'
+      const target = summaryTarget(baseBody, generatedSummaries.current.get(active.id))
+      if (!target) return toast(t('ai.empty'))
+      ;({ from, to, source, suffix } = target)
+    } else if (action === 'reorder-list') {
+      const list = listAt(baseBody, from, to)
+      if (!list || list.children.length < 2) return toast(t('ai.needList'))
+      from = list.position.start.offset
+      to = list.position.end.offset
+    } else {
+      if (from === to || from <= noteTitleEnd(baseBody) || !baseBody.slice(from, to).trim())
+        return toast(t('ai.select'))
+      if (baseBody[from - 1] !== '\n') prefix = '\n\n'
+      if (to < baseBody.length && baseBody[to] !== '\n') suffix = '\n\n'
+    }
+    const proposal = createAiProposal({ noteId: active.id, from, to, baseBody })
+    setAiRequest({
+      ...proposal,
+      mode,
+      action,
+      source: source ?? proposal.originalText,
+      suffix,
+      prefix,
+    })
+  }
+  function acceptAi(text) {
+    const { noteId, action, prefix, suffix } = aiRequest
+    const latest = current.current
+    const applied = applyAiProposal(
+      { ...aiRequest, suggestion: prefix + text + suffix },
+      {
+        currentNoteId: latest.activeId,
+        currentBody: latest.notes.find((n) => n.id === latest.activeId)?.body ?? '',
+      },
+    )
+    setAiRequest(null)
+    if (!applied.ok || mode !== aiRequest.mode || releaseDoc) return toast(t('ai.stale'))
+    if (action === 'summarize-line') generatedSummaries.current.set(noteId, text)
+    replaceActiveBody(applied.body)
   }
 
   function foldSections(collapse) {
@@ -2462,6 +2537,9 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       runMenu(() => updatePrefs({ language: prefs.language === 'en' ? 'pt-BR' : 'en' })),
     shortcuts: () => runMenu(() => setShortcutsOpen(true), false),
     archiveTasks: () => active && runMenu(archiveTasks, false),
+    aiSummarize: () => active && runMenu(() => runDesktopLocalAi('summarize'), false),
+    aiToTable: () => active && runMenu(() => runDesktopLocalAi('to-table'), false),
+    aiReorderList: () => active && runMenu(() => runDesktopLocalAi('reorder-list'), false),
     foldAll: () => active && runMenu(() => foldSections(true), false),
     unfoldAll: () => active && runMenu(() => foldSections(false), false),
     welcome: () =>
@@ -2635,6 +2713,9 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           addImages(others, insertionPoint(event))
       }}
     >
+      {aiRequest && (
+        <AiPreview request={aiRequest} onClose={() => setAiRequest(null)} onApply={acceptAi} />
+      )}
       <header className="app-header" data-tauri-drag-region inert={switching ? true : undefined}>
         {persistence.invoke && <div className="window-drag-handle" data-tauri-drag-region />}
         {persistence.invoke && mac && <WindowControls mac />}
@@ -2699,6 +2780,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         />
         {tabStrip}
         <div className="window-drag-space" data-tauri-drag-region />
+        {prefs.showTestUpdate === true && <TestUpdateButton />}
         <UpdateButton {...appUpdates} />
         <DisplayMenu
           prefs={prefs}
@@ -3355,6 +3437,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       readOnly={mode === 'reading'}
                       body={active.body}
                       onChange={updateBody}
+                      onTransform={runDesktopLocalAi}
                       onTemplateMode={(next) => {
                         if (next === 'board') markTaskNote()
                         changeMode(next)

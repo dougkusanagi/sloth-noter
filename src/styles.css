@@ -336,6 +336,7 @@ textarea:focus-visible {
 .format-toolbar.below {
   transform: translate(-50%, 0);
 }
+.format-toolbar .document-color-menu > summary,
 .format-toolbar button {
   flex: none;
   display: grid;
@@ -353,10 +354,12 @@ textarea:focus-visible {
     background 0.1s var(--ease),
     transform var(--fast) var(--ease);
 }
+.document-color-menu > summary:is(:hover,:focus-visible),
 .format-toolbar button:hover,
 .format-toolbar button:focus-visible {
   background: var(--hover);
 }
+.document-color-menu > summary:active,
 .format-toolbar button:active {
   transform: scale(0.92);
 }
@@ -3031,10 +3034,6 @@ body.cm-section-dragging * {
 .document-color-menu {
   position: relative;
 }
-.document-color-menu summary {
-  cursor: pointer;
-  padding: 8px 10px;
-}
 /* The colors item of a popup menu looks like the other items, with its own chevron. */
 .editor-color-submenu summary {
   display: flex;
@@ -3227,8 +3226,6 @@ body.cm-section-dragging * {
 }
 .document-color-menu summary {
   list-style: none;
-  border-radius: 4px;
-  font: 16px var(--ui);
 }
 .document-color-menu summary::-webkit-details-marker {
   display: none;

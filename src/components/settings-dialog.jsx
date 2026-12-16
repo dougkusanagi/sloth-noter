@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
+  Sparkles,
   Monitor,
   Sun,
   Moon,
@@ -23,6 +24,12 @@ import { Modal, ShortcutList } from './dialogs.jsx'
 import { FontSlider, RangeSlider, Segmented, Switch } from './controls.jsx'
 import { EditorToggleSettings } from './settings-sections.jsx'
 import { CONTENT_WIDTH, FONT_SIZE, contentWidth } from '../storage.js'
+import {
+  localUrl,
+  localRequest,
+  LOCAL_AI_ENDPOINT_KEY,
+  LOCAL_AI_MODEL_KEY,
+} from '../local-ai-session.js'
 import { LANGUAGES, t } from '../i18n.js'
 
 const THEMES = [
@@ -34,6 +41,7 @@ const THEMES = [
 const SECTIONS = [
   ['appearance', Palette],
   ['editor', Type],
+  ['ai', Sparkles],
   ['data', Database],
   ['sync', RefreshCw],
   ['spaces', Users],
@@ -93,6 +101,86 @@ export function SettingsDialog({
   onClose,
 }) {
   const [section, setSection] = useState(initialSection)
+  const pending = useRef(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  const [models, setModels] = useState([])
+  const [status, setStatus] = useState('')
+  const [localAiEndpoint, setLocalAiEndpoint] = useState(() =>
+    typeof localStorage !== 'undefined' ? (localStorage.getItem(LOCAL_AI_ENDPOINT_KEY) ?? '') : '',
+  )
+  const [localAiModel, setLocalAiModel] = useState(() =>
+    typeof localStorage !== 'undefined' ? (localStorage.getItem(LOCAL_AI_MODEL_KEY) ?? '') : '',
+  )
+  const saveLocalAiEndpoint = (value) => {
+    setModels([])
+    setStatus('')
+    setLocalAiEndpoint(value)
+    if (typeof localStorage === 'undefined') return
+    const trimmed = value.trim()
+    if (trimmed) localStorage.setItem(LOCAL_AI_ENDPOINT_KEY, trimmed)
+    else localStorage.removeItem(LOCAL_AI_ENDPOINT_KEY)
+  }
+  const saveLocalAiModel = (value) => {
+    setStatus('')
+    setLocalAiModel(value)
+    if (typeof localStorage === 'undefined') return
+    const trimmed = value.trim()
+    if (trimmed) localStorage.setItem(LOCAL_AI_MODEL_KEY, trimmed)
+    else localStorage.removeItem(LOCAL_AI_MODEL_KEY)
+  }
+  const busy = status === 'ai.testing' || status === 'ai.pulling'
+  async function pullModel() {
+    if (busy || !localAiModel.trim()) return
+    const controller = new AbortController()
+    pending.current = controller
+    setStatus('ai.pulling')
+    try {
+      const data = await localRequest('http://127.0.0.1:11434/api/pull', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: localAiModel.trim(), stream: false }),
+      })
+      if (data.status !== 'success') throw Error('download')
+      if (controller.signal.aborted) return
+      saveLocalAiEndpoint('http://127.0.0.1:11434/v1/chat/completions')
+      setStatus('ai.downloaded')
+    } catch {
+      setStatus(controller.signal.aborted ? '' : 'ai.pullFailed')
+    } finally {
+      pending.current = null
+    }
+  }
+  async function detectModels() {
+    if (busy) return
+    const controller = new AbortController()
+    pending.current = controller
+    setStatus('ai.testing')
+    setModels([])
+    const endpoints = localAiEndpoint.trim()
+      ? [localAiEndpoint.trim()]
+      : ['http://127.0.0.1:11434/v1/chat/completions', 'http://127.0.0.1:8080/v1/chat/completions']
+    for (const endpoint of endpoints) {
+      try {
+        const data = await localRequest(new URL('../models', localUrl(endpoint)), {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
+        })
+        const ids = data.data.map((item) => item.id).filter((id) => typeof id === 'string' && id)
+        if (controller.signal.aborted) return
+        if (!ids.length) continue
+        saveLocalAiEndpoint(endpoint)
+        setModels(ids)
+        if (!localAiModel.trim()) saveLocalAiModel(ids[0])
+        setStatus(
+          ids.includes(localAiModel.trim()) || !localAiModel.trim() ? 'ai.connected' : 'ai.missing',
+        )
+        return
+      } catch {
+        if (controller.signal.aborted) return
+      }
+    }
+    setStatus('ai.unreachable')
+  }
   return (
     <Modal
       label={t('menu.settings')}
@@ -141,6 +229,17 @@ export function SettingsDialog({
                   options={Object.entries(LANGUAGES).map(([id, text]) => ({ id, text }))}
                   value={prefs.language}
                   onChange={(language) => onChange({ language })}
+                />
+              </Row>
+              <Row
+                id="settings-test-update"
+                title={t('updates.showTest')}
+                hint={t('updates.testHint')}
+              >
+                <Switch
+                  id="settings-test-update"
+                  checked={prefs.showTestUpdate === true}
+                  onChange={(showTestUpdate) => onChange({ showTestUpdate })}
                 />
               </Row>
               <Row id="settings-tabs" title={t('settings.tabs')} hint={t('settings.tabsHint')}>
@@ -220,6 +319,86 @@ export function SettingsDialog({
                 <strong>{t('settings.sampleTitle')}</strong>
                 <p>{t('settings.sample')}</p>
               </div>
+            </>
+          )}
+          {section === 'ai' && (
+            <>
+              <Row
+                id="settings-local-ai-endpoint"
+                title={t('settings.localAiEndpoint')}
+                hint={t('settings.localAiEndpointHint')}
+              >
+                <input
+                  id="settings-local-ai-endpoint"
+                  className="setting-input"
+                  type="url"
+                  disabled={busy}
+                  value={localAiEndpoint}
+                  placeholder="http://127.0.0.1:11434/v1/chat/completions"
+                  onChange={(event) => saveLocalAiEndpoint(event.target.value)}
+                />
+              </Row>
+              <Row
+                id="settings-local-ai-model"
+                title={t('settings.localAiModel')}
+                hint={t('settings.localAiModelHint')}
+              >
+                <input
+                  id="settings-local-ai-model"
+                  className="setting-input"
+                  type="text"
+                  list="ai-models"
+                  disabled={busy}
+                  value={localAiModel}
+                  placeholder="lfm3-omni"
+                  onChange={(event) => saveLocalAiModel(event.target.value)}
+                />
+              </Row>
+              <datalist id="ai-models">
+                {models.map((id) => (
+                  <option key={id} value={id} />
+                ))}
+              </datalist>
+              <Row title={t('ai.detect')} hint={t('ai.detectHint')}>
+                <button className="button" aria-disabled={busy} onClick={detectModels}>
+                  {t('ai.check')}
+                </button>
+              </Row>
+              {(!localAiEndpoint.trim() ||
+                localAiEndpoint.trim() === 'http://127.0.0.1:11434/v1/chat/completions') && (
+                <Row title={t('ai.pull')} hint={t('ai.pullHint')}>
+                  {status === 'ai.pulling' ? (
+                    <button className="button" onClick={() => pending.current?.abort()}>
+                      {t('ai.cancel')}
+                    </button>
+                  ) : (
+                    <button
+                      className="button"
+                      disabled={busy || !localAiModel.trim()}
+                      onClick={pullModel}
+                    >
+                      {t('ai.download')}
+                    </button>
+                  )}
+                </Row>
+              )}
+              <p className="settings-note" role="status">
+                {status ? t(status) : !localAiEndpoint.trim() ? t('ai.rules') : null}
+              </p>
+              {!busy && models.length > 0 && (
+                <div className="ai-models">
+                  {models.map((id) => (
+                    <button
+                      className="button"
+                      key={id}
+                      aria-pressed={localAiModel === id}
+                      onClick={() => saveLocalAiModel(id)}
+                    >
+                      {id}
+                    </button>
+                  ))}
+                </div>
+              )}
             </>
           )}
           {section === 'data' && (
