@@ -1,3 +1,4 @@
+import { aiEnabled } from './ai-availability.js'
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
@@ -2339,6 +2340,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     }
   }, [active?.id, active?.body, mode, releaseDoc, aiRequest])
   function runDesktopLocalAi(action, range) {
+    if (!aiEnabled) return
     if (
       !active ||
       releaseDoc ||
@@ -3486,7 +3488,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       readOnly={mode === 'reading'}
                       body={active.body}
                       onChange={updateBody}
-                      onTransform={runDesktopLocalAi}
+                      onTransform={aiEnabled ? runDesktopLocalAi : undefined}
                       onTemplateMode={(next) => {
                         if (next === 'board') markTaskNote()
                         changeMode(next)

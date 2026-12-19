@@ -1,3 +1,4 @@
+import { aiEnabled } from '../ai-availability.js'
 import { useState, useRef, useEffect } from 'react'
 import {
   Sparkles,
@@ -41,7 +42,7 @@ const THEMES = [
 const SECTIONS = [
   ['appearance', Palette],
   ['editor', Type],
-  ['ai', Sparkles],
+  ...(aiEnabled ? [['ai', Sparkles]] : []),
   ['data', Database],
   ['sync', RefreshCw],
   ['spaces', Users],
@@ -321,7 +322,7 @@ export function SettingsDialog({
               </div>
             </>
           )}
-          {section === 'ai' && (
+          {aiEnabled && section === 'ai' && (
             <>
               <Row
                 id="settings-local-ai-endpoint"

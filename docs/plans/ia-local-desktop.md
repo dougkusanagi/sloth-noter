@@ -1,4 +1,27 @@
-# IA local no desktop
+# IA local no desktop e no Android
+
+## Retomada em 18/12/2026
+
+As ações ficam desligadas na distribuição. O protótipo anterior serve para reproduzir falhas em testes. Reimplementar cada ação isoladamente, sem reativar o conjunto antigo. A ordem proposta considera frequência provável de uso e risco de modificar a nota. Ainda não há métricas de uso.
+
+### Diagnóstico por código
+
+- Desktop — o motor incorporado depende da opção de compilação local-ai e do arquivo do modelo. Uma API configurada tem precedência. Sem os dois, o resumo usa a primeira frase e a tabela tenta separar campos por regras. A lista não passa pelo modelo incorporado. Complexidade exige servidor. Conferir src/local-ai-session.js e src-tauri/src/local_ai.rs.
+- Android — OnDeviceAiManager.kt configura inglês para resumo e revisão. A consulta de disponibilidade considera apenas o resumidor e inclui a situação em que o recurso ainda precisa ser baixado. A revisão pode aparecer sem estar pronta. Validar suporte real a português por ação e dispositivo antes de oferecer o recurso.
+- Não há diagnóstico do aparelho do usuário. Faltam sistema, modelo, versão, erro e estado de instalação. Reproduzir com notas fictícias, sem registrar texto pessoal. Distinguir indisponibilidade, idioma, download, demora, resposta inválida e falha de conexão.
+
+### Ordem proposta para produção
+
+1. **Resumo em português.** Começar no desktop com uma nota longa de teste, uma curta e outra com nomes, valores e datas. Comparar com o original, rejeitar fatos inventados e avisar quando não houver modelo. Conferir Android separadamente.
+2. **Revisão ortográfica.** Mostrar diferenças por trecho. Preservar nomes, links, código e sentido. Só oferecer em idiomas comprovados.
+3. **Tabela a partir da seleção.** Conferir todas as células contra o original, inclusive vazios, vírgulas decimais e barras verticais.
+4. **Ordenação de listas.** Aceitar apenas permutações dos itens originais com subtarefas e estados intactos. Separar ordenação por regras da avaliação por modelo.
+
+Para cada ação, testar em Windows e Linux e em Android compatível e incompatível quando aplicável. Exigir prévia, cancelamento, rejeição de resultado desatualizado, confirmação e desfazer. Simular ausência de rede, falha e resposta incompleta. Verificar que nenhum texto sai do dispositivo sem autorização. Só publicar após revisão dos resultados e autorização. Observar uma versão isolada, corrigir regressões ou retirar a ação antes de avançar. Não habilitar as demais junto com a primeira.
+
+**Próximo passo** — comparar o resumo com referências em português, medir tempo e memória em aparelhos reais e decidir qual motor atende ao primeiro piloto.
+
+## Histórico do protótipo anterior
 
 ## Objetivo
 

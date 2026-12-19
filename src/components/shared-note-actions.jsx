@@ -1,9 +1,10 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
 import { Markdown } from '../markdown.jsx'
 
-function sharedError(error) {
+export function sharedError(error) {
   switch (error?.code) {
     case 'missing_image':
     case 'shared_note_exists':
@@ -130,15 +131,14 @@ export function SharedNotes({ sync, spaceId }) {
   const [error, setError] = useState('')
   const pending = useRef(false)
 
-  async function load(id) {
+  async function load() {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     setError('')
     setNote(null)
     try {
-      if (id) setNote(await sync.readSharedNote(spaceId, id))
-      else setNotes(await sync.listSharedNotes(spaceId))
+      setNotes(await sync.listSharedNotes(spaceId))
     } catch (cause) {
       setError(sharedError(cause))
     } finally {
@@ -150,7 +150,7 @@ export function SharedNotes({ sync, spaceId }) {
   return (
     <div className="spaces-subsection shared-notes">
       <h5 className="spaces-subsection-title">{t('spaces.sharedNotes')}</h5>
-      <button type="button" className="button" disabled={busy} onClick={() => load()}>
+      <button type="button" className="button" disabled={busy} onClick={load}>
         {t(notes === null ? 'spaces.showNotes' : 'spaces.refresh')}
       </button>
       {busy && <p role="status">{t('spaces.loadingNotes')}</p>}
@@ -160,7 +160,12 @@ export function SharedNotes({ sync, spaceId }) {
         <ul className="spaces-list">
           {notes.map(({ id, name }) => (
             <li key={id}>
-              <button type="button" className="button" disabled={busy} onClick={() => load(id)}>
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() => setNote({ id, name })}
+              >
                 {displayName(name)}
               </button>
             </li>
@@ -168,13 +173,60 @@ export function SharedNotes({ sync, spaceId }) {
         </ul>
       )}
       {note && (
-        <section aria-label={displayName(note.name)}>
-          <button type="button" className="button" onClick={() => setNote(null)}>
-            {t('spaces.closeNote')}
-          </button>
-          <Markdown text={note.body} />
-        </section>
+        <SharedNoteDialog
+          title={displayName(note.name)}
+          load={() => sync.readSharedNote(spaceId, note.id)}
+          onClose={() => setNote(null)}
+        />
       )}
     </div>
+  )
+}
+
+export function SharedNoteDialog({ title, load, onClose }) {
+  const dialog = useRef(null)
+  const loadAtOpen = useRef(load)
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    let active = true
+    loadAtOpen.current().then(
+      (note) => {
+        if (active) setResult({ note })
+      },
+      (cause) => {
+        if (active) setResult({ error: sharedError(cause) })
+      },
+    )
+    return () => {
+      active = false
+      element.close()
+    }
+  }, [])
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className="shared-sidebar-reader"
+      aria-label={title}
+      aria-modal="true"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+    >
+      <header>
+        <h2>{t('spaces.sharedNotes')}</h2>
+        <button type="button" className="button" onClick={onClose}>
+          {t('spaces.closeNote')}
+        </button>
+      </header>
+      <div className="shared-reading-area" tabIndex={0}>
+        {!result && <p role="status">{t('spaces.loadingNotes')}</p>}
+        {result?.error && <p role="alert">{result.error}</p>}
+        {result?.note && <Markdown text={result.note.body} />}
+      </div>
+    </dialog>,
+    document.body,
   )
 }

@@ -6,6 +6,7 @@ mod clipboard;
 mod errors;
 mod history;
 mod images;
+#[cfg(all(test, feature = "local-ai"))]
 mod local_ai;
 mod migration;
 mod secrets;
@@ -808,10 +809,7 @@ pub fn run() {
             vault_read_aux,
             vault_write_aux,
             take_opened_files,
-            reveal_path,
-            local_ai::local_ai_status,
-            local_ai::local_ai_download_model,
-            local_ai::local_ai_generate
+            reveal_path
         ])
         .run(tauri::generate_context!())
         .expect("Sloth Note could not start");

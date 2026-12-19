@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { ChevronRight, Folder, RefreshCw } from 'lucide-react'
 import { t } from '../i18n.js'
-import { Markdown } from '../markdown.jsx'
+import { SharedNoteDialog, sharedError } from './shared-note-actions.jsx'
 import { displayName } from '../note-title.js'
 
 function SpaceFolder({ space, sync, initiallyOpen }) {
   const [open, setOpen] = useState(initiallyOpen)
+  const [attempt, retry] = useState(0)
   const [notes, setNotes] = useState(null)
   const [selected, setSelected] = useState(null)
   const syncRef = useRef(sync)
@@ -20,14 +20,14 @@ function SpaceFolder({ space, sync, initiallyOpen }) {
       (items) => {
         if (active) setNotes({ items })
       },
-      () => {
-        if (active) setNotes({ error: true })
+      (cause) => {
+        if (active) setNotes({ error: sharedError(cause) })
       },
     )
     return () => {
       active = false
     }
-  }, [open, space.id])
+  }, [open, space.id, attempt])
 
   return (
     <details
@@ -43,9 +43,16 @@ function SpaceFolder({ space, sync, initiallyOpen }) {
       {open && (
         <>
           {!notes && <p role="status">{t('spaces.loadingNotes')}</p>}
-          {notes?.error && <p role="alert">{t('spaces.sidebarLoadError')}</p>}
+          {notes?.error && (
+            <div className="shared-load-error">
+              <p role="alert">{notes.error}</p>
+              <button type="button" className="button" onClick={() => retry((n) => n + 1)}>
+                {t('recovery.retry')}
+              </button>
+            </div>
+          )}
           {notes?.items?.length === 0 && <p>{t('spaces.noNotes')}</p>}
-          {notes?.items.map((note) => (
+          {notes?.items?.map((note) => (
             <div className="note-list-row" key={note.id}>
               <button
                 type="button"
@@ -67,52 +74,6 @@ function SpaceFolder({ space, sync, initiallyOpen }) {
         </>
       )}
     </details>
-  )
-}
-
-function SharedNoteDialog({ title, load, onClose }) {
-  const dialog = useRef(null)
-  const loadAtOpen = useRef(load)
-  const [result, setResult] = useState(null)
-  useEffect(() => {
-    const element = dialog.current
-    element.showModal()
-    let active = true
-    loadAtOpen.current().then(
-      (note) => {
-        if (active) setResult({ note })
-      },
-      () => {
-        if (active) setResult({ error: true })
-      },
-    )
-    return () => {
-      active = false
-      element.close()
-    }
-  }, [])
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="ai-preview shared-sidebar-reader"
-      aria-label={title}
-      aria-modal="true"
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      <h2>{title}</h2>
-      {!result && <p role="status">{t('spaces.loadingNotes')}</p>}
-      {result?.error && <p role="alert">{t('spaces.sidebarLoadError')}</p>}
-      {result?.note && <Markdown text={result.note.body} />}
-      <footer>
-        <button type="button" className="button" onClick={onClose}>
-          {t('spaces.closeNote')}
-        </button>
-      </footer>
-    </dialog>,
-    document.body,
   )
 }
 

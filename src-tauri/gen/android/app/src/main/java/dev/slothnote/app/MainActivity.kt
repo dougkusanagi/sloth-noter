@@ -158,13 +158,6 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     activeInstance = java.lang.ref.WeakReference(this)
-    onDeviceAi = OnDeviceAiManager(applicationContext).also { manager ->
-      manager.refreshAvailability { state ->
-        runOnUiThread {
-          webView?.evaluateJavascript("window.__slothAiStateChanged?.('$state')", null)
-        }
-      }
-    }
     if (savedInstanceState == null) readAction(intent)
     File(cacheDir, "shared").listFiles()?.forEach { it.delete() }
     // Enabled until the web layer reports otherwise, and disabled at the root so Android can

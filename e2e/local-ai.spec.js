@@ -5,6 +5,9 @@ const source = (page) => page.getByRole('textbox', { name: 'Editor Markdown em t
 const body =
   '# Feira\n\nBananas: 12\nMaçãs: 6\n\n- Levar sacolas\n  - Separar bolsas\n- Comprar frutas #urgente'
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__slothAiPrototype = true
+  })
   await page.goto('/')
   await mode(page, 'Código')
   await source(page).fill(body)

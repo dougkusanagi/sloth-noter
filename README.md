@@ -13,12 +13,7 @@ Um bloco de notas com Markdown para escrever, organizar ideias e fechar a janela
 - **Mesa de trabalho:** acesse pelo menu principal para alternar entre Espaços, Blocos, Ideias, Estudo e Linha do tempo.
 - **Biblioteca e organização:** seleção múltipla de notas com `Ctrl`/`Cmd` ou `Shift` para mover para a lixeira ou arrastar em lote para pastas; clique único abre em pré-visualização mantendo a posição na lista; menu de contexto com **Mostrar nos arquivos**; lixeira imediata com notificação **Desfazer**; botão rápido para limpar a busca.
 - **Abas na nota e cores em CSS:** use **[+] → Layout → Abas** ou digite `/` e busque `aba`. Clique nos títulos para alternar entre painéis. Em **Editar abas**, altere os nomes e os textos no Markdown e clique fora do bloco para voltar à prévia. As cores em blocos CSS (`#hex`, `rgb`/`rgba`, `hsl`/`hsla`) mostram preview clicável com seletor e conversão.
-- **IA local (desktop e Android):**
-  - **Desktop:** use **Gerar resumo** perto da descrição, **Converter em tabela** na seleção de texto e **Reordenar lista por prioridade** no menu da lista. Na paleta (Ctrl+Shift+P), selecione texto para criar uma tabela ou posicione o cursor na lista para ordená-la. Revise a prévia antes de aplicar. Ctrl+Z desfaz a alteração.
-  - **Configurações → Inteligência artificial:** clique em **Testar e listar modelos** para procurar Ollama (porta 11434) ou llama.cpp (8080). Também é possível informar um endereço local compatível com OpenAI, como `http://127.0.0.1:11434/v1/chat/completions`. O servidor deve permitir a origem do aplicativo. Com o Ollama em execução, informe um nome de modelo e clique em **Baixar modelo** para baixá-lo pela internet. Use um servidor e um modelo de confiança, pois o servidor recebe o texto e controla como ele é processado.
-  - **Sem IA:** deixe o endereço vazio para extrair a primeira frase, separar campos de tabelas e ordenar listas por regras. A prioridade considera #urgente, #prioridade, #segurança e #bug. Se um modelo falhar, escolha se deseja tentar novamente ou usar as regras.
-  - **Atualização de teste:** em **Configurações → Aparência**, ative o botão para simular o download e depois a instalação. A simulação não executa o atualizador.
-  - **Android:** em aparelhos com **Gemini Nano / AICore**, ative **IA no dispositivo** em **Configurações** para resumir ou revisar notas localmente pelo menu da nota.
+- **IA pausada no desktop e no Android.** As ações e os ajustes estão indisponíveis. As preferências foram preservadas. Consulte o [plano de retomada](docs/plans/ia-local-desktop.md).
 - **Notas conectadas:** abas, links `[[Nota]]`, referências a títulos e lista de notas que apontam para o documento atual.
 - **Busca onde precisar:** encontre notas pelo nome, pesquise no conteúdo de todas elas com trechos destacados ou busque e substitua dentro de uma nota.
 - **Listas e tarefas:** sublistas, caixa de seleção durante a edição da tarefa, reordenação pelo teclado com dica na tarefa ativa, cinco status de tarefa (`[ ]`, `[/]`, `[>]`, `[x]`, `[-]`), arquivamento de concluídas na própria nota (`## Arquivo`), busca por data de conclusão na biblioteca, visão de tarefas na biblioteca e controles para concluir as tarefas de uma seção.
@@ -48,6 +43,8 @@ No Linux, se a interface for interrompida, uma janela do sistema permite **Reabr
 3. Para trabalhar com arquivos `.md` em uma pasta sua, abra **Configurações → Dados** e escolha a pasta de notas.
 
 No desktop, você também pode associar `.md`, `.markdown` e `.txt` ao Sloth Note e abri-los pelo sistema. Arquivos abertos pelo sistema ou soltados na janela são editados no próprio local, mesmo fora da pasta de notas. Para que os arquivos de uma pasta sejam notas do app, escolha-a em **Configurações → Dados**. Solte um arquivo sobre o texto e o app pergunta se você quer editar o original ou importar uma cópia.
+
+[Compare os protótipos de documentação](docs/documentacao.html) abrindo o HTML localmente.
 
 Abra **Docs** na biblioteca para ler a documentação e os exemplos. Você pode recolher a pasta. A opção **Documentação** no menu abre a página Bem-vindo.
 
@@ -128,7 +125,7 @@ A paleta de comandos (`Ctrl+Shift+P`, ou `⌘+Shift+P` no Mac) permite alternar 
 
 ## Sincronização (em testes)
 
-No desktop, abra **Ações da nota → Mover para um espaço** e escolha um espaço em que você é Dono ou Editor. O app envia o texto e as imagens antes de colocar a nota pessoal na lixeira. No desktop, abra o espaço na seção **Espaços compartilhados** da barra lateral para ler as notas. Os membros também podem abrir as notas em **Espaços → Gerenciar → Mostrar notas**. No desktop, **Espaços** fica em Configurações. No Android, fica em **Configurações → Conta e sincronização**.
+No desktop, abra **Ações da nota → Mover para um espaço** e escolha um espaço em que você é Dono ou Editor. O app envia o texto e as imagens antes de colocar a nota pessoal na lixeira. No desktop, abra o espaço na seção **Espaços compartilhados** da barra lateral para ler as notas. Os membros também podem abrir as notas em **Espaços → Gerenciar → Mostrar notas**. O leitor mantém **Fechar nota** no topo. Se a pasta falhar, use **Tentar novamente** na barra lateral. No desktop, **Espaços** fica em Configurações. No Android, fica em **Configurações → Conta e sincronização**.
 
 No app desktop e no Android, **Configurações › Conta e sincronização** pede só uma conta: nome, e-mail,
 senha e o código de convite, no primeiro aparelho; nos outros, basta **Entrar** com e-mail e senha

@@ -178,6 +178,13 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   const sidebar = desktop.getByRole('region', { name: 'Espaços compartilhados' })
   const sharedNote = sidebar.getByRole('button', { name: 'Lista de materiais', exact: true })
   await expect(sharedNote).toBeVisible()
+  const folder = sidebar.locator('summary')
+  await folder.click()
+  await desktop.route(SERVER + '/**', route => route.abort(), { times: 1 })
+  await folder.click()
+  await expect(sidebar.getByRole('alert')).toBeVisible()
+  await sidebar.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(sharedNote).toBeVisible()
   if (process.env.SLOTH_SIDEBAR_CAPTURE) {
     await sidebar.scrollIntoViewIfNeeded()
     await desktop.screenshot({ path: process.env.TEMP + '/sloth-sidebar-after-1280.png' })

@@ -1,3 +1,4 @@
+import { aiEnabled } from '../ai-availability.js'
 import { CoverPicker } from '../components/cover-picker.jsx'
 import { NoteCoverBanner } from '../components/note-cover-banner.jsx'
 import { NoteCoverBackdrop, NoteTitleThumb } from '../components/note-media.jsx'
@@ -792,8 +793,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       pendingBusy.current = false
     }
   }
-  const [onDeviceAiState, setOnDeviceAiState] = useState(() => getOnDeviceAiState())
+  const [onDeviceAiState, setOnDeviceAiState] = useState(() =>
+    aiEnabled ? getOnDeviceAiState() : 'unavailable',
+  )
   useEffect(() => {
+    if (!aiEnabled) return
     window.__slothAiStateChanged = (state) => {
       setOnDeviceAiState(state === 'available' ? 'available' : 'unavailable')
     }
