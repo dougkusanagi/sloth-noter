@@ -102,7 +102,7 @@ O APK procura novas versões ao abrir e a cada 30 minutos em uso. Quando há uma
 
 O botão **Menu**, no canto inferior direito, abre o menu lateral nas telas do app. No cabeçalho da nota, o lápis inicia a edição e o check encerra a edição.
 
-Com o SDK Android, NDK e Rust configurados conforme os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/), execute `bun run android:build` para gerar um APK release compacto ARM64 instalável (Android 7 ou superior), copiado automaticamente para `~/Downloads`. Para publicação híbrida (desktop + Android), use `bun run release:local`.
+Com o SDK Android, NDK e Rust configurados conforme os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/), execute `bun run android:build` para gerar o APK de release ARM64 (Android 7 ou superior), assinado pela chave do projeto e copiado também para `~/Downloads`. O APK fica em `src-tauri/gen/android/app/build/outputs/apk/`, com o nome `sloth-note-<versão>-android-arm64.apk`. Com `--debug`, a build usa a chave de depuração da máquina. A chave do projeto fica fora do repositório: veja [Assinatura do APK Android](docs/android-assinatura.md). Para publicação híbrida (desktop + Android), use `bun run release:local`.
 
 No Windows, use JDK 21 para o Gradle 8 (por exemplo, `winget install Microsoft.OpenJDK.21`). O comando detecta o SDK no local padrão e o JDK 21 da Microsoft, e usa uma cópia da biblioteca compilada quando o Windows não permite links simbólicos.
 
@@ -211,6 +211,7 @@ A pasta `site/` tem a página de apresentação e venda da sincronização. O wo
 - [Arquitetura](docs/architecture.md)
 - [Recursos, comportamento e atalhos](docs/RECURSOS.md)
 - [Desenvolvimento, testes e releases](docs/DESENVOLVIMENTO.md)
+- [Assinatura do APK Android](docs/android-assinatura.md)
 - [Prioridades e próxima etapa](docs/plans/prioridades.md)
 - [Roteiro do projeto](docs/ROADMAP.md)
 
