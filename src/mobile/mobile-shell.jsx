@@ -126,7 +126,6 @@ import { decodeQrNotePayload } from '../qr-bridge.js'
 import { SyncPanel } from '../components/sync-panel.jsx'
 import { SharedSidebar } from '../components/shared-sidebar.jsx'
 import { SharedNoteContent } from '../components/shared-note-actions.jsx'
-import { FileSymlink } from 'lucide-react'
 import { SpacesPanel } from '../components/spaces-panel.jsx'
 import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
@@ -2636,11 +2635,6 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           >
             {(note) => (
               <div className="mobile-reading-wrap">
-                <div className="shared-origin">
-                  <FileSymlink size={16} aria-hidden="true" />
-                  <span>{note.spaceName}</span>
-                  <small>{t('changelog.readOnly')}</small>
-                </div>
                 <Markdown
                   text={note.body}
                   onCopy={copy}

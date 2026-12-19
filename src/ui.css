@@ -7846,6 +7846,7 @@ button.property-type-icon:hover {
   overflow: auto;
 }
 .shared-origin {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -7865,13 +7866,88 @@ button.property-type-icon:hover {
   color: var(--folder-tone);
   padding: 4px 8px;
 }
-.shared-origin .button {
-  margin-inline-start: auto;
-}
+
 .shared-load-error .button {
   min-height: 44px;
 }
 .shared-load-error {
   padding: 8px;
   font: 13px/1.5 var(--ui);
+}
+
+.shared-origin small,
+.shared-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shared-origin small,
+.shared-origin small svg {
+  color: var(--ink);
+}
+.shared-origin small {
+  background: color-mix(in srgb, var(--accent) 14%, var(--paper));
+}
+.shared-access,
+.shared-compose {
+  margin: 0 16px 12px;
+  font: 14px/1.5 var(--ui);
+  color: var(--ink);
+}
+.shared-access {
+  padding: 12px 16px;
+  background: var(--well-bg);
+  border-radius: var(--radius-md);
+  max-height: 38vh;
+  overflow: auto;
+  flex: none;
+}
+.shared-access label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.shared-access select,
+.shared-compose textarea.shared-draft {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-md);
+  padding: 8px;
+}
+.shared-compose {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 230px;
+}
+.shared-compose textarea.shared-draft {
+  min-height: 160px;
+  flex: 1;
+  width: 100%;
+  resize: vertical;
+  font: 16px/1.6 monospace;
+  box-sizing: border-box;
+}
+.shared-compose p,
+.shared-access p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+[data-platform='mobile'] :is(.shared-origin, .shared-access, .shared-tools) :is(button, select) {
+  min-height: 44px;
+  min-width: 44px;
+}
+[data-platform='mobile'] .shared-origin {
+  margin-bottom: 8px;
+}
+[data-platform='mobile'] .shared-compose textarea.shared-draft {
+  min-height: clamp(200px, 50dvh, 640px);
 }

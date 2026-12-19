@@ -11,7 +11,12 @@ import {
   wrapSpaceKey,
 } from './sync/crypto.js'
 import { emptyState, runSync } from './sync/engine.js'
-import { listSharedNotes, publishSharedNote, readSharedNote } from './sync/shared-notes.js'
+import {
+  listSharedNotes,
+  publishSharedNote,
+  readSharedNote,
+  saveSharedNote,
+} from './sync/shared-notes.js'
 import { createSpaceSyncClient, createSpacesClient } from './sync/spaces.js'
 
 const labels = { conflict: 'Conflito', end: 'Fim', ours: 'Este', theirs: 'Outro' }
@@ -170,7 +175,33 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
     (await readSharedNote({ ...bobContext, id: moved.id })).body,
     /data:image\/png;base64,AQID/,
   )
-  await aliceSyncClient.putNote(moved.id, first.revision, {
+  const initialMembers = await aliceSpaces.getSpace(space.id)
+  const target = initialMembers.members.find((m) => m.role === 'editor').accountId
+  const edit = {
+    ...bobContext,
+    id: moved.id,
+    revision: first.revision,
+    space: await bobSpaces.getSpace(space.id),
+    body: moved.body + ' atualizado',
+  }
+  await assert.rejects(() => bobSpaces.restrict(space.id, moved.id, target, true), {
+    code: 'forbidden',
+  })
+  await aliceSpaces.restrict(space.id, moved.id, target, true)
+  assert.equal((await bobSpaces.getSpace(space.id)).readers.length, 1)
+  await assert.rejects(() => saveSharedNote(edit))
+  assert.equal((await aliceSyncClient.getNote(moved.id)).revision, first.revision)
+  await aliceSpaces.restrict(space.id, moved.id, target, false)
+  const saved = await saveSharedNote(edit)
+  const updated = await readSharedNote({
+    client: aliceSyncClient,
+    key: space.spaceKey,
+    id: moved.id,
+  })
+  assert.equal(updated.source, edit.body)
+  assert.match(updated.body, /AQID.*atualizado/)
+  await assert.rejects(() => saveSharedNote(edit), { code: 'conflict' })
+  await aliceSyncClient.putNote(moved.id, saved, {
     envelope: null,
     hash: '0'.repeat(64),
     deleted: true,

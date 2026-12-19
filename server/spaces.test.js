@@ -197,6 +197,20 @@ function runSuite(label, setup) {
     const bobMember = detail.json.members.find((m) => m.email === 'bob@example.com')
     const aliceMember = detail.json.members.find((m) => m.email === 'alice@example.com')
 
+    const restriction = '/v1/spaces/' + spaceId + '/readers/n1/' + bobMember.accountId
+    const setRestriction = (token, restricted) =>
+      req(handler, 'PATCH', restriction, { token, body: { restricted } })
+    assert.equal((await setRestriction(editorToken, true)).status, 403)
+    assert.equal((await setRestriction(ownerToken, true)).status, 200)
+    const locked = await req(handler, 'PUT', '/v1/spaces/' + spaceId + '/notes/n1', {
+      token: editorToken,
+      headers: { 'if-match': '"1"' },
+      body: { deleted: true, hash: noteHash, envelope: null },
+    })
+    assert.equal(locked.status, 403)
+    const editorDetail = await req(handler, 'GET', '/v1/spaces/' + spaceId, { token: editorToken })
+    assert.equal(editorDetail.json.readers[0].noteId, 'n1')
+    assert.equal((await setRestriction(ownerToken, false)).status, 200)
     const promote = await req(
       handler,
       'PATCH',

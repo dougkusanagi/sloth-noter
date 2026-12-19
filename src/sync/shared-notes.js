@@ -86,9 +86,10 @@ export async function listSharedNotes({ client, key, previousKeys = [] }) {
   return notes.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export async function readSharedNote({ client, key, previousKeys = [], id }) {
+export async function readSharedNote({ client, key, previousKeys = [], id, cached }) {
   const remote = await client.getNote(id)
   if (!remote || remote.deleted) throw new SyncError('not_found')
+  if (cached && cached.revision === remote.revision) return cached
   const {
     key: noteKey,
     note: { name, body, images, trashed },
@@ -110,5 +111,46 @@ export async function readSharedNote({ client, key, previousKeys = [], id }) {
       bytesDataUrl(await decryptBlob(noteKey, path, sealed, sha), path),
     )
   }
-  return { name, body: text }
+  return { name, body: text, source: body, revision: remote.revision }
+}
+
+export async function saveSharedNote({
+  client,
+  key,
+  previousKeys = [],
+  space,
+  id,
+  revision,
+  body,
+}) {
+  if (
+    space.role !== 'owner' &&
+    (space.role !== 'editor' || space.readers?.some((r) => r.noteId === id))
+  )
+    throw new SyncError('forbidden')
+  const remote = await client.getNote(id)
+  if (!remote || remote.deleted || remote.revision !== revision) throw new SyncError('conflict')
+  const { note, key: oldKey } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
+  if (note.trashed) throw new SyncError('conflict')
+  const images = {}
+  for (const { src } of imageReferences(body)) {
+    const path = normalizeImageSource(src)
+    if (isChangelogImage(path) || /^(https?:|data:)/i.test(path) || Object.hasOwn(images, path))
+      continue
+    const sha = note.images?.[path]
+    if (!asset.test(path) || !IMAGE_TYPES.test(path) || !/^[a-f0-9]{64}$/.test(sha))
+      throw new SyncError('missing_image')
+    images[path] = sha
+    if (oldKey !== key) {
+      const blob = await client.getBlob(sha)
+      if (!blob) throw new SyncError('missing_image')
+      const sealed = await encryptBlob(key, path, await decryptBlob(oldKey, path, blob, sha))
+      await client.putBlob(sealed.sha256, sealed.bytes)
+      images[path] = sealed.sha256
+    }
+  }
+  const sealed = await encryptNote(key, id, { ...note, body, images })
+  const result = await client.putNote(id, revision, { ...sealed, deleted: false })
+  if (!result?.revision) throw new SyncError('conflict')
+  return result.revision
 }

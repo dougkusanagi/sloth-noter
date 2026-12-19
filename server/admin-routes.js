@@ -134,6 +134,7 @@ export function createTelemetryTracker(now = () => Date.now()) {
           }
           // Strip note/blob IDs from path to avoid leaking identifiers.
           const safePath = path
+            .replace(/\/readers\/.+$/, '/readers/:note/:member')
             .replace(/\/notes\/[^/]+$/, '/notes/:id')
             .replace(/\/blobs\/[^/]+$/, '/blobs/:sha')
             .replace(/\/spaces\/[^/]+/, '/spaces/:id')

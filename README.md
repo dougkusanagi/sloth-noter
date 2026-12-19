@@ -125,7 +125,7 @@ A paleta de comandos (`Ctrl+Shift+P`, ou `⌘+Shift+P` no Mac) permite alternar 
 
 ## Sincronização (em testes)
 
-No desktop, abra **Ações da nota → Mover para um espaço** e escolha um espaço em que você é Dono ou Editor. O app envia o texto e as imagens antes de colocar a nota pessoal na lixeira. No desktop, abra o espaço na seção **Espaços compartilhados** da barra lateral para ler as notas. Os membros também podem abrir as notas em **Espaços → Gerenciar → Mostrar notas**. As notas compartilhadas abrem no editor em modo somente leitura. No desktop, use as abas para alternar entre notas e escolha Leitura ou Código. No Android, abra o espaço também pela lista de notas e use Voltar para retornar à pasta. A pasta Docs fica fixa na biblioteca, com um livro e um alfinete. Os espaços têm um ícone de pessoas e as notas compartilhadas têm uma seta. Se a pasta falhar, use **Tentar novamente** na barra lateral. No desktop, **Espaços** fica em Configurações. No Android, fica em **Configurações → Conta e sincronização**.
+No desktop, abra **Ações da nota → Mover para um espaço** e escolha um espaço em que você é Dono ou Editor. O app envia o texto e as imagens antes de colocar a nota pessoal na lixeira. No desktop, abra o espaço na seção **Espaços compartilhados** da barra lateral para ler as notas. Os membros também podem abrir as notas em **Espaços → Gerenciar → Mostrar notas**. Na nota compartilhada, escolha **Editar**, altere o Markdown e use **Salvar no espaço**. O cadeado identifica notas somente para leitura. O dono pode abrir **Permissões** na nota e limitar a edição de cada editor. Leitores do espaço continuam sem permissão de escrita. No desktop, use as abas para alternar entre notas e escolha Leitura ou Código. No Android, abra o espaço também pela lista de notas e use Voltar para retornar à pasta. A pasta Docs fica fixa na biblioteca, com um livro e um alfinete. Os espaços têm um ícone de pessoas e as notas compartilhadas têm uma seta. Se a pasta falhar, use **Tentar novamente** na barra lateral. No desktop, **Espaços** fica em Configurações. No Android, fica em **Configurações → Conta e sincronização**.
 
 No app desktop e no Android, **Configurações › Conta e sincronização** pede só uma conta: nome, e-mail,
 senha e o código de convite, no primeiro aparelho; nos outros, basta **Entrar** com e-mail e senha
@@ -139,6 +139,8 @@ só ela permite criar uma senha nova (**Entrar › Esqueci a senha**) sem perder
 A sessão fica no cofre de senhas do sistema; a versão web não sincroniza.
 
 **Conta única:** a conta de sincronização é o perfil. Basta criar a conta ou entrar em **Configurações › Conta e sincronização** ([ADR 0031](docs/adr/0031-conta-unica-sem-perfis.md)).
+
+**Sincronização compartilhada.** A nota aberta é consultada ao sincronizar, quando está visível e sem edição em andamento. Use **Atualizar nota** para consultar antes. Em caso de conflito, copie o rascunho antes de cancelar. Rascunhos ficam na memória da sessão. A edição preserva anexos existentes e não envia novos arquivos locais. Aplique a migração 0009 antes de atualizar o Worker para as permissões por nota.
 
 **Administração:** `node server/admin.js` (sem painel web; usa o login do `wrangler`):
 `convite` cria um código e já o grava no servidor (cada código cria uma conta), `convites` e

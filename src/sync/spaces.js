@@ -152,6 +152,19 @@ export function createSpacesClient({ server, token, fetch = globalThis.fetch }) 
         ),
       )
     },
+    async restrict(spaceId, id, target, restricted) {
+      return parseJsonOrThrow(
+        await call(
+          '/v1/spaces/' +
+            encodeURIComponent(spaceId) +
+            '/readers/' +
+            encodeURIComponent(id) +
+            '/' +
+            encodeURIComponent(target),
+          { method: 'PATCH', body: { restricted } },
+        ),
+      )
+    },
     async updateMemberRole(spaceId, accountId, role) {
       return parseJsonOrThrow(
         await call(

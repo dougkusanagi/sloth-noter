@@ -3229,6 +3229,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           }}
           onPasteCapture={(event) => {
             if (shared) {
+              if (event.target.closest('.shared-draft')) return
               event.preventDefault()
               return
             }
@@ -3252,7 +3253,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             pasteIntentGuard.paste(event)
           }}
           onPaste={(event) => {
-            if (event.defaultPrevented) return
+            if (shared || event.defaultPrevented) return
             const files = clipboardImageFiles(event.clipboardData)
             if (files.length) {
               event.preventDefault()
@@ -3397,17 +3398,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                 </div>
               ) : shared ? (
                 <div className="shared-document">
-                  <div className="shared-origin">
-                    <FileSymlink size={16} aria-hidden="true" />
-                    <span title={shared.spaceName}>{shared.spaceName}</span>
-                    <small>{t('changelog.readOnly')}</small>
-                    {!prefs.tabsVisible && (
-                      <button className="button quiet" onClick={() => closeShared(shared)}>
-                        {t('spaces.closeNote')}
-                      </button>
-                    )}
-                  </div>
                   <SharedNoteContent
+                    onClose={prefs.tabsVisible ? null : () => closeShared(shared)}
                     key={shared.key}
                     sync={sync}
                     spaceId={shared.spaceId}

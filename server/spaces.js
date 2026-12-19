@@ -146,7 +146,8 @@ export async function routeSpaces({
     if (request.method === 'GET') {
       const detail = await spaces.getSpace(spaceId, accountId)
       if (!detail) return fail(404, 'not_found')
-      return json(200, detail)
+      const readers = await spaces.readers(spaceId, member.role === 'owner' ? null : accountId)
+      return json(200, { ...detail, readers })
     }
     if (request.method === 'PATCH') {
       if (member.role !== 'owner') return fail(403, 'forbidden')
@@ -275,13 +276,38 @@ export async function routeSpaces({
     return fail(405, 'method_not_allowed')
   }
 
+  if (parts.length === 6 && parts[3] === 'readers' && request.method === 'PATCH') {
+    if (member.role !== 'owner') return fail(403, 'forbidden')
+    const [, , , , noteId, target] = parts
+    const body = await readJson(request)
+    if (
+      !ID.test(noteId) ||
+      !ID.test(target) ||
+      target === accountId ||
+      typeof body?.restricted !== 'boolean'
+    )
+      return fail(400, 'bad_request')
+    const person = await spaces.getMember(spaceId, target)
+    if (!person || person.role === 'owner') return fail(404, 'not_found')
+    const note = await spaceStoreFor(spaceId).getNote(noteId)
+    if (!note || note.deleted) return fail(404, 'not_found')
+    await spaces.restrict(spaceId, noteId, target, body.restricted)
+    return json(200, { restricted: body.restricted })
+  }
+
   // Data sync routes for the space:
   // GET /v1/spaces/:spaceId/changes
   // GET|PUT /v1/spaces/:spaceId/notes/:id
   // GET|PUT /v1/spaces/:spaceId/blobs/:sha
   const resource = parts[3]
   if (resource === 'changes' || resource === 'notes' || resource === 'blobs') {
-    if (request.method === 'PUT' && member.role === 'viewer') {
+    if (
+      request.method === 'PUT' &&
+      (member.role === 'viewer' ||
+        (member.role === 'editor' &&
+          resource === 'notes' &&
+          (await spaces.readers(spaceId, accountId, parts[4])).length > 0))
+    ) {
       return fail(403, 'forbidden')
     }
     if (!spaceStoreFor) return fail(500, 'server_error')
@@ -297,6 +323,25 @@ export async function routeSpaces({
 /** D1 implementation of shared spaces storage. */
 export function d1Spaces(db) {
   return {
+    async readers(spaceId, accountId, noteId = null) {
+      const { results } = await db
+        .prepare(
+          'SELECT note_id AS noteId, account_id AS accountId FROM space_note_readers WHERE space_id=? AND (? IS NULL OR account_id=?) AND (? IS NULL OR note_id=?)',
+        )
+        .bind(spaceId, accountId, accountId, noteId, noteId)
+        .all()
+      return results
+    },
+    async restrict(spaceId, noteId, target, restricted) {
+      await db
+        .prepare(
+          restricted
+            ? 'INSERT OR IGNORE INTO space_note_readers(space_id,note_id,account_id) VALUES(?,?,?)'
+            : 'DELETE FROM space_note_readers WHERE space_id=? AND note_id=? AND account_id=?',
+        )
+        .bind(spaceId, noteId, target)
+        .run()
+    },
     async listSpaces(accountId) {
       const { results } = await db
         .prepare(
@@ -540,11 +585,25 @@ export function d1Spaces(db) {
 
 /** In-memory shared spaces store with the same contract, for tests. */
 export function memorySpaces(directory) {
+  const locks = new Map()
   const spaces = new Map()
   const members = new Map() // spaceId -> Map(accountId -> { role, wrappedSpaceKey })
   const invites = new Map() // inviteId -> { id, spaceId, inviterId, inviteeId, role, wrappedSpaceKey, createdAt }
 
   return {
+    async readers(spaceId, accountId, noteId) {
+      return [...locks.values()].filter(
+        (r) =>
+          r.spaceId === spaceId &&
+          (!accountId || accountId === r.accountId) &&
+          (!noteId || noteId === r.noteId),
+      )
+    },
+    async restrict(spaceId, noteId, accountId, restricted) {
+      const key = JSON.stringify([spaceId, noteId, accountId])
+      if (restricted) locks.set(key, { spaceId, noteId, accountId })
+      else locks.delete(key)
+    },
     async listSpaces(accountId) {
       const out = []
       for (const [spaceId, space] of spaces) {
@@ -696,6 +755,8 @@ export function memorySpaces(directory) {
       const spaceMembers = members.get(spaceId)
       const m = spaceMembers?.get(memberAccountId)
       if (!m || m.role === 'owner') return false
+      for (const [key, r] of locks)
+        if (r.spaceId === spaceId && r.accountId === memberAccountId) locks.delete(key)
       spaceMembers.delete(memberAccountId)
       return true
     },

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SyncError, createClient } from '../sync/client.js'
 import { createSpacesClient, createSpaceSyncClient } from '../sync/spaces.js'
-import { listSharedNotes, publishSharedNote, readSharedNote } from '../sync/shared-notes.js'
+import {
+  listSharedNotes,
+  publishSharedNote,
+  saveSharedNote,
+  readSharedNote,
+} from '../sync/shared-notes.js'
 import { runSync, previewFirstSync } from '../sync/engine.js'
 import {
   createAdminInvite,
@@ -79,9 +84,13 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
 
   const vault = useRef(platformVault(globalThis))
   const secrets = useRef(null)
+  const drafts = useRef(new Map())
   const running = useRef(false)
   const retryUntil = useRef(0)
   const [status, setStatus] = useState({ state: 'checking' })
+  useEffect(() => {
+    drafts.current.clear()
+  }, [status.account?.email, status.server])
   // Latest values without re-creating `run` on every render.
   const live = useRef({})
   live.current = { ...live.current, commit, invoke, blocked, onImagesChanged }
@@ -219,6 +228,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
 
   return {
     status,
+    sharedDrafts: drafts.current,
     isAdmin,
     run,
     /** Call when notes change; syncs once things are quiet for a while. */
@@ -272,11 +282,22 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     listSharedNotes(spaceId) {
       return withSharedNotes(spaceId, listSharedNotes)
     },
-    readSharedNote(spaceId, id) {
+    readSharedNote(spaceId, id, cached) {
       return withSharedNotes(spaceId, async (context) => ({
-        ...(await readSharedNote({ ...context, id })),
+        ...(await readSharedNote({ ...context, id, cached })),
         spaceName: context.space.name,
+        role: context.space.role,
+        readers: context.space.readers?.filter((r) => r.noteId === id).map((r) => r.accountId),
+        members:
+          context.space.role === 'owner'
+            ? context.space.members.filter((m) => m.role !== 'owner')
+            : [],
       }))
+    },
+    saveSharedNote(spaceId, id, revision, body) {
+      return withSharedNotes(spaceId, (context) =>
+        saveSharedNote({ ...context, id, revision, body }),
+      )
     },
     publishSharedNote(spaceId, note) {
       return withSharedNotes(spaceId, (context) => {
