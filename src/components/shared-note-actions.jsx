@@ -11,6 +11,7 @@ export function sharedError(error) {
     case 'shared_note_exists':
     case 'offline':
     case 'forbidden':
+    case 'noKeys':
     case 'unauthorized':
       return t('spaces.error.' + error.code)
     default:

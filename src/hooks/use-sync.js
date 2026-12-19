@@ -35,6 +35,7 @@ const fromBase64 = (text) => Uint8Array.from(atob(text), (char) => char.charCode
 const remoteOf = (saved) => (saved.email ? `${saved.server}#${saved.email}` : saved.server)
 const statusOf = (saved) => ({
   server: saved.server,
+  hasSpaceKeys: Boolean(saved.privateKey),
   account: saved.email ? { name: saved.name, email: saved.email } : null,
 })
 
@@ -63,9 +64,9 @@ function imageAdapter(invoke, onWrite) {
 export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
   async function withSharedNotes(spaceId, action) {
     const saved = secrets.current
-    if (!saved?.server || !saved.token || !saved.email || !saved.privateKey)
-      throw new SyncError('unauthorized')
+    if (!saved?.server || !saved.token || !saved.email) throw new SyncError('unauthorized')
     const auth = { server: saved.server, token: saved.token }
+    if (!saved.privateKey) throw new SyncError('noKeys')
     const spaces = createSpacesClient(auth)
     const space = await spaces.getSpace(spaceId)
     const keys = await spaces.keyContext(

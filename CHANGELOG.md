@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.105.1] — 2026-12-19
+
+Acesso às notas compartilhadas em dispositivos sem as chaves dos espaços. Veja os [detalhes da versão](changelog/0.105.1.md).
+
 ## [0.105.0] — 2026-12-18
 
 O painel do beta ganhou gráficos por minuto. Veja os [detalhes da versão](changelog/0.105.0.md).

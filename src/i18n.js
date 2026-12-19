@@ -357,7 +357,7 @@ const messages = {
     'spaces.deleteSpace': 'Excluir espaço',
     'spaces.viewerBanner': 'Você tem acesso somente leitura neste espaço.',
     'spaces.error.noKeys':
-      'Entre novamente na sua conta para ativar as chaves de espaços compartilhados.',
+      'Confirme sua senha em Configurações → Espaços (no celular, em Conta e sincronização) para abrir as notas compartilhadas.',
     'spaces.error.account_not_found': 'Nenhuma conta encontrada com esse e-mail.',
     'spaces.error.recipient_no_keys':
       'Esta conta ainda não ativou espaços compartilhados. Peça para entrar no app novamente.',
@@ -370,7 +370,7 @@ const messages = {
       'O servidor de sincronização ainda não oferece espaços compartilhados. Tente novamente mais tarde.',
     'spaces.error.invalid_password': 'Senha incorreta. Confira e tente de novo.',
     'spaces.activate.hint':
-      'Para criar espaços, confirme a senha da sua conta. Isso cria as chaves que protegem as notas compartilhadas.',
+      'Confirme a senha da conta para abrir notas compartilhadas e criar espaços neste dispositivo.',
     'spaces.activate.password': 'Senha da conta',
     'spaces.activate.submit': 'Ativar espaços',
     'spaces.activate.busy': 'Ativando…',
@@ -2037,7 +2037,8 @@ const messages = {
     'spaces.leaveSpace': 'Leave space',
     'spaces.deleteSpace': 'Delete space',
     'spaces.viewerBanner': 'You have read-only access in this space.',
-    'spaces.error.noKeys': 'Sign in again to enable shared space keys.',
+    'spaces.error.noKeys':
+      'Confirm your password in Settings → Spaces (under Account and sync on mobile) to open shared notes.',
     'spaces.error.account_not_found': 'No account found with this e-mail.',
     'spaces.error.recipient_no_keys':
       'This account has not enabled shared spaces yet. Ask them to sign in again.',
@@ -2050,7 +2051,7 @@ const messages = {
       'The sync server does not offer shared spaces yet. Please try again later.',
     'spaces.error.invalid_password': 'Wrong password. Check it and try again.',
     'spaces.activate.hint':
-      'To create spaces, confirm your account password. This creates the keys that protect shared notes.',
+      'Confirm your account password to open shared notes and create spaces on this device.',
     'spaces.activate.password': 'Account password',
     'spaces.activate.submit': 'Enable spaces',
     'spaces.activate.busy': 'Enabling…',

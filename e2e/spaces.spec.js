@@ -1,4 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
+import { signUp } from '../src/sync/account.js'
+import { createSpacesClient } from '../src/sync/spaces.js'
 import { createServer, memoryDirectory } from '../server/accounts.js'
 import { memoryStore } from '../server/memory-store.js'
 import { memorySpaces } from '../server/spaces.js'
@@ -311,4 +313,42 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   await desktopContext.close()
   await mobileContext.close()
+})
+
+test('shared folder reloads after activating a device without space keys', async ({ page }) => {
+  const api = await createSpacesServer()
+  const fetch = (url, init) => api(new Request(url, init))
+  const auth = { server: SERVER, fetch, email: 'ana@example.com', name: 'Ana' }
+  const { token, key, publicKey } = await signUp({
+    ...auth,
+    password: PASSWORD,
+    invite: INVITE_ANA,
+  })
+  await createSpacesClient({ server: SERVER, token, fetch }).createSpace({
+    name: 'Projeto Casa',
+    ownerPublicKey: publicKey,
+  })
+  await serve(page.context(), api)
+  await page.addInitScript(
+    (saved) => {
+      window.SlothSecrets = {
+        get: () => saved,
+        set: (_, value) => ((saved = value), 'ok'),
+        delete: () => ((saved = ''), 'ok'),
+      }
+    },
+    JSON.stringify({ ...auth, token, key: Buffer.from(key).toString('base64') }),
+  )
+  await page.goto('/')
+  const sidebar = page.locator('.shared-sidebar')
+  await sidebar.locator('summary').click()
+  await expect(sidebar.getByRole('alert')).toContainText('Configurações → Espaços')
+  await page.keyboard.press('Control+,')
+  const dialog = page.getByRole('dialog', { name: 'Configurações' })
+  await dialog.getByRole('button', { name: /Espaços/ }).click()
+  await dialog.getByLabel('Senha da conta').fill(PASSWORD)
+  await dialog.getByRole('button', { name: 'Ativar espaços' }).click()
+  await expect(dialog.getByLabel('Senha da conta')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(sidebar.locator('summary .count')).toHaveText('0')
 })

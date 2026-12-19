@@ -26,7 +26,7 @@ function SpaceFolder({ space, sync, initiallyOpen, onOpen, selected }) {
     return () => {
       active = false
     }
-  }, [open, space.id, attempt])
+  }, [open, space.id, attempt, sync.status.hasSpaceKeys])
 
   return (
     <details
