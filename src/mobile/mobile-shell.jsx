@@ -124,6 +124,9 @@ import { Switch } from '../components/controls.jsx'
 import { QrNoteDialog } from '../components/qr-note-dialog.jsx'
 import { decodeQrNotePayload } from '../qr-bridge.js'
 import { SyncPanel } from '../components/sync-panel.jsx'
+import { SharedSidebar } from '../components/shared-sidebar.jsx'
+import { SharedNoteContent } from '../components/shared-note-actions.jsx'
+import { FileSymlink } from 'lucide-react'
 import { SpacesPanel } from '../components/spaces-panel.jsx'
 import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
@@ -688,6 +691,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     back()
     toast(t('mobile.folderCreated', { name }))
   }
+  const [lastSpace, setLastSpace] = useState(null)
+  function openShared(space, note) {
+    setLastSpace(space.id)
+    dispatch({ type: 'push', route: { name: 'shared', spaceId: space.id, id: note.id } })
+  }
   function openGuide(id = 'start') {
     dispatch({ type: 'push', route: { name: 'guide', id } })
   }
@@ -1215,6 +1223,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 system: 'mobile.systemSection',
                 about: 'settings.about',
               }[route.id] ?? 'menu.settings',
+            shared: 'spaces.sharedNotes',
             changelog: 'settings.changelog',
             guide: route.id === 'tutorial' ? 'guide.tutorial' : 'menu.welcome',
             trash: 'trash.title',
@@ -1758,6 +1767,14 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               {query.trim() ? t('mobile.results') : t('menu.notes')} <span>{results.length}</span>
             </h2>
             {!query.trim() && <GuideLibrary onOpen={openGuide} />}
+            {!query.trim() && !selecting && sync.status.account && (
+              <SharedSidebar
+                key={JSON.stringify([sync.status.server, sync.status.account.email])}
+                sync={sync}
+                destination={lastSpace}
+                onOpen={openShared}
+              />
+            )}
             {(() => {
               const renderNoteRow = ({ note, result }) => {
                 const pinned = Boolean(data.pinnedIds?.includes(note.id))
@@ -2519,7 +2536,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               <SyncPanel sync={sync} />
             </div>
             <div className="settings-card settings-spaces">
-              <SpacesPanel sync={sync} />
+              <SpacesPanel sync={sync} onOpenShared={openShared} />
             </div>
           </section>
         )}
@@ -2605,6 +2622,36 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           </section>
         )}
         {route.name === 'changelog' && <ChangelogPanel />}
+        {route.name === 'shared' && (
+          <SharedNoteContent
+            key={JSON.stringify([
+              sync.status.server,
+              sync.status.account?.email,
+              route.spaceId,
+              route.id,
+            ])}
+            sync={sync}
+            spaceId={route.spaceId}
+            id={route.id}
+          >
+            {(note) => (
+              <div className="mobile-reading-wrap">
+                <div className="shared-origin">
+                  <FileSymlink size={16} aria-hidden="true" />
+                  <span>{note.spaceName}</span>
+                  <small>{t('changelog.readOnly')}</small>
+                </div>
+                <Markdown
+                  text={note.body}
+                  onCopy={copy}
+                  wrapLines={prefs.wrapLines !== false}
+                  wrapPage={pageWrap}
+                  focusableTables
+                />
+              </div>
+            )}
+          </SharedNoteContent>
+        )}
         {route.name === 'guide' && (
           <>
             {route.id !== 'tutorial' && <GuideCover />}

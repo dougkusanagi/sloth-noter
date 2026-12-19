@@ -2,6 +2,8 @@ import { aiEnabled } from './ai-availability.js'
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
+import { FileSymlink } from 'lucide-react'
+import { SharedNoteContent } from './components/shared-note-actions.jsx'
 import { SharedSidebar } from './components/shared-sidebar.jsx'
 import { MoveToSpaceDialog } from './components/shared-note-actions.jsx'
 import { AiPreview } from './components/ai-preview.jsx'
@@ -409,7 +411,44 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }, [pasteIntentGuard])
   const [middleClickPasteGuard] = useState(createMiddleClickPasteGuard)
   const returnFocus = useRef(null)
-  const active = data.notes.find((note) => note.id === data.activeId) ?? null
+  const accountKey = JSON.stringify([sync.status.server, sync.status.account?.email])
+  const [sharedTabs, setSharedTabs] = useState([])
+  const shared = sharedTabs.find((tab) => tab.key === releaseDoc && tab.account === accountKey)
+  const [sharedMode, setSharedMode] = useState('reading')
+  useEffect(() => {
+    setSharedTabs((tabs) => tabs.filter((tab) => tab.account === accountKey))
+    setReleaseDoc((doc) => (doc?.startsWith('shared:') ? null : doc))
+  }, [accountKey])
+  function selectShared(tab) {
+    setSettingsOpen(false)
+    setFindOpen(false)
+    setNotePanel(null)
+    setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+    setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+    setReleaseDoc(tab.key)
+    if (focusMode) setFocusSidebarOpen(false)
+    else if (window.matchMedia('(max-width: 600px)').matches) updatePrefs({ sidebarVisible: false })
+  }
+  function openShared(space, note) {
+    const tab = {
+      key: 'shared:' + JSON.stringify([space.id, note.id]),
+      account: accountKey,
+      spaceId: space.id,
+      spaceName: space.name,
+      id: note.id,
+      name: displayName(note.name),
+    }
+    setSharedTabs((tabs) => (tabs.some((item) => item.key === tab.key) ? tabs : [...tabs, tab]))
+    selectShared(tab)
+  }
+  function closeShared(tab) {
+    setSharedTabs((tabs) => tabs.filter((item) => item.key !== tab.key))
+    if (tab.key === releaseDoc) {
+      const index = sharedTabs.indexOf(tab)
+      setReleaseDoc(sharedTabs[index + 1]?.key ?? sharedTabs[index - 1]?.key ?? null)
+    }
+  }
+  const active = shared ? null : (data.notes.find((note) => note.id === data.activeId) ?? null)
   useEffect(() => {
     if (
       !active?.id ||
@@ -445,14 +484,14 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       window.removeEventListener('pagehide', remember)
     }
   }, [active?.id, mode, bookmarks, current, releaseDoc, changelogTab, adminTab])
-  const previousNote = useRef(active?.id)
+  const previousNote = useRef(data.activeId)
   useEffect(() => {
-    if (previousNote.current === active?.id) return
-    previousNote.current = active?.id
+    if (previousNote.current === data.activeId) return
+    previousNote.current = data.activeId
     setReleaseDoc(null)
     setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
     setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
-  }, [active?.id])
+  }, [data.activeId])
   useLayoutEffect(() => {
     if (releaseDoc || changelogTab === 'active')
       document.querySelector('.release-doc')?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
@@ -547,6 +586,17 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     previewId,
     imageVersion,
     leadingTabs: [
+      ...sharedTabs
+        .filter((tab) => tab.account === accountKey)
+        .map((tab) => ({
+          id: tab.key,
+          open: true,
+          active: shared === tab,
+          label: tab.name + ' · ' + tab.spaceName,
+          Icon: FileSymlink,
+          onSelect: () => selectShared(tab),
+          onClose: () => closeShared(tab),
+        })),
       {
         id: 'admin',
         open: adminTab !== 'closed' && sync.isAdmin,
@@ -1983,6 +2033,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   // "Quadro" is remembered per note (prefs.boardNotes); the other modes stay global.
   const lastTextMode = useRef('visual')
   function changeMode(next) {
+    if (shared) {
+      if (next !== 'board') setSharedMode(next === 'source' ? 'source' : 'reading')
+      setMenuOpen(false)
+      return
+    }
     if (next !== 'board') lastTextMode.current = next
     if (active) {
       const boardNotes = { ...prefs.boardNotes }
@@ -2412,6 +2467,17 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }
   const noteEditable =
     Boolean(active) && mode === 'visual' && !active.external && !guideId && !blocked && !switching
+  function cycleTabs(direction) {
+    if (!sharedTabs.length) return selectAdjacentTab(direction)
+    const tabs = [...sharedTabs.map((tab) => tab.key), ...data.openIds]
+    const index = tabs.indexOf(shared?.key ?? data.activeId)
+    const next = (index + direction + tabs.length) % tabs.length
+    if (next < sharedTabs.length) selectShared(sharedTabs[next])
+    else {
+      setReleaseDoc(null)
+      openNote(tabs[next])
+    }
+  }
   const menuActions = {
     ...Object.fromEntries(
       ['desk', 'spaces', 'blocks', 'ideas', 'study', 'timeline'].map((id) => [
@@ -2434,11 +2500,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         `tab${index + 1}`,
         () => {
           const id = current.current.openIds[index]
-          if (id) runMenu(() => openNote(id), false)
+          if (id)
+            runMenu(() => {
+              setReleaseDoc(null)
+              openNote(id)
+            }, false)
         },
       ]),
     ),
-    focus: () => active && toggleFocusMode(),
+    focus: () => (active || shared) && toggleFocusMode(),
     newNote: () => runMenu(() => createNote(), false),
     noteCover: () =>
       active &&
@@ -2482,21 +2552,23 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     rename: () => !guideId && active && runMenu(renameNote, false),
     copyToNotes: () => active?.external && runMenu(() => copyExternalToNotes(), false),
     reopenTab: () => runMenu(reopenTab, false),
-    previousTab: () => runMenu(() => selectAdjacentTab(-1), false),
-    nextTab: () => runMenu(() => selectAdjacentTab(1), false),
+    previousTab: () => runMenu(() => cycleTabs(-1), false),
+    nextTab: () => runMenu(() => cycleTabs(1), false),
     closeTab: () =>
-      changelogActive
-        ? (setChangelogTab('closed'), setChangelogDoc('hub'))
-        : adminActive
-          ? setAdminTab('closed')
-          : guideId
-            ? setReleaseDoc(null)
-            : active && runMenu(() => closeTab(active.id)),
+      shared
+        ? closeShared(shared)
+        : changelogActive
+          ? (setChangelogTab('closed'), setChangelogDoc('hub'))
+          : adminActive
+            ? setAdminTab('closed')
+            : guideId
+              ? setReleaseDoc(null)
+              : active && runMenu(() => closeTab(active.id)),
     trashMove: () => !guideId && active && runMenu(deleteNote, false),
     undoDelete: () =>
       data.trash.length && runMenu(() => restoreNote(data.trash.at(-1).note.id), false),
     images: () => runMenu(showImages, false),
-    addImage: () => runMenu(pickImages, false),
+    addImage: () => !shared && runMenu(pickImages, false),
     import: () => runMenu(() => importInput.current?.click(), false),
     export: () => active && runMenu(() => download(active.name, active.body)),
     shareQr: () => active && runMenu(() => setQrOpen(true)),
@@ -3005,6 +3077,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                             sharedDestination?.noteId,
                           ])}
                           sync={sync}
+                          onOpen={openShared}
+                          selected={shared}
                           destination={sharedDestination?.id}
                         />
                       )}
@@ -3136,6 +3210,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           onMouseUpCapture={middleClickPasteGuard.mouse}
           onAuxClickCapture={middleClickPasteGuard.mouse}
           onKeyDownCapture={(event) => {
+            if (shared) return
             middleClickPasteGuard.keyboard()
             if (
               persistence.invoke &&
@@ -3153,6 +3228,10 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             }
           }}
           onPasteCapture={(event) => {
+            if (shared) {
+              event.preventDefault()
+              return
+            }
             if (middleClickPasteGuard.paste(event)) {
               pasteIntentGuard.reset()
               return
@@ -3315,6 +3394,49 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     onChange={() => {}}
                     onReady={() => {}}
                   />
+                </div>
+              ) : shared ? (
+                <div className="shared-document">
+                  <div className="shared-origin">
+                    <FileSymlink size={16} aria-hidden="true" />
+                    <span title={shared.spaceName}>{shared.spaceName}</span>
+                    <small>{t('changelog.readOnly')}</small>
+                    {!prefs.tabsVisible && (
+                      <button className="button quiet" onClick={() => closeShared(shared)}>
+                        {t('spaces.closeNote')}
+                      </button>
+                    )}
+                  </div>
+                  <SharedNoteContent
+                    key={shared.key}
+                    sync={sync}
+                    spaceId={shared.spaceId}
+                    id={shared.id}
+                  >
+                    {(note) =>
+                      sharedMode === 'source' ? (
+                        <div className="source-editor-wrap">
+                          <textarea
+                            readOnly
+                            wrap={pageWrap ? 'soft' : 'off'}
+                            aria-label={t('mode.sourceEditor')}
+                            value={note.body}
+                          />
+                        </div>
+                      ) : (
+                        <VisualEditor
+                          noteId={shared.key}
+                          body={note.body}
+                          readOnly
+                          wrapLines={prefs.wrapLines !== false}
+                          wrapPage={pageWrap}
+                          onCopy={copyCode}
+                          onChange={() => {}}
+                          onReady={() => {}}
+                        />
+                      )
+                    }
+                  </SharedNoteContent>
                 </div>
               ) : releaseDoc ? (
                 <div className="release-doc" data-tutorial={guideId === 'tutorial' || undefined}>
@@ -3617,7 +3739,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             </footer>
           )}
         </section>
-        {!adminActive && !changelogActive && !releaseDoc && (
+        {!adminActive && !changelogActive && (!releaseDoc || shared) && (
           <fieldset className="mode-switch">
             <legend className="sr-only">{t('mode.legend')}</legend>
             <ShortcutButton
@@ -3635,23 +3757,25 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               ['source', t('mode.source')],
               ['reading', t('mode.reading')],
               ['board', t('mode.board')],
-            ].map(([value, label], index) => (
-              <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
-                <label>
-                  <input
-                    type="radio"
-                    name="editor-mode"
-                    value={value}
-                    aria-label={label}
-                    aria-description={shortcutText(`Alt+${index + 1}`)}
-                    checked={mode === value}
-                    onChange={() => changeMode(value)}
-                  />
-                  <ModeIcon mode={value} />
-                  <span className="mode-label">{label}</span>
-                </label>
-              </ShortcutHint>
-            ))}
+            ].map(([value, label], index) =>
+              shared && !['source', 'reading'].includes(value) ? null : (
+                <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="editor-mode"
+                      value={value}
+                      aria-label={label}
+                      aria-description={shortcutText(`Alt+${index + 1}`)}
+                      checked={(shared ? sharedMode : mode) === value}
+                      onChange={() => changeMode(value)}
+                    />
+                    <ModeIcon mode={value} />
+                    <span className="mode-label">{label}</span>
+                  </label>
+                </ShortcutHint>
+              ),
+            )}
           </fieldset>
         )}
       </div>
@@ -3783,6 +3907,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       {qrOpen && active && <QrNoteDialog note={active} onClose={() => setQrOpen(false)} />}
       {settingsOpen && (
         <SettingsDialog
+          onOpenShared={openShared}
           prefs={prefs}
           sidebarVisible={sidebarVisible}
           folder={persistence.kind === 'vault' ? persistence.label : ''}

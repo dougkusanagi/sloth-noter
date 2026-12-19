@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, Folder } from 'lucide-react'
+import { BookOpen, ChevronRight, FileText, Folder, Pin } from 'lucide-react'
 import { currentLanguage, t } from '../i18n.js'
 import { headingSections } from '../sections.js'
 import cover from '../assets/welcome-sloth.png'
@@ -43,12 +43,20 @@ export function guideTarget(target) {
 }
 
 function GuideFolder({ label, children }) {
+  const pinned = label === 'guide.folder'
+  const Icon = pinned ? BookOpen : Folder
   return (
-    <details className="note-group guide-folder">
+    <details className="note-group guide-folder" data-pinned={pinned || undefined}>
       <summary>
         <ChevronRight className="folder-chevron" size={13} aria-hidden="true" />
-        <Folder className="folder-icon" size={14} aria-hidden="true" />
+        <Icon className="folder-icon" size={pinned ? 17 : 14} aria-hidden="true" />
         <span className="folder-name">{t(label)}</span>
+        {pinned && (
+          <span className="guide-pin" title={t('guide.pinned')}>
+            <Pin size={13} aria-hidden="true" />
+            <span className="sr-only">{t('guide.pinned')}</span>
+          </span>
+        )}
       </summary>
       {children}
     </details>

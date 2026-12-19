@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.102.0] — 2026-12-18
+
+Abra notas compartilhadas no editor e encontre a pasta Docs pelo alfinete. Veja os [detalhes da versão](changelog/0.102.0.md).
+
 ## [0.101.1] — 2026-12-18
 
 Leia notas compartilhadas com o botão de fechar sempre à vista. Ações de IA pausadas. Veja os [detalhes da versão](changelog/0.101.1.md).

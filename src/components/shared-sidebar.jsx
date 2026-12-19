@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Folder, RefreshCw } from 'lucide-react'
+import { ChevronRight, FileSymlink, RefreshCw, UsersRound } from 'lucide-react'
 import { t } from '../i18n.js'
-import { SharedNoteDialog, sharedError } from './shared-note-actions.jsx'
+import { sharedError } from './shared-note-actions.jsx'
 import { displayName } from '../note-title.js'
 
-function SpaceFolder({ space, sync, initiallyOpen }) {
+function SpaceFolder({ space, sync, initiallyOpen, onOpen, selected }) {
   const [open, setOpen] = useState(initiallyOpen)
   const [attempt, retry] = useState(0)
   const [notes, setNotes] = useState(null)
-  const [selected, setSelected] = useState(null)
   const syncRef = useRef(sync)
   syncRef.current = sync
 
@@ -31,14 +30,15 @@ function SpaceFolder({ space, sync, initiallyOpen }) {
 
   return (
     <details
-      className="note-group"
+      className="note-group space-folder"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary title={space.name}>
         <ChevronRight className="folder-chevron" size={13} aria-hidden="true" />
-        <Folder className="folder-icon" size={14} aria-hidden="true" />
+        <UsersRound className="folder-icon" size={17} aria-hidden="true" />
         <span className="folder-name">{space.name}</span>
+        {notes?.items && <span className="count">{notes.items.length}</span>}
       </summary>
       {open && (
         <>
@@ -58,26 +58,23 @@ function SpaceFolder({ space, sync, initiallyOpen }) {
                 type="button"
                 className="note-item shared-sidebar-note"
                 title={displayName(note.name)}
-                onClick={() => setSelected(note)}
+                aria-current={
+                  selected?.spaceId === space.id && selected.id === note.id ? 'page' : undefined
+                }
+                onClick={() => onOpen(space, note)}
               >
-                {displayName(note.name)}
+                <FileSymlink size={15} aria-hidden="true" />
+                <span>{displayName(note.name)}</span>
               </button>
             </div>
           ))}
-          {selected && (
-            <SharedNoteDialog
-              title={displayName(selected.name)}
-              load={() => syncRef.current.readSharedNote(space.id, selected.id)}
-              onClose={() => setSelected(null)}
-            />
-          )}
         </>
       )}
     </details>
   )
 }
 
-export function SharedSidebar({ sync, destination }) {
+export function SharedSidebar({ sync, destination, onOpen, selected }) {
   const syncRef = useRef(sync)
   syncRef.current = sync
   const [result, setResult] = useState(null)
@@ -123,6 +120,8 @@ export function SharedSidebar({ sync, destination }) {
           key={space.id + ':' + revision}
           space={space}
           sync={sync}
+          onOpen={onOpen}
+          selected={selected}
           initiallyOpen={space.id === destination}
         />
       ))}

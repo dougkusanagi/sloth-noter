@@ -1,8 +1,7 @@
-import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
-import { Markdown } from '../markdown.jsx'
+import { FileSymlink } from 'lucide-react'
 
 export function sharedError(error) {
   switch (error?.code) {
@@ -124,9 +123,8 @@ export function MoveToSpaceDialog({ note, sync, onClose, onMoved }) {
   )
 }
 
-export function SharedNotes({ sync, spaceId }) {
+export function SharedNotes({ sync, space, onOpen }) {
   const [notes, setNotes] = useState(null)
-  const [note, setNote] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(false)
@@ -136,9 +134,8 @@ export function SharedNotes({ sync, spaceId }) {
     pending.current = true
     setBusy(true)
     setError('')
-    setNote(null)
     try {
-      setNotes(await sync.listSharedNotes(spaceId))
+      setNotes(await sync.listSharedNotes(space.id))
     } catch (cause) {
       setError(sharedError(cause))
     } finally {
@@ -164,34 +161,29 @@ export function SharedNotes({ sync, spaceId }) {
                 type="button"
                 className="button"
                 disabled={busy}
-                onClick={() => setNote({ id, name })}
+                onClick={() => onOpen(space, { id, name })}
               >
+                <FileSymlink size={15} aria-hidden="true" />
                 {displayName(name)}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {note && (
-        <SharedNoteDialog
-          title={displayName(note.name)}
-          load={() => sync.readSharedNote(spaceId, note.id)}
-          onClose={() => setNote(null)}
-        />
-      )}
     </div>
   )
 }
 
-export function SharedNoteDialog({ title, load, onClose }) {
-  const dialog = useRef(null)
-  const loadAtOpen = useRef(load)
+// Recheck access on each open. Discard late responses when switching notes.
+export function SharedNoteContent({ sync, spaceId, id, children }) {
+  const [attempt, retry] = useState(0)
   const [result, setResult] = useState(null)
+  const syncRef = useRef(sync)
+  syncRef.current = sync
   useEffect(() => {
-    const element = dialog.current
-    element.showModal()
     let active = true
-    loadAtOpen.current().then(
+    setResult(null)
+    syncRef.current.readSharedNote(spaceId, id).then(
       (note) => {
         if (active) setResult({ note })
       },
@@ -201,32 +193,17 @@ export function SharedNoteDialog({ title, load, onClose }) {
     )
     return () => {
       active = false
-      element.close()
     }
-  }, [])
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="shared-sidebar-reader"
-      aria-label={title}
-      aria-modal="true"
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      <header>
-        <h2>{t('spaces.sharedNotes')}</h2>
-        <button type="button" className="button" onClick={onClose}>
-          {t('spaces.closeNote')}
+  }, [spaceId, id, attempt])
+  if (!result) return <p role="status">{t('spaces.loadingNotes')}</p>
+  if (result.error)
+    return (
+      <div className="shared-load-error">
+        <p role="alert">{result.error}</p>
+        <button className="button" onClick={() => retry((n) => n + 1)}>
+          {t('recovery.retry')}
         </button>
-      </header>
-      <div className="shared-reading-area" tabIndex={0}>
-        {!result && <p role="status">{t('spaces.loadingNotes')}</p>}
-        {result?.error && <p role="alert">{result.error}</p>}
-        {result?.note && <Markdown text={result.note.body} />}
       </div>
-    </dialog>,
-    document.body,
-  )
+    )
+  return children(result.note)
 }

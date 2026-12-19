@@ -7,6 +7,7 @@ const details = new Set([
   'settings',
   'changelog',
   'guide',
+  'shared',
   'history',
   'table',
   'image',
@@ -40,12 +41,15 @@ function validRoute(route, names) {
   return (
     route &&
     names.has(route.name) &&
+    (route.name !== 'shared' ||
+      (route.id && typeof route.spaceId === 'string' && route.spaceId.length > 0)) &&
     (route.id === undefined || (typeof route.id === 'string' && route.id.length > 0))
   )
 }
 
 function copyRoute(route) {
   const result = { name: route.name }
+  if (route.name === 'shared') result.spaceId = route.spaceId
   if (route.id !== undefined) result.id = route.id
   if (typeof route.query === 'string') result.query = route.query
   if (typeof route.prefix === 'string') result.prefix = route.prefix

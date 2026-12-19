@@ -273,7 +273,10 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       return withSharedNotes(spaceId, listSharedNotes)
     },
     readSharedNote(spaceId, id) {
-      return withSharedNotes(spaceId, (context) => readSharedNote({ ...context, id }))
+      return withSharedNotes(spaceId, async (context) => ({
+        ...(await readSharedNote({ ...context, id })),
+        spaceName: context.space.name,
+      }))
     },
     publishSharedNote(spaceId, note) {
       return withSharedNotes(spaceId, (context) => {

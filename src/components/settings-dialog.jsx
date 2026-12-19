@@ -95,6 +95,7 @@ export function SettingsDialog({
   history,
   sync,
   updates,
+  onOpenShared,
   initialSection = 'appearance',
   onRestore,
   onChange,
@@ -440,7 +441,7 @@ export function SettingsDialog({
               <p className="setting-empty">{t('history.desktopOnly')}</p>
             ))}
           {section === 'sync' && <SyncPanel sync={sync} />}
-          {section === 'spaces' && <SpacesPanel sync={sync} />}
+          {section === 'spaces' && <SpacesPanel sync={sync} onOpenShared={onOpenShared} />}
           {section === 'shortcuts' && <ShortcutList value={prefs.shortcuts} onChange={onChange} />}
           {section === 'about' && (
             <AboutPanel

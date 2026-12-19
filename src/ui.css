@@ -1441,8 +1441,7 @@ html:has(
   gap: 6px;
   font: 600 12px var(--ui);
 }
-.shared-sidebar p,
-.shared-sidebar-reader {
+.shared-sidebar p {
   overflow-wrap: anywhere;
 }
 .shared-sidebar .shared-sidebar-note {
@@ -7787,50 +7786,90 @@ button.property-type-icon:hover {
   vertical-align: middle;
 }
 
-.shared-sidebar-reader {
-  width: min(820px, calc(100vw - 24px));
-  max-height: 90dvh;
-  padding: 0;
+.guide-folder[data-pinned],
+.space-folder {
+  --folder-tone: var(--accent);
+  background: color-mix(in srgb, var(--folder-tone) 7%, transparent);
+  box-shadow: none;
+  margin: 4px 0 10px;
+}
+.shared-sidebar,
+.space-folder,
+.shared-origin,
+.shared-notes {
+  --folder-tone: color-mix(in srgb, #14837c 72%, var(--ink));
+}
+[data-theme='dark'] :is(.shared-sidebar, .space-folder, .shared-origin, .shared-notes) {
+  --folder-tone: color-mix(in srgb, #62d6c7 82%, var(--ink));
+}
+:is(.space-folder, .guide-folder[data-pinned]) > summary {
+  min-height: 36px;
+}
+:is(.space-folder, .guide-folder[data-pinned]) > summary :is(.folder-icon, .guide-pin),
+.shared-sidebar-note svg,
+.shared-notes .button svg,
+.shared-origin svg {
+  color: var(--folder-tone);
+  flex: none;
+}
+.guide-pin {
+  display: inline-flex;
+  padding: 4px;
+}
+:is(.guide-folder, .space-folder) > :not(summary)::before,
+:is(.guide-folder, .space-folder) > :not(summary)::after {
+  content: none;
+}
+.shared-sidebar .shared-sidebar-note {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--radius-md);
-  overflow-wrap: anywhere;
+  font: 500 13px/1.4 var(--ui);
 }
-.shared-sidebar-reader[open] {
+.shared-sidebar .shared-sidebar-note[aria-current] {
+  background: color-mix(in srgb, var(--folder-tone) 16%, transparent);
+  box-shadow: none;
+}
+.shared-sidebar .shared-sidebar-note:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.shared-sidebar-heading {
+  padding-inline: 8px 2px;
+  color: var(--folder-tone);
+}
+.shared-document {
+  min-height: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  overflow: auto;
 }
-.shared-sidebar-reader::backdrop {
-  background: color-mix(in srgb, var(--ink) 32%, transparent);
-}
-.shared-sidebar-reader header {
+.shared-origin {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  margin: 12px 16px;
+  font: 600 13px/1.4 var(--ui);
+  color: var(--ink);
 }
-.shared-sidebar-reader h2 {
-  margin: 0;
-  font: 600 15px/1.4 var(--ui);
-  max-height: 20dvh;
-  overflow: auto;
+.shared-origin span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.shared-sidebar-reader .button,
+.shared-origin small {
+  flex: none;
+  font: 500 12px var(--ui);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--folder-tone) 10%, transparent);
+  color: var(--folder-tone);
+  padding: 4px 8px;
+}
+.shared-origin .button {
+  margin-inline-start: auto;
+}
 .shared-load-error .button {
-  flex-shrink: 0;
   min-height: 44px;
-}
-.shared-reading-area {
-  overflow: auto;
-  padding: clamp(16px, 4vw, 40px);
-}
-.shared-reading-area .markdown {
-  padding: 0;
-  margin: auto;
-  max-width: 70ch;
 }
 .shared-load-error {
   padding: 8px;

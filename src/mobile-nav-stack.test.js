@@ -228,3 +228,15 @@ test('durable navigation migrates the previous session once and survives a new W
     initialNavigation(),
   )
 })
+
+test('shared notes keep only identifiers and return to the library', () => {
+  const start = initialNavigation()
+  const route = { name: 'shared', id: 'n1', spaceId: 's1' }
+  const opened = navigate(start, {
+    type: 'push',
+    route: { ...route, body: 'private', title: 'private' },
+  })
+  assert.deepEqual(restoreNavigation(opened, () => false).screens.at(-1), route)
+  assert.deepEqual(navigate(opened, { type: 'back' }), start)
+  assert.equal(navigate(start, { type: 'push', route: { name: 'shared', id: 'n1' } }), start)
+})

@@ -47,7 +47,7 @@ function errorMessage(code) {
  * Shared spaces management panel (ADR 0054), used in both desktop SettingsDialog
  * and mobile Settings. Follows project CSS tokens without inline styles.
  */
-export function SpacesPanel({ sync }) {
+export function SpacesPanel({ sync, onOpenShared }) {
   const account = sync?.status?.account
   const [spaces, setSpaces] = useState([])
   const [invites, setInvites] = useState([])
@@ -471,7 +471,7 @@ export function SpacesPanel({ sync }) {
                       </div>
                     )}
 
-                    {hasKeys && <SharedNotes sync={sync} spaceId={space.id} />}
+                    {hasKeys && <SharedNotes sync={sync} space={space} onOpen={onOpenShared} />}
                     {detail?.members && (
                       <div className="spaces-subsection">
                         <h5 className="spaces-subsection-title">{t('spaces.members')}</h5>

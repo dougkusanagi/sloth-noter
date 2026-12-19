@@ -3218,3 +3218,17 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 [data-platform='mobile'] .cm-note-tabs > .button {
   min-height: 44px;
 }
+
+[data-platform='mobile'] .shared-sidebar :is(summary, .shared-sidebar-note, .icon-button) {
+  min-height: 44px;
+}
+[data-platform='mobile'] .shared-sidebar .icon-button {
+  min-width: 44px;
+}
+[data-platform='mobile'] .shared-sidebar .shared-sidebar-note {
+  font-size: 15px;
+}
+[data-platform='mobile'] .shared-origin {
+  margin: 14px 20px 0;
+  flex-wrap: wrap;
+}
