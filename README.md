@@ -144,6 +144,8 @@ A sessão fica no cofre de senhas do sistema; a versão web não sincroniza.
 
 **Dispositivos.** Cada novo pareamento de conta por QR cria uma sessão independente. Aparelhos que usavam a mesma sessão precisam entrar novamente para aparecer separados. A lista depende da migração 0008 e do servidor com a rota de sessões.
 
+**Telemetria beta.** O painel de administração agrega contas com solicitações autenticadas nos últimos 15 minutos (até 500 por instância), consultas de notas, gravações compartilhadas, conflitos, recusas de acesso, erros HTTP e respostas de pelo menos um segundo. Os contadores ficam em memória por instância do Worker. Eles reiniciam com ela e não representam totais globais. Nenhum conteúdo de nota é enviado à telemetria.
+
 **Administração:** `node server/admin.js` (sem painel web; usa o login do `wrangler`):
 `convite` cria um código e já o grava no servidor (cada código cria uma conta), `convites` e
 `contas` listam o que existe, `uso` mostra o uso do mês frente ao limite grátis do R2 e

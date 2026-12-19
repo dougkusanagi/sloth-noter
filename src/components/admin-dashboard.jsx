@@ -475,6 +475,33 @@ export function AdminDashboard({ client }) {
                 <div className="admin-card">
                   <h2 className="admin-card-title">{t('admin.telemetryTitle')}</h2>
                   <p className="admin-card-sub">{t('admin.telemetrySub')}</p>
+                  {telemetry?.activity && (
+                    <div className="admin-error-badges">
+                      {[
+                        'active',
+                        'reads',
+                        'sharedWrites',
+                        'conflicts',
+                        'denied',
+                        'slow',
+                        'failures',
+                      ].map((key) => (
+                        <span
+                          className="admin-pill"
+                          key={key}
+                          data-state={
+                            ['conflicts', 'denied', 'slow', 'failures'].includes(key) &&
+                            telemetry.activity[key]
+                              ? 'warn'
+                              : 'ok'
+                          }
+                        >
+                          {t('admin.activity.' + key)} · {telemetry.activity[key] ?? 0}
+                          {key === 'active' && telemetry.activity.active === 500 ? '+' : ''}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {!telemetry || telemetry.total === 0 ? (
                     <p className="admin-empty">{t('admin.telemetryEmpty')}</p>
                   ) : (

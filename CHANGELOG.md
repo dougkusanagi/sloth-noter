@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.104.0] — 2026-12-18
+
+Acompanhe contas ativas, consultas, gravações compartilhadas e falhas de sincronização no painel de administração. Veja os [detalhes da versão](changelog/0.104.0.md).
+
 ## [0.103.1] — 2026-12-18
 
 Novos pareamentos por QR recebem sessões independentes. Veja os [detalhes da versão](changelog/0.103.1.md).
