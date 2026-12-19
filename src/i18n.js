@@ -606,6 +606,12 @@ const messages = {
     'admin.freeTier': 'Free: {value}',
     'admin.cfNotConfigured':
       'Configure CF_API_TOKEN e CF_ACCOUNT_ID no Worker para ver requisições diárias do Workers e linhas lidas/escritas no D1.',
+    'trend.title': 'Últimos 15 minutos',
+    'trend.requests': 'Requisições',
+    'trend.failures': 'Erros',
+    'trend.ms': 'Latência',
+    'trend.none': 'Sem requisições',
+    'trend.hint': 'Dados por minuto desta instância desde que iniciou. Latência média por resposta. O último minuto está em andamento.',
     'admin.telemetryTitle': 'Telemetria por operação (isolado atual)',
     'admin.telemetrySub':
       'Sem escritas extras no D1 — ajuda a ajustar intervalos de sincronização.',
@@ -2274,6 +2280,12 @@ const messages = {
     'admin.freeTier': 'Free: {value}',
     'admin.cfNotConfigured':
       'Set CF_API_TOKEN and CF_ACCOUNT_ID on the Worker to view daily Workers requests and D1 row reads/writes.',
+    'trend.title': 'Last 15 minutes',
+    'trend.requests': 'Requests',
+    'trend.failures': 'Errors',
+    'trend.ms': 'Latency',
+    'trend.none': 'No requests',
+    'trend.hint': 'Per minute on this instance since startup. Latency is the average per response. The last minute is in progress.',
     'admin.telemetryTitle': 'Operation telemetry (current isolate)',
     'admin.telemetrySub': 'Zero extra D1 writes — helps tune sync intervals.',
     'admin.telemetryChanges': 'Change polling',

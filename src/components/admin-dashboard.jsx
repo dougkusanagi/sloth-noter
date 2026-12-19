@@ -58,6 +58,124 @@ function QuotaCard({ label, usedText, freeText, limitText, pct }) {
   )
 }
 
+function TrafficChart({ minutes }) {
+  const [metric, setMetric] = useState('requests')
+  const [chosen, choose] = useState(null)
+  const clock = new Intl.DateTimeFormat(currentLanguage().replace('_', '-'), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  const values = minutes.map((m) =>
+    metric === 'ms' ? (m.requests ? Math.round(m.ms / m.requests) : null) : m[metric],
+  )
+  const max = Math.max(2, Math.ceil(Math.max(...values) / 2) * 2)
+  const index = minutes.some((m) => m.at === chosen)
+    ? minutes.findIndex((m) => m.at === chosen)
+    : minutes.length - 1
+  const format = (v) =>
+    v === null
+      ? t('trend.none')
+      : v.toLocaleString(currentLanguage()) + (metric === 'ms' ? ' ms' : '')
+  const x = (i) => ((i + 0.5) * 300) / minutes.length
+  const y = (v) => 108 - (v * 98) / max
+  const points = values
+    .map((v, i) =>
+      v === null ? '' : (i === 0 || values[i - 1] === null ? 'M' : 'L') + x(i) + ' ' + y(v),
+    )
+    .join(' ')
+  const label = (i) =>
+    clock.format(minutes[i].at) + ' · ' + t('trend.' + metric) + ' · ' + format(values[i])
+  return (
+    <section className="admin-trend" aria-label={t('trend.title')}>
+      <div className="trend-head">
+        <strong>{t('trend.title')}</strong>
+        <span className="trend-value">
+          {clock.format(minutes[index].at)} · {format(values[index])}
+        </span>
+      </div>
+      <Segmented
+        name="trend"
+        label={t('trend.title')}
+        options={['requests', 'failures', 'ms'].map((id) => ({ id, text: t('trend.' + id) }))}
+        value={metric}
+        onChange={setMetric}
+      />
+      <div className="trend-grid">
+        <div className="trend-scale" aria-hidden="true">
+          <span>{fmtCount(max)}</span>
+          <span>{fmtCount(max / 2)}</span>
+          <span>0</span>
+        </div>
+        <div className="trend-plot" data-metric={metric}>
+          <svg viewBox="0 0 300 116" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="trafficFill" x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="currentColor" stopOpacity=".23" />
+                <stop offset="1" stopColor="currentColor" stopOpacity=".01" />
+              </linearGradient>
+            </defs>
+            {[10, 59, 108].map((h) => (
+              <path
+                key={h}
+                d={'M0 ' + h + 'H300'}
+                stroke="var(--line)"
+                strokeDasharray={h === 108 ? undefined : '3 3'}
+              />
+            ))}
+            {metric !== 'ms' && (
+              <path
+                d={points + ' L' + x(minutes.length - 1) + ' 108 L' + x(0) + ' 108 Z'}
+                fill="url(#trafficFill)"
+              />
+            )}
+            <path
+              d={points}
+              stroke="currentColor"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+              strokeLinejoin="round"
+            />
+            <path d={'M' + x(index) + ' 5V108'} stroke="currentColor" strokeDasharray="3 3" />
+            {values.map(
+              (v, i) =>
+                v !== null && (
+                  <circle
+                    key={i}
+                    cx={x(i)}
+                    cy={y(v)}
+                    r={i === index ? 4 : 2.3}
+                    fill="currentColor"
+                    stroke="var(--paper)"
+                  />
+                ),
+            )}
+          </svg>
+          {minutes.map(({ at }, i) => (
+            <button
+              type="button"
+              key={at}
+              className="trend-hit"
+              aria-label={label(i)}
+              aria-pressed={index === i}
+              onPointerEnter={() => choose(at)}
+              onFocus={() => choose(at)}
+              onClick={() => choose(at)}
+            />
+          ))}
+        </div>
+        <div className="trend-axis">
+          {[...new Set([0, Math.floor(minutes.length / 2), minutes.length - 1])].map((i) => (
+            <span key={i}>{clock.format(minutes[i].at)}</span>
+          ))}
+        </div>
+      </div>
+      <p className="admin-card-sub">{t('trend.hint')}</p>
+    </section>
+  )
+}
+
 export function AdminDashboard({ client }) {
   const [tab, setTab] = useState('overview')
   const [data, setData] = useState(null)
@@ -475,6 +593,7 @@ export function AdminDashboard({ client }) {
                 <div className="admin-card">
                   <h2 className="admin-card-title">{t('admin.telemetryTitle')}</h2>
                   <p className="admin-card-sub">{t('admin.telemetrySub')}</p>
+                  {telemetry?.minutes?.length > 0 && <TrafficChart minutes={telemetry.minutes} />}
                   {telemetry?.activity && (
                     <div className="admin-error-badges">
                       {[

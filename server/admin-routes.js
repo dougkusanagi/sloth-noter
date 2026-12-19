@@ -107,6 +107,7 @@ export function createTelemetryTracker(now = () => Date.now()) {
   let total = 0
   let burstWrites = 0
   // Bounded per Worker instance. Only the count leaves this tracker.
+  const minutes = Array(15)
   const activeAccounts = new Map()
   const lastWriteByAccount = new Map()
 
@@ -129,7 +130,15 @@ export function createTelemetryTracker(now = () => Date.now()) {
         lastWriteByAccount.set(accountId, start)
       }
       return (status, code = null) => {
-        const elapsed = Math.max(0, now() - start)
+        const end = now()
+        const elapsed = Math.max(0, end - start)
+        const minute = Math.floor(end / 60000)
+        const slot = minute % minutes.length
+        const at = minute * 60000
+        if (minutes[slot]?.at !== at) minutes[slot] = { at, requests: 0, failures: 0, ms: 0 }
+        minutes[slot].requests++
+        minutes[slot].ms += elapsed
+        if (status >= 400) minutes[slot].failures++
         if (elapsed >= 1000) activity.slow++
         if (status >= 400) activity.failures++
         if (status === 403) activity.denied++
@@ -169,10 +178,18 @@ export function createTelemetryTracker(now = () => Date.now()) {
       }
     },
     snapshot() {
-      const cutoff = now() - 15 * 60_000
+      const end = now()
+      const cutoff = end - 15 * 60_000
+      const last = Math.floor(end / 60000)
+      const first = Math.max(last - 14, Math.floor(startedAt / 60000))
       for (const [id, time] of activeAccounts) if (time < cutoff) activeAccounts.delete(id)
       const burstRatio = counts.noteWrites > 0 ? burstWrites / counts.noteWrites : 0
       return {
+        minutes: Array.from({ length: last - first + 1 }, (_, i) => {
+          const at = (first + i) * 60000
+          const item = minutes[(first + i) % minutes.length]
+          return item?.at === at ? { ...item } : { at, requests: 0, failures: 0, ms: 0 }
+        }),
         startedAt: new Date(startedAt).toISOString(),
         total,
         activity: { ...activity, active: activeAccounts.size },

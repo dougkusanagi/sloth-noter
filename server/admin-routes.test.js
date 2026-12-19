@@ -239,3 +239,24 @@ test('telemetry counts completed operations without disclosing note or member id
   ms += 16 * 60_000
   assert.equal(tracker.snapshot().activity.active, 0)
 })
+
+test('minute chart counts completions, skips admin traffic and expires reused slots', () => {
+  let time = 59800
+  const tracker = createTelemetryTracker(() => time)
+  tracker.record('GET', '/v1/admin/overview')(200)
+  const done = tracker.record('GET', '/v1/changes')
+  time = 60100
+  done(503)
+  tracker.record('GET', '/v1/notes/abc')(200)
+  const sample = tracker.snapshot()
+  assert.deepEqual(sample.minutes, [
+    { at: 0, requests: 0, failures: 0, ms: 0 },
+    { at: 60000, requests: 2, failures: 1, ms: 300 },
+  ])
+  time += 15 * 60000
+  assert.equal(tracker.snapshot().minutes.length, 15)
+  assert.ok(tracker.snapshot().minutes.every((m) => m.requests === 0))
+  tracker.record('GET', '/v1/changes')(200)
+  assert.equal(tracker.snapshot().minutes.at(-1).requests, 1)
+  assert.equal(sample.minutes[1].requests, 2)
+})

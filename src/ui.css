@@ -7951,3 +7951,92 @@ button.property-type-icon:hover {
 [data-platform='mobile'] .shared-compose textarea.shared-draft {
   min-height: clamp(200px, 50dvh, 640px);
 }
+
+.admin-trend {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 6px 0 10px;
+}
+.trend-head,
+.trend-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.trend-value,
+.trend-axis {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.trend-value {
+  color: var(--ink);
+  font-weight: 600;
+}
+.admin-trend .segmented {
+  justify-self: start;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.trend-plot {
+  position: relative;
+  display: flex;
+  height: 138px;
+  color: var(--accent);
+}
+.trend-plot[data-metric='failures'] {
+  color: var(--danger);
+}
+.trend-plot[data-metric='ms'] {
+  color: var(--ok);
+}
+.trend-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.trend-hit {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: crosshair;
+}
+.trend-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.admin-trend .admin-card-sub {
+  margin: 0;
+  line-height: 1.4;
+}
+@media (max-width: 600px) {
+  .admin-trend .segmented label {
+    min-height: 44px;
+  }
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 9px;
+}
+.trend-axis {
+  grid-column: 2;
+}
+.trend-scale {
+  font: 11px var(--mono);
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  padding: 5px 0 2px;
+}
