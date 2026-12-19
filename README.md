@@ -142,6 +142,8 @@ A sessão fica no cofre de senhas do sistema; a versão web não sincroniza.
 
 **Sincronização compartilhada.** A nota aberta é consultada ao sincronizar, quando está visível e sem edição em andamento. Use **Atualizar nota** para consultar antes. Em caso de conflito, copie o rascunho antes de cancelar. Rascunhos ficam na memória da sessão. A edição preserva anexos existentes e não envia novos arquivos locais. Aplique a migração 0009 antes de atualizar o Worker para as permissões por nota.
 
+**Dispositivos.** Cada novo pareamento de conta por QR cria uma sessão independente. Aparelhos que usavam a mesma sessão precisam entrar novamente para aparecer separados. A lista depende da migração 0008 e do servidor com a rota de sessões.
+
 **Administração:** `node server/admin.js` (sem painel web; usa o login do `wrangler`):
 `convite` cria um código e já o grava no servidor (cada código cria uma conta), `convites` e
 `contas` listam o que existe, `uso` mostra o uso do mês frente ao limite grátis do R2 e

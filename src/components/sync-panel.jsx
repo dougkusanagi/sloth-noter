@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Cloud, Eye, EyeOff, LogOut, Monitor, QrCode, RefreshCw, Smartphone } from 'lucide-react'
 import { t } from '../i18n.js'
 import { DEFAULT_SERVER, MIN_PASSWORD } from '../sync/account.js'
@@ -81,25 +81,45 @@ function SyncStatus({ sync }) {
   const [devicesState, setDevicesState] = useState('idle')
   const [revokingId, setRevokingId] = useState(null)
 
+  const sessionSync = useRef(sync)
+  sessionSync.current = sync
+  const requestNumber = useRef(0)
   const loadDevices = useCallback(async () => {
-    if (!status.account || typeof sync.listSessions !== 'function') return
+    const sync = sessionSync.current
+    if (!sync.status.account || typeof sync.listSessions !== 'function') return
+    const request = ++requestNumber.current
     setDevicesState('loading')
     try {
       const list = await sync.listSessions()
+      if (request !== requestNumber.current) return
       setDevices(list)
       setDevicesState('ready')
     } catch (error) {
-      setDevicesState(error?.code === 'no_accounts' ? 'unavailable' : 'error')
+      if (request !== requestNumber.current) return
+      setDevicesState(
+        error?.code === 'unauthorized'
+          ? 'expired'
+          : error?.code === 'no_accounts'
+            ? 'unavailable'
+            : 'error',
+      )
     }
-  }, [status.account, sync])
+  }, [])
+  useEffect(() => {
+    setDevices([])
+    return () => {
+      requestNumber.current++
+    }
+  }, [status.account?.email, status.server])
 
   useEffect(() => {
     if (status.state === 'idle' || status.state === 'error') void loadDevices()
-  }, [status.state, status.account?.email, loadDevices])
+  }, [status.state, status.account?.email, status.server, loadDevices])
 
   async function handleRevokeDevice(device) {
     const label = device.deviceName || t('sync.deviceFallback')
     if (!window.confirm(t('sync.deviceSignOutConfirm', { device: label }))) return
+    requestNumber.current++
     setRevokingId(device.id)
     try {
       await sync.revokeSession(device.id, { current: Boolean(device.current) })
@@ -297,7 +317,7 @@ function SyncStatus({ sync }) {
               <button
                 type="button"
                 className="button sync-refresh-btn"
-                disabled={devicesState === 'loading'}
+                disabled={devicesState === 'loading' || Boolean(revokingId)}
                 onClick={() => void loadDevices()}
                 aria-label={t('sync.devicesRefresh')}
               >
@@ -317,9 +337,11 @@ function SyncStatus({ sync }) {
                 <div className="sync-row">
                   <span className="sync-row-desc">{t('sync.devicesUnavailable')}</span>
                 </div>
-              ) : devicesState === 'error' ? (
+              ) : devicesState === 'expired' || devicesState === 'error' ? (
                 <div className="sync-row">
-                  <span className="sync-row-desc">{t('sync.devicesError')}</span>
+                  <span className="sync-row-desc">
+                    {t(devicesState === 'expired' ? 'sync.sessionExpired' : 'sync.devicesError')}
+                  </span>
                 </div>
               ) : devices.length === 0 ? (
                 <div className="sync-row">

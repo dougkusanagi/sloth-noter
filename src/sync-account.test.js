@@ -3,7 +3,15 @@ import assert from 'node:assert/strict'
 import { createServer, memoryDirectory } from '../server/accounts.js'
 import { createApi } from '../server/api.js'
 import { memoryStore } from '../server/memory-store.js'
-import { recoverAccount, signIn, signOut, signUp } from './sync/account.js'
+import {
+  fetchSessions,
+  pairSession,
+  revokeSession,
+  recoverAccount,
+  signIn,
+  signOut,
+  signUp,
+} from './sync/account.js'
 import { createClient } from './sync/client.js'
 import { accountKeys, unwrapNoteKey, wrapNoteKey } from './sync/crypto.js'
 
@@ -194,4 +202,31 @@ test('the app checks the form before deriving keys and explains an old server', 
     }),
     { code: 'no_accounts' },
   )
+})
+
+test('paired devices have distinct sessions and can be revoked independently', async () => {
+  const { fetch } = await setup()
+  const { token } = await account(fetch)
+  const auth = { server: SERVER, token, fetch }
+  const paired = await pairSession(auth)
+  const sessions = await fetchSessions(auth)
+  assert.equal(sessions.length, 2)
+  assert.equal(sessions.filter((d) => d.current).length, 1)
+  await revokeSession({ ...auth, sessionId: sessions.find((d) => !d.current).id })
+  assert.equal((await fetchSessions(auth)).length, 1)
+  await assert.rejects(() => fetchSessions({ ...auth, token: paired }), { code: 'unauthorized' })
+})
+
+test('device listing distinguishes unsupported servers from an expired session and invalid replies', async () => {
+  const auth = { server: SERVER, token: 'token' }
+  for (const [status, code] of [
+    [401, 'unauthorized'],
+    [404, 'no_accounts'],
+    [200, 'failed'],
+  ]) {
+    await assert.rejects(
+      () => fetchSessions({ ...auth, fetch: async () => Response.json({}, { status }) }),
+      { code },
+    )
+  }
 })

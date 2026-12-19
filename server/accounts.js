@@ -292,6 +292,22 @@ export function createServer({
           finishTelemetry(204)
           return new Response(null, { status: 204, headers: CORS })
         }
+        if (request.method === 'POST' && path === '/v1/sessions/paired') {
+          const blocked = slowDown('pair:' + account)
+          if (blocked) {
+            finishTelemetry(429)
+            return blocked
+          }
+          const body = await readBody(request)
+          if (!body) {
+            finishTelemetry(400)
+            return fail(400, 'bad_request')
+          }
+          const paired = newToken()
+          await directory.createSession(account, await hash(paired), parseDeviceMeta(body))
+          finishTelemetry(201)
+          return json(201, { token: paired })
+        }
         if (request.method === 'GET' && path === '/v1/sessions') {
           const sessions = directory.listSessions
             ? await directory.listSessions(account, tokenHash)
@@ -305,7 +321,9 @@ export function createServer({
             ? await directory.revokeSessionById(account, sessionMatch[1])
             : false
           finishTelemetry(revoked ? 204 : 404)
-          return revoked ? new Response(null, { status: 204, headers: CORS }) : fail(404, 'not_found')
+          return revoked
+            ? new Response(null, { status: 204, headers: CORS })
+            : fail(404, 'not_found')
         }
         const adminResponse = await routeAdmin({
           request,

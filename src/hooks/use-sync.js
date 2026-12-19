@@ -13,6 +13,7 @@ import {
   fetchAccountProfile,
   fetchAdminOverview,
   fetchSessions,
+  pairSession,
   recoverAccount,
   revokeAccountSessions,
   revokeAdminInvite,
@@ -355,9 +356,10 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     async connectFromPairing({ server, token, key, email, name, publicKey, privateKey }) {
       const keyBytes = typeof key === 'string' ? fromBase64(key) : key
       const previous = secrets.current
+      const paired = email ? await pairSession({ server, token }) : token
       const value = {
         server,
-        token,
+        token: paired,
         key: toBase64(keyBytes),
         email,
         name,
@@ -366,7 +368,8 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       await writeSyncSecrets(vault.current, value)
       secrets.current = value
       retryUntil.current = 0
-      if (previous?.email) void signOut({ server: previous.server, token: previous.token })
+      if (previous?.email && previous.token !== token)
+        void signOut({ server: previous.server, token: previous.token })
       await run()
     },
     /** Lists active devices/sessions logged into the current account. */

@@ -310,6 +310,7 @@ const messages = {
     'shared.markdown': 'Editar Markdown da nota compartilhada',
     'shared.draft': 'Edite o Markdown e salve antes de sair do aplicativo.',
     'spaces.error.conflict': 'A nota mudou em outro aparelho. Copie seu texto e cancele a edição para abrir a versão atual.',
+    'sync.sessionExpired': 'O servidor recusou esta sessão. Entre novamente para consultar os dispositivos.',
 
     'spaces.loadingNotes': 'Consultando o espaço…',
     'spaces.noNotes': 'Este espaço ainda não tem notas.',
@@ -1978,6 +1979,7 @@ const messages = {
     'shared.markdown': 'Edit shared Markdown',
     'shared.draft': 'Edit Markdown and save before exiting the app.',
     'spaces.error.conflict': 'The note changed on another device. Copy your text and cancel to open the latest version.',
+    'sync.sessionExpired': 'The server rejected this session. Sign in again to see devices.',
 
     'spaces.loadingNotes': 'Loading space data…',
     'spaces.noNotes': 'This space has no notes yet.',

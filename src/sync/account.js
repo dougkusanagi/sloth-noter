@@ -90,6 +90,7 @@ async function post(server, path, body, { fetch = globalThis.fetch, token, metho
     .catch(() => null)
   if (SERVER_CODES.has(code))
     throw new SyncError(code, Number(response.headers.get('retry-after')) || undefined)
+  if (token && response.status === 401) throw new SyncError('unauthorized')
   // A server from before accounts answers 404 (or 401 for routes it does not know).
   if (response.status === 404 || (response.status === 401 && code === 'unauthorized'))
     throw new SyncError('no_accounts')
@@ -217,10 +218,17 @@ export async function signOut({ server, token, fetch }) {
   }
 }
 
+export async function pairSession({ server, token, fetch }) {
+  const result = await post(server, '/v1/sessions/paired', currentDeviceInfo(), { token, fetch })
+  if (typeof result?.token !== 'string' || result.token.length < 32) throw new SyncError('failed')
+  return result.token
+}
+
 /** Lists active sessions (devices) for the authenticated account. */
 export async function fetchSessions({ server, token, fetch }) {
   const result = await post(server, '/v1/sessions', null, { fetch, token, method: 'GET' })
-  return Array.isArray(result?.sessions) ? result.sessions : []
+  if (!Array.isArray(result?.sessions)) throw new SyncError('failed')
+  return result.sessions
 }
 
 /** Revokes a specific session (signs out that device). */

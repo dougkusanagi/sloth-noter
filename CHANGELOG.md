@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.103.1] — 2026-12-18
+
+Novos pareamentos por QR recebem sessões independentes. Veja os [detalhes da versão](changelog/0.103.1.md).
+
 ## [0.103.0] — 2026-12-18
 
 Edite notas compartilhadas e ajuste permissões por nota. Veja os [detalhes da versão](changelog/0.103.0.md).
