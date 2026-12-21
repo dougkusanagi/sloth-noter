@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.107.0] — 2026-12-20
+
+Edite notas compartilhadas direto, com salvamento automático. Veja os [detalhes da versão](changelog/0.107.0.md).
+
 ## [0.106.0] — 2026-12-20
 
 No Android, mova notas pessoais para espaços compartilhados. Veja os [detalhes da versão](changelog/0.106.0.md).

@@ -2642,18 +2642,34 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             sync={sync}
             spaceId={route.spaceId}
             id={route.id}
+            onCopy={copy}
           >
-            {(note) => (
-              <div className="mobile-reading-wrap">
-                <Markdown
-                  text={note.body}
-                  onCopy={copy}
-                  wrapLines={prefs.wrapLines !== false}
-                  wrapPage={pageWrap}
-                  focusableTables
-                />
-              </div>
-            )}
+            {(note, edit) =>
+              edit ? (
+                <div className="mobile-shared-editor">
+                  <VisualEditor
+                    noteId={`shared:${route.spaceId}:${route.id}`}
+                    body={edit.body}
+                    outline={false}
+                    wrapLines={prefs.wrapLines !== false}
+                    wrapPage={pageWrap}
+                    onCopy={copy}
+                    onChange={(body) => edit.onBody(body)}
+                    onReady={() => {}}
+                  />
+                </div>
+              ) : (
+                <div className="mobile-reading-wrap">
+                  <Markdown
+                    text={note.body}
+                    onCopy={copy}
+                    wrapLines={prefs.wrapLines !== false}
+                    wrapPage={pageWrap}
+                    focusableTables
+                  />
+                </div>
+              )
+            }
           </SharedNoteContent>
         )}
         {route.name === 'guide' && (

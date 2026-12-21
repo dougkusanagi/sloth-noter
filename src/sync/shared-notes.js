@@ -96,6 +96,7 @@ export async function readSharedNote({ client, key, previousKeys = [], id, cache
   } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
   if (trashed) throw new SyncError('not_found')
   let text = body
+  const inline = []
   for (const { src } of imageReferences(body)) {
     const path = normalizeImageSource(src)
     if (isChangelogImage(path) || /^(https?:|data:)/i.test(path)) continue
@@ -105,13 +106,25 @@ export async function readSharedNote({ client, key, previousKeys = [], id, cache
         ? await client.getBlob(sha)
         : null
     if (!sealed) throw new SyncError('missing_image')
-    text = replaceImageSource(
-      text,
-      src,
-      bytesDataUrl(await decryptBlob(noteKey, path, sealed, sha), path),
-    )
+    if (inline.some(([known]) => known === src)) continue
+    const url = bytesDataUrl(await decryptBlob(noteKey, path, sealed, sha), path)
+    inline.push([src, url])
+    text = replaceImageSource(text, src, url)
   }
-  return { name, body: text, source: body, revision: remote.revision }
+  return { name, body: text, source: body, inline, revision: remote.revision }
+}
+
+// The editor shows decrypted images as data URLs; the space keeps the asset paths.
+export function sharedDisplay(note, source) {
+  let text = source
+  for (const [src, url] of note.inline ?? []) text = replaceImageSource(text, src, url)
+  return text
+}
+
+export function sharedSource(note, display) {
+  let text = display
+  for (const [src, url] of note.inline ?? []) text = replaceImageSource(text, url, src)
+  return text
 }
 
 export async function saveSharedNote({

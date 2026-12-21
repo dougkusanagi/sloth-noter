@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  // Limits keep the machine usable: few browsers at a time, stop early on a hung or failing test.
+  workers: 2,
+  timeout: 30_000,
+  maxFailures: process.env.CI ? 0 : 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',

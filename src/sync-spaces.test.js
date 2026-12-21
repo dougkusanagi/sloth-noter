@@ -16,6 +16,8 @@ import {
   publishSharedNote,
   readSharedNote,
   saveSharedNote,
+  sharedDisplay,
+  sharedSource,
 } from './sync/shared-notes.js'
 import { createSpaceSyncClient, createSpacesClient } from './sync/spaces.js'
 
@@ -171,10 +173,12 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
   )
   const bobContext = { client: bobSyncClient, key: bobSpaceKey }
   assert.ok((await listSharedNotes(bobContext)).some(({ id }) => id === moved.id))
-  assert.match(
-    (await readSharedNote({ ...bobContext, id: moved.id })).body,
-    /data:image\/png;base64,AQID/,
-  )
+  const opened = await readSharedNote({ ...bobContext, id: moved.id })
+  assert.match(opened.body, /data:image\/png;base64,AQID/)
+  // Edits made over the image previews are saved with the original asset path.
+  const typed = sharedDisplay(opened, opened.source + ' atualizado')
+  assert.equal(typed, opened.body + ' atualizado')
+  assert.equal(sharedSource(opened, typed), moved.body + ' atualizado')
   const initialMembers = await aliceSpaces.getSpace(space.id)
   const target = initialMembers.members.find((m) => m.role === 'editor').accountId
   const edit = {

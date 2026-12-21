@@ -414,7 +414,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const accountKey = JSON.stringify([sync.status.server, sync.status.account?.email])
   const [sharedTabs, setSharedTabs] = useState([])
   const shared = sharedTabs.find((tab) => tab.key === releaseDoc && tab.account === accountKey)
-  const [sharedMode, setSharedMode] = useState('reading')
+  const [sharedMode, setSharedMode] = useState('visual')
   useEffect(() => {
     setSharedTabs((tabs) => tabs.filter((tab) => tab.account === accountKey))
     setReleaseDoc((doc) => (doc?.startsWith('shared:') ? null : doc))
@@ -2034,7 +2034,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const lastTextMode = useRef('visual')
   function changeMode(next) {
     if (shared) {
-      if (next !== 'board') setSharedMode(next === 'source' ? 'source' : 'reading')
+      if (next !== 'board') setSharedMode(next)
       setMenuOpen(false)
       return
     }
@@ -3229,7 +3229,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           }}
           onPasteCapture={(event) => {
             if (shared) {
-              if (event.target.closest('.shared-draft')) return
+              if (event.target.closest('.shared-body')) return
               event.preventDefault()
               return
             }
@@ -3404,26 +3404,28 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     sync={sync}
                     spaceId={shared.spaceId}
                     id={shared.id}
+                    onCopy={copyCode}
                   >
-                    {(note) =>
+                    {(note, edit) =>
                       sharedMode === 'source' ? (
                         <div className="source-editor-wrap">
                           <textarea
-                            readOnly
+                            readOnly={!edit}
                             wrap={pageWrap ? 'soft' : 'off'}
                             aria-label={t('mode.sourceEditor')}
-                            value={note.body}
+                            value={edit ? edit.source : note.source}
+                            onChange={(event) => edit?.onSource(event.target.value)}
                           />
                         </div>
                       ) : (
                         <VisualEditor
                           noteId={shared.key}
-                          body={note.body}
-                          readOnly
+                          body={edit ? edit.body : note.body}
+                          readOnly={!edit || sharedMode === 'reading'}
                           wrapLines={prefs.wrapLines !== false}
                           wrapPage={pageWrap}
                           onCopy={copyCode}
-                          onChange={() => {}}
+                          onChange={(body) => edit?.onBody(body)}
                           onReady={() => {}}
                         />
                       )
@@ -3750,7 +3752,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               ['reading', t('mode.reading')],
               ['board', t('mode.board')],
             ].map(([value, label], index) =>
-              shared && !['source', 'reading'].includes(value) ? null : (
+              shared && value === 'board' ? null : (
                 <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
                   <label>
                     <input

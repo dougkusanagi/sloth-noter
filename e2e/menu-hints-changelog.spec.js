@@ -252,6 +252,7 @@ for (const width of [390, 1280]) {
     await expect(document).toContainText('Um resumo de cada versão do Sloth Note')
     await page.context().setOffline(true)
     const release = document.locator('[data-wiki^="Sloth Note 0.99.1"]')
+    await scrollNewsTo(page, release)
     await release.click()
     await expect(document).toContainText('F10 no modo foco')
     await document.locator('[data-wiki^="Novidades"]').click()

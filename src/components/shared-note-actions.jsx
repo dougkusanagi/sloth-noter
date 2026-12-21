@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from './dialogs.jsx'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
-import { FileSymlink, LockKeyhole, RefreshCw, UsersRound, Pencil } from 'lucide-react'
+import { FileSymlink, LockKeyhole, RefreshCw, UsersRound } from 'lucide-react'
+import { sharedDisplay, sharedSource } from '../sync/shared-notes.js'
 
 export function sharedError(error) {
   switch (error?.code) {
@@ -178,37 +179,98 @@ export function SharedNotes({ sync, space, onOpen }) {
 }
 
 // Recheck access on each open. Discard late responses when switching notes.
-export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
+// Editors write straight into the note; each pause saves against the revision they
+// started from, so a concurrent change stops the autosave instead of overwriting it.
+const SAVE_DELAY = 800
+
+export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy }) {
   const key = JSON.stringify([sync.status.server, sync.status.account?.email, spaceId, id])
   const drafts = sync.sharedDrafts
   const [draft, setDraft] = useState(() => drafts.get(key))
   const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [conflict, setConflict] = useState(false)
   const [message, setMessage] = useState('')
   const [discard, setDiscard] = useState(false)
-  function cancel() {
-    changeDraft(null)
-    retry((n) => n + 1)
-  }
   const [permissions, setPermissions] = useState(false)
+  const [attempt, retry] = useState(0)
+  const [result, setResult] = useState(null)
+  const syncRef = useRef(sync)
+  syncRef.current = sync
+  const mounted = useRef(true)
+  const savingRef = useRef(false)
+  const conflictRef = useRef(false)
+  conflictRef.current = conflict
   function changeDraft(next) {
     if (next) drafts.set(key, next)
     else drafts.delete(key)
-    setDraft(next)
-    setMessage('')
+    if (mounted.current) setDraft(next)
   }
-  async function save() {
-    if (busy) return
-    setBusy(true)
+  function reload() {
+    changeDraft(null)
+    setConflict(false)
+    setMessage('')
+    retry((n) => n + 1)
+  }
+  // The shared map is the source of truth, so a save finished after reopening the
+  // note is not repeated by the new view.
+  async function flush() {
+    const pending = drafts.get(key)
+    if (!pending || savingRef.current || conflictRef.current) return
+    savingRef.current = true
+    if (mounted.current) {
+      setSaving(true)
+      setMessage('')
+    }
     try {
-      await sync.saveSharedNote(spaceId, id, draft.revision, draft.body)
-      if (drafts.get(key) === draft) changeDraft(null)
-      retry((n) => n + 1)
+      const revision = await syncRef.current.saveSharedNote(
+        spaceId,
+        id,
+        pending.revision,
+        pending.source,
+      )
+      const latest = drafts.get(key)
+      if (latest === pending) changeDraft(null)
+      else if (latest) changeDraft({ ...latest, revision })
+      if (mounted.current) {
+        setSaved(true)
+        setResult((current) =>
+          current?.note
+            ? {
+                note: {
+                  ...current.note,
+                  revision,
+                  source: pending.source,
+                  body: sharedDisplay(current.note, pending.source),
+                },
+              }
+            : current,
+        )
+      }
     } catch (e) {
-      setMessage(sharedError(e))
+      if (!mounted.current) return
+      if (e?.code === 'conflict') setConflict(true)
+      else setMessage(sharedError(e))
     } finally {
-      setBusy(false)
+      savingRef.current = false
+      if (mounted.current) setSaving(false)
     }
   }
+  const flushRef = useRef(flush)
+  flushRef.current = flush
+  useEffect(() => {
+    if (!draft || saving || conflict || message) return
+    const timer = setTimeout(() => flushRef.current(), SAVE_DELAY)
+    return () => clearTimeout(timer)
+  }, [draft, saving, conflict, message])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      void flushRef.current()
+    }
+  }, [])
   async function restrict(member, restricted) {
     if (busy) return
     setBusy(true)
@@ -229,10 +291,6 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
       setBusy(false)
     }
   }
-  const [attempt, retry] = useState(0)
-  const [result, setResult] = useState(null)
-  const syncRef = useRef(sync)
-  syncRef.current = sync
   useEffect(() => {
     let active = true
     setResult(null)
@@ -253,7 +311,8 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
   useEffect(() => {
     if (lastSync.current === sync.status.at) return
     lastSync.current = sync.status.at
-    if (!result?.note || busy || draft || sync.status.state !== 'idle' || document.hidden) return
+    if (!result?.note || busy || saving || draft || sync.status.state !== 'idle' || document.hidden)
+      return
     let active = true
     syncRef.current.readSharedNote(spaceId, id, result.note).then(
       (note) => {
@@ -269,7 +328,7 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
     return () => {
       active = false
     }
-  }, [sync.status.at, sync.status.state, busy, draft, result, spaceId, id])
+  }, [sync.status.at, sync.status.state, busy, saving, draft, result, spaceId, id])
   if (!result) return <p role="status">{t('spaces.loadingNotes')}</p>
   if (result.error)
     return (
@@ -283,7 +342,23 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
   const { note } = result
   const owner = note.role === 'owner'
   const editable = owner || (note.role === 'editor' && !note.readers?.length)
-  const conflict = draft && draft.revision !== note.revision
+  const source = draft?.source ?? note.source
+  function changeSource(next) {
+    if (next === source) return
+    setSaved(false)
+    setMessage('')
+    changeDraft({ source: next, revision: draft?.revision ?? note.revision })
+  }
+  const edit =
+    editable && !conflict
+      ? {
+          source,
+          body: draft ? sharedDisplay(note, draft.source) : note.body,
+          onSource: changeSource,
+          onBody: (body) => changeSource(sharedSource(note, body)),
+        }
+      : null
+  const state = saving || (draft && !message && !conflict) ? 'saving' : saved ? 'saved' : null
   return (
     <>
       <div className="shared-origin">
@@ -295,15 +370,10 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
             {t('changelog.readOnly')}
           </small>
         )}
-        {editable && !draft && (
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => changeDraft({ body: note.source, revision: note.revision })}
-          >
-            <Pencil size={15} />
-            {t('shared.edit')}
-          </button>
+        {editable && (
+          <em className="shared-save-state" role="status">
+            {state && t(state === 'saving' ? 'shared.saving' : 'shared.saved')}
+          </em>
         )}
         {owner && note.readers && (
           <button
@@ -316,7 +386,7 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
             {t('shared.permissions')}
           </button>
         )}
-        {!draft && (
+        {!draft && !saving && (
           <button
             className="icon-button"
             aria-label={t('shared.refresh')}
@@ -359,58 +429,58 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose }) {
           ))}
         </div>
       )}
+      {conflict && draft && (
+        <div className="shared-alert" role="alert">
+          <p>{t('spaces.error.conflict')}</p>
+          <div className="shared-tools">
+            {onCopy && (
+              <button className="button" onClick={() => onCopy(draft.source)}>
+                {t('shared.copyDraft')}
+              </button>
+            )}
+            <button className="button primary" onClick={() => setDiscard(true)}>
+              {t('shared.openLatest')}
+            </button>
+          </div>
+        </div>
+      )}
       {message && (
-        <p className="shared-load-error" role="alert">
-          {message}
-        </p>
+        <div className="shared-alert" role="alert">
+          <p>{message}</p>
+          {draft && (
+            <div className="shared-tools">
+              <button className="button" disabled={saving} onClick={() => flush()}>
+                {t('recovery.retry')}
+              </button>
+            </div>
+          )}
+        </div>
       )}
       {discard && (
         <ConfirmDialog
           message={t('shared.discardConfirm')}
           onAnswer={(yes) => {
             setDiscard(false)
-            if (yes) cancel()
+            if (yes) reload()
           }}
         />
       )}
-      {draft ? (
-        <div className="shared-compose">
-          <div className="shared-tools">
-            <button
-              className="button primary"
-              disabled={busy || !editable || conflict}
-              onClick={save}
-            >
-              {t(busy ? 'shared.saving' : 'shared.save')}
-            </button>
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() => (draft.body === note.source ? cancel() : setDiscard(true))}
-            >
-              {t('shared.cancel')}
-            </button>
-          </div>
-          <p role="status">{t(conflict ? 'spaces.error.conflict' : 'shared.draft')}</p>
-          <textarea
-            autoFocus
-            className="shared-draft"
-            onKeyDown={(event) => {
-              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-                event.preventDefault()
-                event.stopPropagation()
-                if (editable && !conflict) void save()
-              }
-            }}
-            aria-label={t('shared.markdown')}
-            readOnly={busy || !editable}
-            value={draft.body}
-            onChange={(e) => changeDraft({ ...draft, body: e.target.value })}
-          />
-        </div>
-      ) : (
-        children(note)
-      )}
+      <div
+        className="shared-body"
+        onKeyDownCapture={(event) => {
+          if (!edit || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
+          event.preventDefault()
+          event.stopPropagation()
+          void flush()
+        }}
+      >
+        {children(
+          conflict && draft
+            ? { ...note, body: sharedDisplay(note, draft.source), source: draft.source }
+            : note,
+          edit,
+        )}
+      </div>
     </>
   )
 }
