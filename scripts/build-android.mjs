@@ -158,17 +158,32 @@ if (
 // Tauri has already compiled the library. Copy it and package it without repeating
 // the Rust task when Windows Developer Mode is unavailable.
 const jni = path.join(android, 'app', 'src', 'main', 'jniLibs', 'arm64-v8a')
+const profile = isDebug ? 'debug' : 'release'
+const variant = isDebug ? 'Debug' : 'Release'
 await mkdir(jni, { recursive: true })
 await copyFile(
-  path.join(root, 'src-tauri', 'target', 'aarch64-linux-android', 'debug', 'libsloth_note_lib.so'),
+  path.join(root, 'src-tauri', 'target', 'aarch64-linux-android', profile, 'libsloth_note_lib.so'),
   path.join(jni, 'libsloth_note_lib.so'),
 )
 const packaged = await run(
   env.ComSpec || 'cmd.exe',
-  ['/d', '/c', '.\\gradlew.bat assembleArm64Debug -x rustBuildArm64Debug --console=plain'],
+  [
+    '/d',
+    '/c',
+    `.\\gradlew.bat assembleArm64${variant} -x rustBuildArm64${variant} --console=plain`,
+  ],
   android,
 )
 if (packaged.code !== 0) process.exit(packaged.code || 1)
 await exportApk(
-  path.join(android, 'app', 'build', 'outputs', 'apk', 'arm64', 'debug', 'app-arm64-debug.apk'),
+  path.join(
+    android,
+    'app',
+    'build',
+    'outputs',
+    'apk',
+    'arm64',
+    profile,
+    `app-arm64-${profile}.apk`,
+  ),
 )

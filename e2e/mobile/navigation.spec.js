@@ -183,6 +183,22 @@ test('#5 browser back closes action sheets and returns focus', async ({ page }) 
   await expect(trigger).toBeFocused()
 })
 
+test('moving to a space without an account preserves the personal note', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.SlothShare = { finishActivity() {} }
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).press('Enter')
+  await page.getByRole('button', { name: 'Mover para um espaço' }).tap()
+  const move = page.getByRole('dialog', { name: 'Mover para um espaço' })
+  await expect(move.getByRole('alert')).toContainText('Entre na sua conta')
+  await page.evaluate(() => window.__slothMobileBack())
+  await expect(move).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Mover para um espaço' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-note-id="meeting"]')).toContainText('Reunião')
+})
+
 test('trash provides undo and pinning remains after reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Fixar nota', exact: true }).tap()

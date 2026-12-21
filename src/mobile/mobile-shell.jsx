@@ -63,6 +63,7 @@ import {
   Search,
   Settings,
   Share2,
+  UsersRound,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -125,7 +126,7 @@ import { QrNoteDialog } from '../components/qr-note-dialog.jsx'
 import { decodeQrNotePayload } from '../qr-bridge.js'
 import { SyncPanel } from '../components/sync-panel.jsx'
 import { SharedSidebar } from '../components/shared-sidebar.jsx'
-import { SharedNoteContent } from '../components/shared-note-actions.jsx'
+import { MoveToSpaceDialog, SharedNoteContent } from '../components/shared-note-actions.jsx'
 import { SpacesPanel } from '../components/spaces-panel.jsx'
 import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
@@ -456,7 +457,14 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         return true
       },
     })
-    const guardedBack = () => (transferPending.current ? true : handleBack())
+    const guardedBack = () => {
+      const move = document.querySelector('.space-move-dialog[open]')
+      if (move) {
+        move.querySelector('button[type="button"]')?.click()
+        return true
+      }
+      return transferPending.current ? true : handleBack()
+    }
     window.__slothMobileBack = guardedBack
     return () => {
       if (window.__slothMobileBack === guardedBack) delete window.__slothMobileBack
@@ -549,6 +557,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       dialog.current.querySelector('[data-rename-trigger]:not(:disabled)').focus()
     else dialog.current?.querySelector('button')?.focus()
     const key = (event) => {
+      if (event.target.closest?.('.space-move-dialog')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         dispatch({ type: 'back' })
@@ -690,6 +699,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     back()
     toast(t('mobile.folderCreated', { name }))
   }
+  const [noteToShare, setNoteToShare] = useState(null)
   const [lastSpace, setLastSpace] = useState(null)
   function openShared(space, note) {
     setLastSpace(space.id)
@@ -3813,6 +3823,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                           {t('mobile.moveSection')}
                         </button>
                       )}
+                      {!actionsNote.external && (
+                        <button disabled={blocked} onClick={() => setNoteToShare(actionsNote)}>
+                          <UsersRound size={20} aria-hidden="true" />
+                          {t('spaces.moveNote')}
+                        </button>
+                      )}
                       {groups.length > 0 && (
                         <button
                           disabled={blocked}
@@ -4056,6 +4072,27 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         hidden
         onChange={(event) => importNote(event.target.files?.[0])}
       />
+      {noteToShare && (
+        <MoveToSpaceDialog
+          note={noteToShare}
+          sync={sync}
+          onClose={() => setNoteToShare(null)}
+          onMoved={(note, space) => {
+            const latest = current.current.notes.find(({ id }) => id === note.id)
+            if (
+              !latest ||
+              latest.external ||
+              latest.body !== note.body ||
+              latest.name !== note.name
+            )
+              return false
+            setNoteToShare(null)
+            setLastSpace(space.id)
+            removeNote(note.id)
+            return true
+          }}
+        />
+      )}
       {qrNote && <QrNoteDialog note={qrNote} onClose={() => setQrNote(null)} />}
       {transferBusy && (
         <div className="mobile-transfer" role="status">
