@@ -35,7 +35,8 @@ test('In-app tutorial opens practice note in focus mode and keeps typed text on 
   await expect(page.locator('.release-doc')).toContainText('1. Primeira nota')
   const video = page.locator('.release-doc video.tutorial-video-player')
   await expect(video).toBeVisible()
-  await expect(video.locator('source')).toHaveAttribute('src', '/tutorial/tutorial-sloth-note.mp4')
+  // The bundled file is loaded whole, so the video can seek offline.
+  await expect(video).toHaveAttribute('src', /^blob:/)
   const compact = await video.boundingBox()
   expect(compact.width).toBeLessThanOrEqual(460)
   await expect(page.locator('.release-doc .cm-line').first()).toBeInViewport()

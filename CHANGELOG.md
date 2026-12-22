@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.110.1] — 2026-12-22
+
+Manutenção interna dos testes e dos textos de Novidades. Veja os [detalhes da versão](changelog/0.110.1.md).
+
 ## [0.110.0] — 2026-12-22
 
 Mude o tamanho do texto com Ctrl e a roda do mouse. Veja os [detalhes da versão](changelog/0.110.0.md).

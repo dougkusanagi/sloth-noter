@@ -10,3 +10,4 @@
 - Em E2E, trocar entre os modos Código e Padrão reinicia o histórico de desfazer: teste Ctrl+Z antes de ler o texto pelo modo Código.
 - A página Novidades desenha só as versões perto da tela; cada versão nova empurra as antigas para baixo. Nos E2E, chegue às versões antigas com `scrollNewsTo` (`e2e/changelog-helpers.js`).
 - Em testes nativos do Linux, isole também o barramento com `dbus-run-session`: mudar apenas `XDG_DATA_HOME` pode direcionar a abertura do app à instância pessoal por causa da instância única via D-Bus.
+- O Playwright reaproveita o servidor da porta 5199. Se outro projeto a estiver usando, os E2E testam o app errado: confira a porta antes ou rode com uma cópia da configuração em outra porta.
