@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.107.1] — 2026-12-21
+
+Correções na sincronização: imagens com nomes incomuns, conflitos pendentes e edições feitas durante o envio. Veja os [detalhes da versão](changelog/0.107.1.md).
+
 ## [0.107.0] — 2026-12-20
 
 Edite notas compartilhadas direto, com salvamento automático. Veja os [detalhes da versão](changelog/0.107.0.md).

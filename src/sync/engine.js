@@ -12,6 +12,7 @@ import { decryptBlob, decryptNote, encryptBlob, encryptNote } from './crypto.js'
 import { mergeLines } from './merge.js'
 import { SyncError } from './client.js'
 import { frontmatterEnd } from '../frontmatter.js'
+import { normalizeImageSource } from '../markdown-model.js'
 
 const ATTEMPTS = 3
 
@@ -20,7 +21,9 @@ export const emptyState = () => ({ cursor: null, bases: {}, blobs: {} })
 // Local image files referenced by a note: `assets/...` in Markdown links or HTML.
 const ASSET = /(?:^|[(\s"'=])(?:\.\/)?(assets\/[A-Za-z0-9._%-]+)/g
 export const assetReferences = (body) =>
-  [...new Set([...body.matchAll(ASSET)].map((match) => decodeURIComponent(match[1])))].sort()
+  [...new Set([...body.matchAll(ASSET)].map((match) => normalizeImageSource(match[1])))].sort()
+// A manifest names plain files under assets/ only: the receiving device refuses anything else.
+const PLAIN_ASSET = /^assets\/[A-Za-z0-9_%-][A-Za-z0-9._%-]*$/
 
 const same = (a, b) =>
   Boolean(a) &&
@@ -177,8 +180,7 @@ export async function runSync({
   async function download(manifest = {}) {
     if (!images) return
     for (const [src, sha] of Object.entries(manifest)) {
-      // The manifest comes from another device: accept only a plain file under assets/.
-      if (!/^assets\/[A-Za-z0-9_%-][A-Za-z0-9._%-]*$/.test(src) || !/^[0-9a-f]{64}$/.test(sha))
+      if (!PLAIN_ASSET.test(src) || !/^[0-9a-f]{64}$/.test(sha))
         throw new SyncError('invalid_image')
       if (blobs[src] === sha) continue
       const sealed = await client.getBlob(sha)
@@ -188,11 +190,13 @@ export async function runSync({
     }
   }
 
-  // Images go up before the revision that references them; a missing file is left out.
+  // Images go up before the revision that references them; a missing file, or one whose
+  // name other devices refuse, is left out so it never blocks their sync.
   async function upload(body) {
     const manifest = {}
     if (!images) return manifest
     for (const src of assetReferences(body)) {
+      if (!PLAIN_ASSET.test(src)) continue
       if (!blobs[src]) {
         const bytes = await images.read(src)
         if (!bytes) continue
@@ -216,23 +220,36 @@ export async function runSync({
     }
     const ours = working.get(id)
     const base = bases[id]?.payload ?? null
+    // A new remote revision reopens the question; it is only pending again if it conflicts.
+    const pending = pendingConflicts[id]
+    if (pending) {
+      delete pendingConflicts[id]
+      conflicts.delete(id)
+    }
     if (!theirs) {
-      if (ours && base && !same(ours, base)) {
-        // Edited here, deleted there: the text survives as a new note.
+      if (ours && !same(ours, base)) {
+        // Edited here (or restored from a backup, without a base) and deleted there: the
+        // text survives as a new note.
         const copy = newId()
         drop(id)
         set(copy, ours)
         conflicts.add(copy)
       } else if (ours) drop(id)
     } else if (!ours || same(ours, base) || same(ours, theirs)) {
-      delete pendingConflicts[id]
-      conflicts.delete(id)
       set(id, theirs)
     } else {
-      const merged = mergePayload(base ?? { name: ours.name, body: null }, ours, theirs, labels)
+      // While a conflict waits, `base` is a remote version this device never merged. The last
+      // text both sides had in common tells whether either version would be lost.
+      const common = base ?? { name: ours.name, body: null }
+      const merged = mergePayload(
+        pending ? { ...common, body: pending.base } : common,
+        ours,
+        theirs,
+        labels,
+      )
       if (merged.conflict && deferConflicts) {
         pendingConflicts[id] = {
-          base: base?.body ?? null,
+          base: pending ? pending.base : (base?.body ?? null),
           ours: ours.body,
           theirs: theirs.body,
           oursName: ours.name,
@@ -242,7 +259,6 @@ export async function runSync({
         }
         conflicts.add(id)
       } else {
-        delete pendingConflicts[id]
         set(id, merged.payload)
         if (merged.conflict) conflicts.add(id)
       }
@@ -286,7 +302,11 @@ export async function runSync({
         } else bases[id] = { revision: sent.revision, payload }
       }
       for (const [id, base] of Object.entries(bases)) {
-        if (working.has(id) || !base.payload) continue
+        if (working.has(id)) continue
+        // Deleted for good on this device: there is nothing left to decide.
+        delete pendingConflicts[id]
+        conflicts.delete(id)
+        if (!base.payload) continue
         const sent = await client.putNote(id, base.revision, {
           hash: '0'.repeat(64),
           deleted: true,

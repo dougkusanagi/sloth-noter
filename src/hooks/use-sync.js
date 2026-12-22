@@ -88,6 +88,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
   const secrets = useRef(null)
   const drafts = useRef(new Map())
   const running = useRef(false)
+  const again = useRef(false)
   const retryUntil = useRef(0)
   const [status, setStatus] = useState({ state: 'checking' })
   useEffect(() => {
@@ -97,11 +98,17 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
   const live = useRef({})
   live.current = { ...live.current, commit, invoke, blocked, onImagesChanged }
 
+  const runRef = useRef(null)
   const run = useCallback(
     async (options) => {
       const auto = options?.auto === true
       const saved = secrets.current
-      if (!saved || running.current || live.current.blocked) return
+      if (!saved || live.current.blocked) return
+      if (running.current) {
+        // The snapshot in flight may miss the latest edit: run once more when it ends.
+        again.current = true
+        return
+      }
       if (auto && Date.now() < retryUntil.current) return
       running.current = true
       setStatus((previous) => ({ ...previous, state: 'syncing' }))
@@ -157,10 +164,15 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
         setStatus({ state: 'error', error: error?.code ?? 'failed', ...statusOf(saved) })
       } finally {
         running.current = false
+        if (again.current) {
+          again.current = false
+          void runRef.current({ auto: true })
+        }
       }
     },
     [current],
   )
+  runRef.current = run
 
   useEffect(() => {
     let alive = true
@@ -189,18 +201,21 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     return () => clearInterval(timer)
   }, [run, status.state, syncConfig.pollMs])
 
-  // Sync when returning to foreground AND flush when leaving/hiding the app.
+  // Sync when returning to foreground or back online, and flush when leaving/hiding the app.
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'visible' || document.visibilityState === 'hidden')
         void run({ auto: true })
     }
     const onPageHide = () => void run({ auto: true })
+    const onOnline = () => void run({ auto: true })
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('online', onOnline)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('online', onOnline)
     }
   }, [run])
 
