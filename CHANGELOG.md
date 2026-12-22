@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.108.2] — 2026-12-21
+
+Editar um cartão do Quadro volta a salvar texto, etiquetas, situação e subtarefas. Veja os [detalhes da versão](changelog/0.108.2.md).
+
 ## [0.108.1] — 2026-12-21
 
 O filtro Hoje / Atrasadas mostra as tarefas certas, e tarefas concluídas não aparecem mais como atrasadas. Veja os [detalhes da versão](changelog/0.108.1.md).

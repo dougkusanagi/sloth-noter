@@ -6,6 +6,7 @@ import {
   moveCardToLane,
   moveTasksToLane,
   parseBoard,
+  setCardText,
 } from './task-board.js'
 import { archiveRange, headingsOf, isBlank, tidy, trimBlank } from './task-archive.js'
 import { applyStatus, isArchiveTitle, repeatOnStatus } from './tasks.js'
@@ -399,6 +400,35 @@ export function applyTaskStatusChange(body, mark, nextStatus, options = {}) {
   const repeated = repeatOnStatus(body, mark, nextStatus, options)
   const result = changeStatusAndSection(repeated.body, repeated.map(mark), nextStatus, options)
   return { ...result, body: settleOccurrence(result.body, repeated.added) }
+}
+
+/**
+ * Saves everything edited in a card at once: subtasks, text and, last, the status, which can move
+ * the card. `card` is the one that was opened: if the note changed meanwhile, it is found again by
+ * its content, and null is returned when it is no longer there (or no longer unique).
+ */
+export function saveCard(body, card, { text, status, children = {} }, options = {}) {
+  const same = (item) =>
+    item.text === card.text &&
+    item.status === card.status &&
+    item.children.length === card.children.length &&
+    item.children.every((child, i) => child.text === card.children[i].text)
+  const cards = parseBoard(body)
+    .lanes.flatMap((lane) => lane.cards)
+    .filter(same)
+  const found = cards.find((item) => item.mark === card.mark) ?? (cards.length === 1 && cards[0])
+  if (!found) return null
+  let next = body
+  // From the last to the first, so the earlier marks stay valid.
+  for (let i = card.children.length - 1; i >= 0; i--) {
+    const value = children[card.children[i].mark]
+    if (value && value !== card.children[i].status)
+      next = applyTaskStatusChange(next, found.children[i].mark, value, options).body
+  }
+  if (text !== undefined && text !== card.text) next = setCardText(next, found.mark, text)
+  if (status && status !== card.status)
+    return applyTaskStatusChange(next, found.mark, status, options)
+  return { body: next, moved: false, targetSection: null }
 }
 
 function changeStatusAndSection(

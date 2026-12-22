@@ -1213,6 +1213,11 @@ const messages = {
     'board.addIn': 'Adicionar tarefa em {column}',
     'board.newTask': 'Nova tarefa',
     'board.save': 'Adicionar',
+    'board.saveCard': 'Salvar',
+    'board.removeTag': 'Remover etiqueta {tag}',
+    'board.textRequired': 'Escreva o texto da tarefa antes de salvar.',
+    'board.cardChanged':
+      'Esta tarefa mudou na nota enquanto você editava. Copie seu texto, feche esta janela e abra o cartão de novo.',
     'board.cancel': 'Cancelar',
     'board.moveTo': 'Mover para {lane}',
     'board.taskNoteOnly':
@@ -2899,6 +2904,11 @@ const messages = {
     'board.addIn': 'Add task to {column}',
     'board.newTask': 'New task',
     'board.save': 'Add',
+    'board.saveCard': 'Save',
+    'board.removeTag': 'Remove tag {tag}',
+    'board.textRequired': 'Write the task text before saving.',
+    'board.cardChanged':
+      'This task changed in the note while you were editing. Copy your text, close this window and open the card again.',
     'board.cancel': 'Cancel',
     'board.moveTo': 'Move to {lane}',
     'board.taskNoteOnly':
