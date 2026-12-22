@@ -5,6 +5,7 @@ import { sharedError } from './shared-note-actions.jsx'
 import { displayName } from '../note-title.js'
 
 function SpaceFolder({ space, sync, initiallyOpen, onOpen, selected }) {
+  const isOpen = (note) => selected?.spaceId === space.id && selected.id === note.id
   const [open, setOpen] = useState(initiallyOpen)
   const [attempt, retry] = useState(0)
   const [notes, setNotes] = useState(null)
@@ -58,13 +59,14 @@ function SpaceFolder({ space, sync, initiallyOpen, onOpen, selected }) {
                 type="button"
                 className="note-item shared-sidebar-note"
                 title={displayName(note.name)}
-                aria-current={
-                  selected?.spaceId === space.id && selected.id === note.id ? 'page' : undefined
-                }
+                aria-current={isOpen(note) ? 'page' : undefined}
                 onClick={() => onOpen(space, note)}
               >
                 <FileSymlink size={15} aria-hidden="true" />
                 <span>{displayName(note.name)}</span>
+                {!isOpen(note) && sync.sharedDrafts.get(sync.sharedDraftKey(space.id, note.id)) && (
+                  <small className="shared-pending">{t('shared.pending')}</small>
+                )}
               </button>
             </div>
           ))}

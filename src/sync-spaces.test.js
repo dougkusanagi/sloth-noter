@@ -204,7 +204,11 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
   })
   assert.equal(updated.source, edit.body)
   assert.match(updated.body, /AQID.*atualizado/)
-  await assert.rejects(() => saveSharedNote(edit), { code: 'conflict' })
+  // Sending the same text again (the first answer was lost) is not a conflict; another text is.
+  assert.equal(await saveSharedNote(edit), saved)
+  await assert.rejects(() => saveSharedNote({ ...edit, body: edit.body + '!' }), {
+    code: 'conflict',
+  })
   await aliceSyncClient.putNote(moved.id, saved, {
     envelope: null,
     hash: '0'.repeat(64),

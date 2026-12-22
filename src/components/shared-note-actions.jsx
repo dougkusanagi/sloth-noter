@@ -184,13 +184,13 @@ export function SharedNotes({ sync, space, onOpen }) {
 const SAVE_DELAY = 800
 
 export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy }) {
-  const key = JSON.stringify([sync.status.server, sync.status.account?.email, spaceId, id])
+  const key = sync.sharedDraftKey(spaceId, id)
   const drafts = sync.sharedDrafts
   const [draft, setDraft] = useState(() => drafts.get(key))
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [conflict, setConflict] = useState(false)
+  const conflict = Boolean(draft?.conflict)
   const [message, setMessage] = useState('')
   const [discard, setDiscard] = useState(false)
   const [permissions, setPermissions] = useState(false)
@@ -199,9 +199,6 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy
   const syncRef = useRef(sync)
   syncRef.current = sync
   const mounted = useRef(true)
-  const savingRef = useRef(false)
-  const conflictRef = useRef(false)
-  conflictRef.current = conflict
   function changeDraft(next) {
     if (next) drafts.set(key, next)
     else drafts.delete(key)
@@ -209,52 +206,42 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy
   }
   function reload() {
     changeDraft(null)
-    setConflict(false)
     setMessage('')
     retry((n) => n + 1)
   }
-  // The shared map is the source of truth, so a save finished after reopening the
-  // note is not repeated by the new view.
+  // The draft store is the source of truth: a save finished after reopening the note is
+  // not repeated by the new view.
   async function flush() {
-    const pending = drafts.get(key)
-    if (!pending || savingRef.current || conflictRef.current) return
-    savingRef.current = true
+    if (!drafts.get(key) || drafts.get(key).conflict) return
     if (mounted.current) {
       setSaving(true)
       setMessage('')
     }
     try {
-      const revision = await syncRef.current.saveSharedNote(
-        spaceId,
-        id,
-        pending.revision,
-        pending.source,
+      const sent = await drafts.send(key, ({ source, revision }) =>
+        syncRef.current.saveSharedNote(spaceId, id, revision, source),
       )
-      const latest = drafts.get(key)
-      if (latest === pending) changeDraft(null)
-      else if (latest) changeDraft({ ...latest, revision })
-      if (mounted.current) {
+      if (sent && mounted.current) {
         setSaved(true)
         setResult((current) =>
           current?.note
             ? {
                 note: {
                   ...current.note,
-                  revision,
-                  source: pending.source,
-                  body: sharedDisplay(current.note, pending.source),
+                  ...sent,
+                  body: sharedDisplay(current.note, sent.source),
                 },
               }
             : current,
         )
       }
     } catch (e) {
-      if (!mounted.current) return
-      if (e?.code === 'conflict') setConflict(true)
-      else setMessage(sharedError(e))
+      if (mounted.current && e?.code !== 'conflict') setMessage(sharedError(e))
     } finally {
-      savingRef.current = false
-      if (mounted.current) setSaving(false)
+      if (mounted.current) {
+        setDraft(drafts.get(key))
+        setSaving(false)
+      }
     }
   }
   const flushRef = useRef(flush)
@@ -266,11 +253,13 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy
   }, [draft, saving, conflict, message])
   useEffect(() => {
     mounted.current = true
+    drafts.open.add(key)
     return () => {
       mounted.current = false
+      drafts.open.delete(key)
       void flushRef.current()
     }
-  }, [])
+  }, [drafts, key])
   async function restrict(member, restricted) {
     if (busy) return
     setBusy(true)
@@ -311,6 +300,11 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy
   useEffect(() => {
     if (lastSync.current === sync.status.at) return
     lastSync.current = sync.status.at
+    // The server answers again: a save that failed is retried without asking.
+    if (draft && message && !saving) {
+      void flushRef.current()
+      return
+    }
     if (!result?.note || busy || saving || draft || sync.status.state !== 'idle' || document.hidden)
       return
     let active = true
@@ -328,7 +322,7 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy
     return () => {
       active = false
     }
-  }, [sync.status.at, sync.status.state, busy, saving, draft, result, spaceId, id])
+  }, [sync.status.at, sync.status.state, busy, saving, draft, message, result, spaceId, id])
   if (!result) return <p role="status">{t('spaces.loadingNotes')}</p>
   if (result.error)
     return (
@@ -337,6 +331,14 @@ export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy
         <button className="button" onClick={() => retry((n) => n + 1)}>
           {t('recovery.retry')}
         </button>
+        {draft && onCopy && (
+          <>
+            <p>{t('shared.keptDraft')}</p>
+            <button className="button" onClick={() => onCopy(draft.source)}>
+              {t('shared.copyDraft')}
+            </button>
+          </>
+        )}
       </div>
     )
   const { note } = result

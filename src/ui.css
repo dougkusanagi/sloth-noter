@@ -7806,6 +7806,15 @@ button.property-type-icon:hover {
   color: var(--ink);
   font: 500 13px/1.4 var(--ui);
 }
+.shared-sidebar-note .shared-pending {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--edge-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font: 11px/1.5 var(--ui);
+}
 .shared-sidebar .shared-sidebar-note[aria-current] {
   background: color-mix(in srgb, var(--folder-tone) 16%, transparent);
   box-shadow: none;

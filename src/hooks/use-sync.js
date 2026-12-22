@@ -23,6 +23,7 @@ import {
   signUp,
   updateAdminSettings,
 } from '../sync/account.js'
+import { createSharedDrafts, sharedDraftKey } from '../sync/shared-drafts.js'
 import { applySync, localNotes, syncState } from '../sync/document.js'
 import { platformVault, probeVault, readSyncSecrets, writeSyncSecrets } from '../sync/vault.js'
 import { t } from '../i18n.js'
@@ -57,6 +58,14 @@ function imageAdapter(invoke, onWrite) {
   }
 }
 
+function deviceStorage() {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Sync controller. status: unavailable | off | syncing | idle | error.
  * Secrets stay in the platform vault; the sync state is saved with the document.
@@ -86,17 +95,36 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
 
   const vault = useRef(platformVault(globalThis))
   const secrets = useRef(null)
-  const drafts = useRef(new Map())
+  const [drafts] = useState(() => createSharedDrafts(deviceStorage()))
   const running = useRef(false)
   const again = useRef(false)
   const retryUntil = useRef(0)
   const [status, setStatus] = useState({ state: 'checking' })
-  useEffect(() => {
-    drafts.current.clear()
-  }, [status.account?.email, status.server])
   // Latest values without re-creating `run` on every render.
   const live = useRef({})
   live.current = { ...live.current, commit, invoke, blocked, onImagesChanged }
+
+  function saveShared(spaceId, id, revision, body) {
+    return withSharedNotes(spaceId, (context) => saveSharedNote({ ...context, id, revision, body }))
+  }
+
+  /** Sends what was left from shared notes that are closed now. */
+  async function sendSharedDrafts() {
+    const saved = secrets.current
+    if (!saved?.privateKey) return
+    for (const { key, spaceId, id } of drafts.waiting()) {
+      if (secrets.current !== saved) return
+      if (key !== sharedDraftKey(saved.server, saved.email, spaceId, id)) continue
+      try {
+        await drafts.send(key, ({ source, revision }) => saveShared(spaceId, id, revision, source))
+      } catch (error) {
+        // The draft stays for the next sync; a conflict waits for the person.
+        if (error?.code === 'offline') return
+      }
+    }
+  }
+  const sendDraftsRef = useRef(null)
+  sendDraftsRef.current = sendSharedDrafts
 
   const runRef = useRef(null)
   const run = useCallback(
@@ -158,6 +186,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
           conflicts: result.conflicts.length,
           ...statusOf(saved),
         })
+        void sendDraftsRef.current()
       } catch (error) {
         if (error?.code === 'rate_limited' && error.retryAfter)
           retryUntil.current = Date.now() + error.retryAfter * 1000
@@ -245,7 +274,9 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
 
   return {
     status,
-    sharedDrafts: drafts.current,
+    sharedDrafts: drafts,
+    sharedDraftKey: (spaceId, id) =>
+      sharedDraftKey(status.server, status.account?.email, spaceId, id),
     isAdmin,
     run,
     /** Call when notes change; syncs once things are quiet for a while. */
@@ -286,6 +317,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       }
       await writeSyncSecrets(vault.current, value)
       secrets.current = value
+      drafts.keepAccount(server, email)
       retryUntil.current = 0
       if (previous?.email) void signOut({ server: previous.server, token: previous.token })
       await run()
@@ -311,11 +343,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
             : [],
       }))
     },
-    saveSharedNote(spaceId, id, revision, body) {
-      return withSharedNotes(spaceId, (context) =>
-        saveSharedNote({ ...context, id, revision, body }),
-      )
-    },
+    saveSharedNote: saveShared,
     publishSharedNote(spaceId, note) {
       return withSharedNotes(spaceId, (context) => {
         if (!['owner', 'editor'].includes(context.space.role)) throw new SyncError('forbidden')
@@ -383,6 +411,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       }
       await writeSyncSecrets(vault.current, value)
       secrets.current = value
+      drafts.keepAccount(server, email)
       retryUntil.current = 0
       if (previous?.email && previous.token !== token)
         void signOut({ server: previous.server, token: previous.token })
@@ -408,8 +437,11 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       const saved = secrets.current
       clearTimeout(live.current.timer)
       retryUntil.current = 0
+      // Last chance to send shared drafts, which leave the device with the account.
+      await Promise.race([sendSharedDrafts(), new Promise((done) => setTimeout(done, 5000))])
       await vault.current.delete()
       secrets.current = null
+      drafts.keepAccount()
       setStatus({ state: 'off' })
       if (saved?.email) void signOut({ server: saved.server, token: saved.token })
     },

@@ -306,6 +306,8 @@ const messages = {
     'shared.saving': 'Salvando…',
     'shared.saved': 'Salvo no espaço',
     'shared.copyDraft': 'Copiar meu texto',
+    'shared.pending': 'Não enviada',
+    'shared.keptDraft': 'O texto que você escreveu nesta nota continua guardado neste aparelho.',
     'shared.openLatest': 'Abrir versão atual',
     'shared.discardConfirm': 'Abrir a versão atual e descartar o texto que não foi salvo?',
     'spaces.error.conflict':
@@ -2013,6 +2015,8 @@ const messages = {
     'shared.saving': 'Saving…',
     'shared.saved': 'Saved to space',
     'shared.copyDraft': 'Copy my text',
+    'shared.pending': 'Not sent',
+    'shared.keptDraft': 'The text you wrote in this note is still kept on this device.',
     'shared.openLatest': 'Open latest version',
     'shared.discardConfirm': 'Open the latest version and discard your unsaved text?',
     'spaces.error.conflict':

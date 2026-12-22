@@ -142,9 +142,12 @@ export async function saveSharedNote({
   )
     throw new SyncError('forbidden')
   const remote = await client.getNote(id)
-  if (!remote || remote.deleted || remote.revision !== revision) throw new SyncError('conflict')
+  if (!remote || remote.deleted) throw new SyncError('conflict')
   const { note, key: oldKey } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
   if (note.trashed) throw new SyncError('conflict')
+  // The same text already arrived: its answer was lost before reaching this device.
+  if (remote.revision !== revision && note.body === body) return remote.revision
+  if (remote.revision !== revision) throw new SyncError('conflict')
   const images = {}
   for (const { src } of imageReferences(body)) {
     const path = normalizeImageSource(src)

@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.109.0] — 2026-12-22
+
+O texto não enviado de notas compartilhadas fica guardado no aparelho e é enviado quando a conexão volta. Veja os [detalhes da versão](changelog/0.109.0.md).
+
 ## [0.108.2] — 2026-12-21
 
 Editar um cartão do Quadro volta a salvar texto, etiquetas, situação e subtarefas. Veja os [detalhes da versão](changelog/0.108.2.md).
