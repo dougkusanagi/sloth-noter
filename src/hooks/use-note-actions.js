@@ -11,7 +11,8 @@ import {
 } from '../notes.js'
 import { createNoteDocument, renameNoteDocument } from '../document-mutations.js'
 import { isExternalNote } from '../external-notes.js'
-import { resolvedTasks, taskSettings, taskStatus, taskStatusChanges, toggleTask } from '../tasks.js'
+import { documentChanges } from '../search-scope.js'
+import { resolvedTasks, toggleTask } from '../tasks.js'
 
 // Note actions shared by the screens: open, create, close, rename, trash and jump to tasks.
 export function useNoteActions({
@@ -281,12 +282,7 @@ export function useNoteActions({
     const view = visualRef.current
     if (mode === 'visual' && current.current.activeId === noteId && view) {
       view.dispatch({
-        changes: taskStatusChanges(
-          note.body,
-          mark,
-          taskStatus(note.body[mark]) === 'done' ? 'todo' : 'done',
-          taskSettings,
-        ),
+        changes: documentChanges(note.body, toggleTask(note.body, mark)),
         userEvent: 'tarefa',
       })
       return

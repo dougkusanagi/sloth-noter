@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.108.0] — 2026-12-21
+
+Tarefas recorrentes criam a próxima ocorrência ao serem concluídas. Veja os [detalhes da versão](changelog/0.108.0.md).
+
 ## [0.107.1] — 2026-12-21
 
 Correções na sincronização: imagens com nomes incomuns, conflitos pendentes e edições feitas durante o envio. Veja os [detalhes da versão](changelog/0.107.1.md).
