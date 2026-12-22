@@ -1100,6 +1100,14 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
               side: 1,
             }).range(line.to),
           )
+      } else if (
+        titleLine > 0 &&
+        number === descriptionLine &&
+        !line.text &&
+        !view.state.facet(staticDocument)
+      ) {
+        // Leitura hides the hint but keeps its space, so the note does not jump between modes.
+        attrs.class += ' cm-empty-description'
       } else if (number === titleLine && doc.lines === titleLine) {
         attrs.class += ' cm-empty-body-host'
         ranges.push(

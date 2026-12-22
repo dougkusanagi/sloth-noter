@@ -570,7 +570,7 @@ textarea:focus-visible {
   opacity: 0.55;
   font-style: italic;
 }
-.visual-editor .cm-empty-body:not(:has(+ .cm-block-gap)) {
+.visual-editor :is(.cm-empty-body, .cm-empty-description):not(:has(+ .cm-block-gap)) {
   --gap-after: var(--block-gap);
 }
 .visual-editor .cm-empty-body-after {
