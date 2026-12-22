@@ -320,7 +320,7 @@ class TaskDateWidget extends WidgetType {
   }
   eq(other) {
     return (
-      this.stamp.iso === other.stamp.iso &&
+      this.stamp.value === other.stamp.value &&
       this.stamp.kind === other.stamp.kind &&
       this.stamp.closed === other.stamp.closed
     )
@@ -347,8 +347,8 @@ class TaskDateWidget extends WidgetType {
     }
     badge.dataset.kind = this.stamp.kind
     if (this.stamp.kind === 'due' && !this.stamp.closed)
-      badge.dataset.state = taskDueState(this.stamp.iso)
-    badge.dateTime = this.stamp.iso
+      badge.dataset.state = taskDueState(this.stamp.value)
+    badge.dateTime = this.stamp.value
     badge.title = taskDateLabel(this.stamp)
     badge.setAttribute('aria-label', badge.title)
     badge.textContent = taskStampText(this.stamp)
@@ -1107,6 +1107,14 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
               side: 1,
             }).range(line.to),
           )
+      } else if (
+        titleLine > 0 &&
+        number === descriptionLine &&
+        !line.text &&
+        !view.state.facet(staticDocument)
+      ) {
+        // Leitura hides the hint but keeps its space, so the note does not jump between modes.
+        attrs.class += ' cm-empty-description'
       } else if (number === titleLine && doc.lines === titleLine) {
         attrs.class += ' cm-empty-body-host'
         ranges.push(

@@ -9,6 +9,7 @@ mod images;
 #[cfg(all(test, feature = "local-ai"))]
 mod local_ai;
 mod migration;
+mod reminders;
 mod secrets;
 #[cfg(target_os = "android")]
 mod share;
@@ -780,6 +781,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             share_text,
+            reminders::reminder_notify,
+            reminders::reminder_schedule,
             secrets::secret_get,
             secrets::secret_set,
             secrets::secret_delete,

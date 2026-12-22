@@ -2,9 +2,21 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.113.0] — 2026-12-22
+
+Converta listas em tabelas, ordene linhas pela coluna e dite notas sem internet. Veja os [detalhes da versão](changelog/0.113.0.md).
+
+## [0.112.2] — 2026-12-22
+
+Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.112.2.md).
+
+## [0.112.1] — 2026-12-22
+
+O texto da nota não muda mais de lugar ao entrar no modo Leitura. Veja os [detalhes da versão](changelog/0.112.1.md).
+
 ## [0.112.0] — 2026-12-22
 
-Converta listas em tabelas, ordene linhas pela coluna e dite notas sem internet. Veja os [detalhes da versão](changelog/0.112.0.md).
+Horário nas datas das tarefas e lembretes com notificação. Veja os [detalhes da versão](changelog/0.112.0.md).
 
 ## [0.111.0] — 2026-12-22
 

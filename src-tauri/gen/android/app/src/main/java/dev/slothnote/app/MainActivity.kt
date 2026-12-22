@@ -1,10 +1,12 @@
 package dev.slothnote.app
 
+import android.Manifest
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.view.View
 import android.webkit.WebView
@@ -106,6 +108,26 @@ class MainActivity : TauriActivity() {
     registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
       webView?.evaluateJavascript("window.__slothNotesRoleChanged?.('${notesRoleState()}')", null)
     }
+
+  private val requestNotificationsLauncher =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { reportNotifications() }
+
+  private fun reportNotifications() {
+    TaskReminders.refresh(applicationContext)
+    webView?.evaluateJavascript("window.__slothNotifications?.('${notificationsState()}')", null)
+  }
+
+  private fun notificationsState() = if (TaskReminders.allowed(applicationContext)) "granted" else "denied"
+
+  private fun openSettings(action: String, withPackageUri: Boolean) {
+    val intent = Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    if (withPackageUri) intent.data = android.net.Uri.parse("package:$packageName")
+    try {
+      startActivity(intent)
+    } catch (_: Exception) {
+      // Some systems have no such screen.
+    }
+  }
 
   private fun notesRoleState(): String {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return "unavailable"
@@ -279,6 +301,34 @@ class MainActivity : TauriActivity() {
     }
 
     @JavascriptInterface
+    fun syncReminders(json: String?): Boolean = TaskReminders.sync(applicationContext, json)
+
+    @JavascriptInterface
+    fun notificationState(): String = notificationsState()
+
+    @JavascriptInterface
+    fun requestNotifications() {
+      runOnUiThread {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportNotifications()
+        else requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+      }
+    }
+
+    @JavascriptInterface
+    fun openNotificationSettings() {
+      runOnUiThread { openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS, false) }
+    }
+
+    @JavascriptInterface
+    fun exactReminders(): Boolean = TaskReminders.exact(applicationContext)
+
+    @JavascriptInterface
+    fun openExactReminderSettings() {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+      runOnUiThread { openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, true) }
+    }
+
+    @JavascriptInterface
     fun takePendingWidgetToggles(): String =
       WidgetTasksStore.listPendingTogglesJson(applicationContext)
 
@@ -392,6 +442,7 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    TaskReminders.refresh(applicationContext)
     webView?.evaluateJavascript("window.__nativeAction?.()", null)
     webView?.evaluateJavascript("window.__slothNotesRoleChanged?.('${notesRoleState()}')", null)
   }

@@ -139,13 +139,31 @@ object WidgetTasksStore {
     atomicWrite(snapshotFile(context), nextSnapshot)
 
     // 2. Enqueue pending toggle for MainActivity / tasks.js.
+    return enqueueStatus(context, noteId, line, task.text, targetStatus)
+  }
+
+  /**
+   * Queues a status change for the page. With `exact`, a task whose text changed is left alone
+   * instead of being looked up by its line.
+   */
+  @Synchronized
+  fun enqueueStatus(
+    context: Context,
+    noteId: String,
+    line: Int,
+    text: String,
+    targetStatus: String,
+    exact: Boolean = false,
+  ): Boolean {
+    if (noteId.isBlank() || line <= 0) return false
     val toggleId = UUID.randomUUID().toString()
     val payload = JSONObject().apply {
       put("id", toggleId)
       put("noteId", noteId)
       put("line", line)
-      put("text", task.text)
+      put("text", text)
       put("targetStatus", targetStatus)
+      if (exact) put("exact", true)
       put("createdAt", System.currentTimeMillis())
     }.toString()
     return atomicWrite(File(pendingDir(context), "$toggleId.json"), payload)

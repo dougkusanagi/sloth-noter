@@ -23,7 +23,7 @@ import { SpacesPanel } from './spaces-panel.jsx'
 import { SyncPanel } from './sync-panel.jsx'
 import { Modal, ShortcutList } from './dialogs.jsx'
 import { FontSlider, RangeSlider, Segmented, Switch } from './controls.jsx'
-import { EditorToggleSettings } from './settings-sections.jsx'
+import { EditorToggleSettings, ReminderSettings } from './settings-sections.jsx'
 import { CONTENT_WIDTH, FONT_SIZE, contentWidth } from '../storage.js'
 import {
   localUrl,
@@ -278,6 +278,7 @@ export function SettingsDialog({
           {section === 'editor' && (
             <>
               <EditorToggleSettings prefs={prefs} onChange={onChange} variant="desktop" />
+              <ReminderSettings variant="desktop" />
               <Row id="settings-font" title={t('settings.fontSize')} hint={t('settings.fontHint')}>
                 <FontSlider
                   id="settings-font"

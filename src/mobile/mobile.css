@@ -3448,3 +3448,37 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   position: absolute;
   inset: -12px -4px;
 }
+
+[data-platform='mobile'] .settings-row > .button.small {
+  flex: none;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+[data-platform='mobile'] .task-time {
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+[data-platform='mobile'] .task-time-field {
+  width: 84px;
+  height: 48px;
+  border-radius: 10px;
+  font-size: 1.125rem;
+}
+[data-platform='mobile'] .task-time-presets {
+  gap: 6px;
+}
+[data-platform='mobile'] .task-time-preset {
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+[data-platform='mobile'] .task-time-problem {
+  font-size: 0.875rem;
+}
+[data-platform='mobile'] .task-date-save {
+  min-height: 52px;
+  margin-top: 12px;
+  border-radius: 12px;
+  font-size: 1rem;
+}
