@@ -20,6 +20,7 @@ import {
   tableValues,
   toTsv,
 } from '../table-sheet.js'
+import { tableToList } from '../table-to-list.js'
 import { columnName, evaluateTable, formatResult, parseNumber } from '../formula.js'
 import { EditorSelection, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, ViewPlugin, WidgetType } from '@codemirror/view'
@@ -218,6 +219,38 @@ function deleteTable(view, table) {
     selection: EditorSelection.single(Math.min(from, doc.length - (to - from))),
     effects: clearAxis(),
     userEvent: 'delete',
+    scrollIntoView: true,
+  })
+  view.focus()
+}
+
+// Replaces the whole table by a list, one item per row, in a single undo step.
+function convertTableToList(view, tableFirst) {
+  const doc = view.state.doc
+  const table = tableAt(doc, tableFirst)
+  if (!table) return
+  const results = formulaResults(view.state, table)
+  const list = tableToList(tableLines(view, table), {
+    headerRow: tableFlags(doc, table).headerRow,
+    valueAt: (row, column) => {
+      const result = results[row]?.[column]
+      // A broken formula stays as typed, so it can still be fixed.
+      return result && !result.error ? formatResult(result, currentLanguage()) : null
+    },
+  })
+  if (!list) return
+  const lineBreak = view.state.lineBreak
+  const first = tableFlagsLine(doc, table)?.number ?? table.first
+  // Text glued to the table would join the header line above or the last item below.
+  if (first > 1 && doc.line(first - 1).text.trim()) list.unshift('')
+  const end = list.join('\n').length
+  if (table.last < doc.lines && doc.line(table.last + 1).text.trim()) list.push('')
+  const from = doc.line(first).from
+  view.dispatch({
+    changes: { from, to: doc.line(table.last).to, insert: list.join(lineBreak) },
+    selection: EditorSelection.single(from + end),
+    effects: clearAxis(),
+    userEvent: 'formatacao',
     scrollIntoView: true,
   })
   view.focus()
@@ -543,6 +576,7 @@ export function openTableMenu(view, tableFirst, anchor, options = {}) {
           ),
         ),
         separator(),
+        item(menuIcons.list, t('table.toList'), () => convertTableToList(view, tableFirst)),
         item(menuIcons.reset, t('table.resetSizes'), () =>
           setTableFlags(view, tableFirst, { widths: [], heights: [] }),
         ),

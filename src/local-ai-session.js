@@ -1,6 +1,7 @@
 import { taskDates } from './task-dates.js'
 import { markdownTree } from './markdown-model.js'
 import { titleEnd } from './frontmatter.js'
+import { COLUMN_SEPARATOR } from './table-to-list.js'
 import { noteCover } from './note-cover.js'
 /**
  * Safe selection-proposal lifecycle and local desktop AI transforms
@@ -137,6 +138,8 @@ function offlineTable(text) {
           .replace(/^\||(?<!\\)\|$/g, '')
           .split(/(?<!\\)\|/)
           .map((c) => c.trim())
+      // The list may come from a table (see table-to-list.js), with every column marked.
+      if (row.includes(COLUMN_SEPARATOR)) return row.split(COLUMN_SEPARATOR).map((c) => c.trim())
       const split = /:\s+| - |\t/.exec(row)
       return split ? [row.slice(0, split.index), row.slice(split.index + split[0].length)] : [row]
     })

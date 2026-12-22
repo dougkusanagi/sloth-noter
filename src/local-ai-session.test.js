@@ -1,3 +1,4 @@
+import { tableToList } from './table-to-list.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -40,6 +41,13 @@ test('table preserves negative numbers, internal empty cells, time and URLs', as
   ])
   assert.throws(() => tableRows('apenas texto'))
   assert.throws(() => tableRows('| A | B |\n|---|---|\n| x |\n'))
+})
+test('a list made from a table goes back to the same table without a model', async () => {
+  const table =
+    '| Item | Detalhes | Coluna 3 |\n| --- | --- | --- |\n| Pousada | Ana | sexta: 12:30 |\n| Café |  | sábado |'
+  const list = tableToList(table.split('\n')).join('\n')
+  assert.equal(list, '- Pousada — Ana — sexta: 12:30\n- Café —  — sábado')
+  assert.equal((await run('to-table', list, { offline: true })).text, table)
 })
 test('reorder moves whole list items and never touches surrounding Markdown', async () => {
   const list = '- [ ] Casa\n  - Filho\n    continuação\n- [x] Feira #urgente'

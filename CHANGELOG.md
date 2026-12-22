@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.113.0] — 2026-12-22
+
+Converta uma tabela em lista pelo menu da tabela. Veja os [detalhes da versão](changelog/0.113.0.md).
+
 ## [0.112.2] — 2026-12-22
 
 Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.112.2.md).
