@@ -486,7 +486,6 @@ test('desktop and mobile sync edits both ways, conflicts, trash, restore, deleti
   const sidebar = desktop.getByRole('complementary', { name: 'Biblioteca' })
   await sidebar.getByRole('button', { name: /^Temporaria/ }).click({ button: 'right' })
   await desktop.getByRole('menuitem', { name: 'Mover para a lixeira' }).click()
-  await desktop.getByRole('dialog').getByRole('button', { name: 'Mover', exact: true }).click()
   await desktopSyncNow(desktop)
 
   await mobileSyncNow(phone)
@@ -507,7 +506,6 @@ test('desktop and mobile sync edits both ways, conflicts, trash, restore, deleti
   // Permanent deletion on desktop removes the note from mobile completely.
   await sidebar.getByRole('button', { name: /^Temporaria/ }).click({ button: 'right' })
   await desktop.getByRole('menuitem', { name: 'Mover para a lixeira' }).click()
-  await desktop.getByRole('dialog').getByRole('button', { name: 'Mover', exact: true }).click()
   await sidebar.getByRole('button', { name: /^Lixeira/ }).click()
   const trashRegion = sidebar.getByRole('region', { name: 'Lixeira', exact: true })
   await trashRegion.getByRole('button', { name: 'Excluir definitivamente', exact: true }).click()

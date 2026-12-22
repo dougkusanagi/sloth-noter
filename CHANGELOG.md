@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.109.1] — 2026-12-22
+
+Manutenção interna dos testes automáticos, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.109.1.md).
+
 ## [0.109.0] — 2026-12-22
 
 O texto não enviado de notas compartilhadas fica guardado no aparelho e é enviado quando a conexão volta. Veja os [detalhes da versão](changelog/0.109.0.md).

@@ -164,7 +164,6 @@ test('the trash lives in the library footer and can be emptied at once', async (
   for (const name of ['Ideias', 'Contas']) {
     await sidebar.getByRole('button', { name, exact: true }).click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Mover para a lixeira' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Mover', exact: true }).click()
   }
   await sidebar.getByRole('button', { name: /^Lixeira/ }).click()
   const trash = sidebar.getByRole('region', { name: 'Lixeira', exact: true })
@@ -187,14 +186,14 @@ test('the trash lives in the library footer and can be emptied at once', async (
   )
 })
 
-test('the main menu holds actions only and the status bar switches modes', async ({ page }) => {
+test('the main menu holds actions only and the mode bar switches modes', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
   const menu = page.locator('.main-menu')
   await expect(menu.getByRole('menuitemradio')).toHaveCount(0)
   await expect(menu.getByRole('menuitem', { name: /^Padrão/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   const status = page.locator('.document-info')
-  await status.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
   await expect(page.locator('textarea')).toBeVisible()
   await expect(status).not.toContainText('links inversos')
 })
