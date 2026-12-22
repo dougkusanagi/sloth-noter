@@ -46,8 +46,8 @@ test('minimizing and transient zero-size events preserve usable window geometry'
     const saved = () => JSON.parse(localStorage.getItem(key))
     const resize = async () => {
       listeners.get('tauri://resize')({ payload: size })
-      // Tauri's resize wrapper does not return the async save handler's promise.
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      // The app groups resizes and only saves 250 ms after the last one.
+      await new Promise((resolve) => setTimeout(resolve, 400))
     }
     await resize()
     const afterMinimize = saved()

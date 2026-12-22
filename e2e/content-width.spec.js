@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 const BODY = `# Largura\n\n${'palavra '.repeat(200)}`
 
 test.beforeEach(async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 })
+  // Wide enough for the widest column beside the sidebar and the block handle's margin.
+  await page.setViewportSize({ width: 1800, height: 900 })
   await page.goto('/')
   await expect(page.locator('.cm-content')).toBeVisible()
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })

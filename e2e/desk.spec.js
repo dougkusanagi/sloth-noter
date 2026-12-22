@@ -135,16 +135,23 @@ test('unclean close lets the user inspect a different note before mounting the e
   )
 })
 
-test('hover actions target the correct note and ask for confirmation', async ({ page }) => {
+test('hover actions trash the correct note and offer to undo', async ({ page }) => {
   await seed(page)
   const row = page.locator('.note-list-row').filter({ hasText: 'Arquivo' })
   await row.hover()
   await row.locator('.library-remove').click()
-  await expect(page.getByRole('dialog')).toContainText('Arquivo')
-  await page.keyboard.press('Escape')
+  const undo = page.getByRole('button', { name: 'Desfazer', exact: true })
+  await expect(row).toHaveCount(0)
+  await expect(page.locator('.note-list-row').filter({ hasText: 'Guia' })).toHaveCount(1)
+  await undo.click()
+  await expect(row).toHaveCount(1)
+  await expect(undo).toHaveCount(0)
   await page.locator('.sidebar-sections button').nth(1).click()
   const group = page.locator('.task-group-header').filter({ hasText: 'Guia' })
   await group.hover()
   await group.locator('.library-remove').click()
-  await expect(page.getByRole('dialog')).toContainText('Guia')
+  await expect(group).toHaveCount(0)
+  // Undoing brings the note back and shows it in the notes list.
+  await undo.click()
+  await expect(page.locator('.note-list-row').filter({ hasText: 'Guia' })).toHaveCount(1)
 })
