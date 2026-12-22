@@ -21,7 +21,14 @@ import { addInlineDecorations } from './inline-decorations.js'
 import { resolveImage } from '../images.js'
 import { openImageLightbox } from '../image-lightbox.js'
 import { currentLanguage, t } from '../i18n.js'
-import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  WidgetType,
+  layer,
+  RectangleMarker,
+} from '@codemirror/view'
 import { classifyLine, inlineSyntax } from '../live-markdown.js'
 import { headingSections } from '../sections.js'
 import { FoldToggleWidget, foldField, foldRange, isFolded } from './folding.js'
@@ -1078,6 +1085,40 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
   }
 }
 
+// A rendered bullet lives in the line padding, outside CodeMirror's text selection.
+const bulletSelection = layer({
+  above: false,
+  update: (update) =>
+    update.selectionSet || update.docChanged || update.geometryChanged || update.viewportChanged,
+  markers(view) {
+    const markers = []
+    for (const range of view.state.selection.ranges) {
+      if (range.empty || range.from < view.viewport.from || range.from >= view.viewport.to) continue
+      const line = view.state.doc.lineAt(range.from)
+      if (range.to <= line.to) continue
+      const shape = classifyLine(line.text, false)
+      if (shape.kind !== 'bullet' || range.from > line.from + shape.prefix) continue
+      const { node } = view.domAtPos(line.from + shape.prefix)
+      const element = node.nodeType === 1 ? node : node.parentElement
+      const bullet = element.closest('.cm-md-bullet:not(.cm-md-editing)')
+      if (!bullet) continue
+      const [first] = RectangleMarker.forRange(view, '', range)
+      if (!first) continue
+      const width = parseFloat(getComputedStyle(bullet).paddingLeft) * view.scaleX
+      markers.push(
+        new RectangleMarker(
+          'cm-selectionBackground cm-selected-bullet',
+          first.left - width,
+          first.top,
+          width,
+          first.height,
+        ),
+      )
+    }
+    return markers
+  },
+})
+
 const revealCaretLine = StateEffect.define()
 
 export const liveMarkdown = ViewPlugin.fromClass(
@@ -1153,6 +1194,7 @@ export const liveMarkdown = ViewPlugin.fromClass(
     },
     decorations: (plugin) => plugin.decorations,
     provide: (plugin) => [
+      bulletSelection,
       EditorView.outerDecorations.of((view) => view.plugin(plugin)?.cells ?? Decoration.none),
       EditorView.atomicRanges.of((view) => view.plugin(plugin)?.gaps ?? Decoration.none),
     ],

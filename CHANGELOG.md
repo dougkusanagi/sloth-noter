@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.103.1] — 2026-12-22
+
+O destaque da seleção inclui o primeiro marcador da lista. Veja os [detalhes da versão](changelog/0.103.1.md).
+
 ## [0.103.0] — 2026-12-22
 
 Converta os itens selecionados de uma lista em tabela pelo menu flutuante. Veja os [detalhes da versão](changelog/0.103.0.md).

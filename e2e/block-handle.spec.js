@@ -243,3 +243,36 @@ for (const width of [390, 1280])
       '# Estoque\n\nLista de produtos\n\n- 100\n\n| Item | Situação |\n| --- | --- |\n| 101 | `Em revisão` |\n| 102 | `Sem imagem` |\n\n- 103\n\nFim',
     )
   })
+
+for (const width of [390, 1280])
+  test('selection covers the first bullet at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 })
+    await page.goto('/')
+    await fill(
+      page,
+      '# Estoque\n\nProdutos em revisão\n\n- 101 `Sem imagem`\n- 102 `Em revisão`\n- 103 `Sem imagem`\n- 104 `Em revisão`\n\nFim',
+    )
+    const lines = page.locator('.cm-md-bullet')
+    await lines.last().click()
+    const a = await lines.first().boundingBox(),
+      b = await lines.last().boundingBox()
+    await page.mouse.move(b.x + 190, b.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(a.x + 3, a.y + 10, { steps: 10 })
+    await page.mouse.up()
+    const marker = page.locator('.cm-selected-bullet')
+    await expect(marker).toBeVisible()
+    const highlight = await marker.boundingBox()
+    expect(highlight.x).toBeCloseTo(a.x, 0)
+    expect(highlight.x + highlight.width).toBeCloseTo(
+      (await page.locator('.cm-selectionBackground:not(.cm-selected-bullet)').first().boundingBox())
+        .x,
+      0,
+    )
+    await page.mouse.move(b.x + 190, b.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(a.x + 44, a.y + 10, { steps: 10 })
+    await page.mouse.up()
+    await expect(page.locator('.format-toolbar')).toBeVisible()
+    await expect(marker).toHaveCount(0)
+  })
