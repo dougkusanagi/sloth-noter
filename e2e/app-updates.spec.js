@@ -6,6 +6,7 @@ async function native(page, options = {}) {
   await page.addInitScript(
     ({ document, options }) => {
       if (options.tabsHidden) document.preferences.tabsVisible = false
+      if (options.body) document.notes[0].body = options.body
       window.nativeDocument = document
       window.updateCalls = []
       window.updateOptions = options
@@ -457,3 +458,34 @@ test('About shows progress before an immediate development notice', async ({ pag
   await expect(notice).toContainText('A atualização automática está disponível')
   await expect(button).toBeEnabled()
 })
+
+for (const width of [390, 1280]) {
+  test(`window controls stay accessible after scrolling with hidden tabs at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 720 })
+    const items = Array.from({ length: 90 }, (_, i) => `- Produto ${101 + i} \`Em revisão\``)
+    await native(page, {
+      current: true,
+      tabsHidden: true,
+      body: '# Estoque\n\n' + items.join('\n'),
+    })
+    await page.goto('/')
+    await expect(page.locator('.app')).toHaveAttribute('data-tabs-hidden', '')
+    await expect(page.locator('.cm-line', { hasText: 'Produto 101' })).toBeVisible()
+    await page.mouse.move(width * 0.65, 400)
+    await page.mouse.wheel(0, 550)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400)
+    await expect(page.locator('.app-header')).toBeInViewport({ ratio: 1 })
+    for (const selector of [
+      '.menu-trigger',
+      '.window-minimize',
+      '.window-toggleMaximize',
+      '.window-close',
+    ]) {
+      const button = page.locator(selector)
+      await expect(button).toBeInViewport({ ratio: 1 })
+      await button.click({ trial: true })
+    }
+  })
+}

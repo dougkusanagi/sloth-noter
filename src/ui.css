@@ -497,18 +497,15 @@ html:has(
   background: color-mix(in srgb, var(--danger) 16%, transparent);
   color: var(--danger);
 }
-/* When tabs are hidden, let the header float cleanly over the canvas to reclaim vertical reading space. */
-.app[data-tabs-hidden]:not(.focus-mode) {
-  position: relative;
-}
+/* Keep window controls visible without adding a second offset to the note. */
 .app[data-tabs-hidden]:not(.focus-mode) .app-header {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
   height: 42px;
   border-bottom: 0;
-  background: transparent;
+  background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
