@@ -35,6 +35,7 @@ import { FoldToggleWidget, foldField, foldRange, isFolded } from './folding.js'
 import { codeTokens, syntaxRanges } from '../syntax-highlight.js'
 import {
   sectionProgress,
+  noteTasks,
   resolvedTasks,
   sectionChecklists,
   sectionTaskChanges,
@@ -43,14 +44,22 @@ import {
 } from '../tasks.js'
 import { Facet, StateEffect } from '@codemirror/state'
 import { progressBadge } from '../progress-badge.js'
-import { taskDateLabel, taskDates, taskDueState, taskStampText } from '../task-dates.js'
+import {
+  setTaskDate,
+  taskDateLabel,
+  taskDates,
+  taskDueState,
+  taskStampText,
+} from '../task-dates.js'
+import { taskIcon } from './task-icons.js'
+import { DATE_KINDS } from './task-date-picker.js'
 import { onLongPress, openTaskMenu } from './task-menu.js'
 import { unarchiveTask } from '../task-archive.js'
 import { documentChanges } from '../search-scope.js'
 import { hideFrontmatter } from './hide-frontmatter.js'
 import { blockGaps } from './block-gaps.js'
 import { readProperties, titleLineNumber } from '../frontmatter.js'
-import { embeddedDocument } from './embedded.js'
+import { embeddedDocument, noteTransform } from './embedded.js'
 import { lineVariables, resolveVariable } from '../variables.js'
 
 const highlightedBlocks = new WeakMap()
@@ -175,12 +184,53 @@ class EmptyBodyWidget extends WidgetType {
   eq(other) {
     return this.text === other.text
   }
-  toDOM() {
+  toDOM(view) {
     const span = document.createElement('span')
     span.className = 'cm-empty-body-after'
     span.setAttribute('aria-hidden', 'true')
     span.textContent = this.text
+    if (!view.state.readOnly && view.state.facet(noteTransform)) {
+      const wrapper = document.createElement('span')
+      wrapper.className = 'cm-summary-host'
+      wrapper.append(span, new SummaryButtonWidget(t('ai.generateSummary')).toDOM(view))
+      return wrapper
+    }
     return span
+  }
+}
+
+class SummaryButtonWidget extends WidgetType {
+  constructor(label) {
+    super()
+    this.label = label
+  }
+  eq(other) {
+    return this.label === other.label
+  }
+  ignoreEvent() {
+    return true
+  }
+  toDOM(view) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'cm-ai-summary-button'
+    button.setAttribute('aria-label', this.label)
+    button.title = this.label
+    button.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>'
+    const span = document.createElement('span')
+    span.textContent = this.label
+    button.append(span)
+    button.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+    })
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      view.state.facet(noteTransform).current.onTransform('summarize')
+    })
+    return button
   }
 }
 
@@ -269,17 +319,40 @@ class TaskDateWidget extends WidgetType {
     this.stamp = stamp
   }
   eq(other) {
-    return this.stamp.iso === other.stamp.iso && this.stamp.kind === other.stamp.kind
+    return (
+      this.stamp.iso === other.stamp.iso &&
+      this.stamp.kind === other.stamp.kind &&
+      this.stamp.closed === other.stamp.closed
+    )
   }
-  toDOM() {
+  toDOM(view) {
     const badge = document.createElement('time')
     badge.className = 'task-date'
+    if (!view.state.facet(staticDocument) && DATE_KINDS.includes(this.stamp.kind)) {
+      badge.dataset.editable = ''
+      badge.addEventListener('mousedown', (event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.stopPropagation()
+      })
+      badge.addEventListener('click', (event) => {
+        event.stopPropagation()
+        const box = badge.getBoundingClientRect()
+        openLineTaskMenu(view, view.posAtDOM(badge), {
+          x: box.left,
+          y: box.bottom + 4,
+          dateKind: this.stamp.kind,
+        })
+      })
+    }
     badge.dataset.kind = this.stamp.kind
-    if (this.stamp.kind === 'due') badge.dataset.state = taskDueState(this.stamp.iso)
+    if (this.stamp.kind === 'due' && !this.stamp.closed)
+      badge.dataset.state = taskDueState(this.stamp.iso)
     badge.dateTime = this.stamp.iso
     badge.title = taskDateLabel(this.stamp)
     badge.setAttribute('aria-label', badge.title)
     badge.textContent = taskStampText(this.stamp)
+    if (DATE_KINDS.includes(this.stamp.kind)) badge.prepend(taskIcon(this.stamp.kind))
     return badge
   }
   ignoreEvent() {
@@ -313,6 +386,46 @@ export function dispatchTaskStatus(view, mark, status) {
   return true
 }
 
+/**
+ * Opens the menu of the task on the line at `pos` (status and dates). False when that line is
+ * not a task. `dateKind` opens the calendar of one date at once.
+ */
+export function openLineTaskMenu(view, pos, { x, y, dateKind } = {}) {
+  const line = view.state.doc.lineAt(pos)
+  const tasks = noteTasks(view.state.doc.toString())
+  const task = tasks.find((item) => item.offset === line.from)
+  if (!task || view.state.facet(staticDocument)) return false
+  const coords = view.coordsAtPos(line.from)
+  const box = view.domAtPos(line.from).node
+  const row = (box.nodeType === 1 ? box : box.parentElement)?.closest('.cm-line')
+  const change = (edit) => {
+    const text = view.state.doc.toString()
+    const next = edit(text)
+    if (next !== text)
+      view.dispatch({
+        changes: documentChanges(text, next),
+        annotations: isolateHistory.of('full'),
+        userEvent: 'tarefa',
+      })
+  }
+  openTaskMenu({
+    x: x ?? coords?.left ?? 0,
+    y: y ?? (coords?.bottom ?? 0) + 4,
+    current: task.status,
+    // A checklist linked to other tasks has an automatic status.
+    statuses: !row?.querySelector('.task-checkbox:disabled'),
+    dateKind,
+    dates: {
+      text: task.text,
+      onChange: (kind, iso) => change((text) => setTaskDate(text, task.mark, kind, iso)),
+    },
+    restoreFocus: () => view.focus(),
+    onUnarchive: task.archived ? () => change((text) => unarchiveTask(text, task.mark)) : undefined,
+    onSelect: (status) => dispatchTaskStatus(view, task.mark, status),
+  })
+  return true
+}
+
 class TaskWidget extends WidgetType {
   constructor(checked, at, partial, automatic, status, archived, readOnly) {
     super()
@@ -342,26 +455,8 @@ class TaskWidget extends WidgetType {
     input.className = 'task-checkbox cm-task-checkbox'
     input.addEventListener('mousedown', (event) => event.preventDefault())
     const openMenu = (x, y) => {
-      if (input.disabled) return
-      const mark = Number(input.dataset.mark)
-      openTaskMenu({
-        x,
-        y,
-        current: input.dataset.status,
-        restoreFocus: () => view.focus(),
-        onUnarchive:
-          input.dataset.archived === undefined
-            ? undefined
-            : () => {
-                const text = view.state.doc.toString()
-                const next = unarchiveTask(text, mark)
-                if (next !== text)
-                  view.dispatch({ changes: documentChanges(text, next), userEvent: 'tarefa' })
-              },
-        onSelect: (status) => {
-          dispatchTaskStatus(view, mark, status)
-        },
-      })
+      if (!view.state.facet(staticDocument))
+        openLineTaskMenu(view, Number(input.dataset.mark), { x, y })
     }
     input.addEventListener('contextmenu', (event) => {
       event.preventDefault()
@@ -729,6 +824,10 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
     setextPairs,
     calloutLines,
   } = documentDecorations(view)
+  const descriptionLine =
+    coverOffset != null && view.state.facet(hideFrontmatter)
+      ? doc.lineAt(coverOffset).number + 1
+      : titleLine + 1
   const noteInfo = view.state
     .facet(taskNotes)
     .find((note) => note.id === view.state.facet(activeNoteId))
@@ -907,7 +1006,16 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
               ),
             }).range(line.from, line.from + task[0].length),
           )
-        const stamps = active ? [] : taskDates(line.text)
+        // A date stays a chip while its task is edited, until the cursor goes into or after it.
+        const stamps = taskDates(line.text).filter(
+          (stamp) =>
+            !active ||
+            !view.state.selection.ranges.some(
+              (range) =>
+                range.to > line.from + stamp.index &&
+                range.from <= line.from + stamp.index + stamp.length,
+            ),
+        )
         for (const stamp of stamps)
           ranges.push(
             Decoration.replace({ widget: new TaskDateWidget(stamp) }).range(
@@ -987,9 +1095,18 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
         attrs.class += ' cm-empty-title'
         attrs['data-placeholder'] = t('editor.titleHint')
       }
-      if (number === placeholderLine && !line.text) {
-        attrs.class += ' cm-empty-body'
-        attrs['data-placeholder'] = t('editor.previewHint')
+      if (titleLine > 0 && number === descriptionLine && !view.state.readOnly) {
+        if (!line.text) {
+          attrs.class += ' cm-empty-body'
+          attrs['data-placeholder'] = t('editor.previewHint')
+        }
+        if (view.state.facet(noteTransform))
+          ranges.push(
+            Decoration.widget({
+              widget: new SummaryButtonWidget(t('ai.generateSummary')),
+              side: 1,
+            }).range(line.to),
+          )
       } else if (number === titleLine && doc.lines === titleLine) {
         attrs.class += ' cm-empty-body-host'
         ranges.push(

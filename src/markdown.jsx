@@ -25,9 +25,9 @@ import {
   sectionTaskChanges,
 } from './tasks.js'
 import { applyTaskStatusChange } from './task-note.js'
-import { taskDate } from './task-dates.js'
+import { setTaskDate, taskDates } from './task-dates.js'
 import { TaskDateBadge } from './components/task-date-badge.jsx'
-import { openTaskMenu } from './editor/task-menu.js'
+import { openTaskMenu, taskMenuProps } from './editor/task-menu.js'
 import { unarchiveTask } from './task-archive.js'
 import { progressLabel, progressShares } from './progress-badge.js'
 import { remarkVariables } from './variables.js'
@@ -218,25 +218,36 @@ function dropLeadingSpace(children) {
   parts[text] = parts[text].trimStart()
   return parts.filter((part, index) => index >= text || typeof part !== 'string')
 }
-/** Replaces the trailing `✅ AAAA-MM-DD` of a task (in its last text child) with a date badge. */
-function withDateBadge(children) {
-  const parts = React.Children.toArray(children)
-  for (let index = parts.length - 1; index >= 0; index--) {
-    const part = parts[index]
+/** Replaces the dates of a task (`📅 AAAA-MM-DD`…) in its text with date badges. */
+function withDateBadge(children, options) {
+  return React.Children.toArray(children).flatMap((part, index) => {
     if (typeof part === 'string') {
-      if (!part.trim()) continue
-      const stamp = taskDate(part)
-      if (!stamp) return parts
-      parts.splice(index, 1, stamp.text, <TaskDateBadge key="task-date" text={part} />)
-      return parts
+      const stamps = taskDates(part)
+      if (!stamps.length) return [part]
+      const result = []
+      let at = 0
+      for (const stamp of stamps) {
+        const end = stamp.index + stamp.length
+        result.push(
+          part.slice(at, stamp.index),
+          <TaskDateBadge
+            key={`task-date-${index}-${stamp.index}`}
+            text={part.slice(stamp.index, end)}
+            {...options}
+          />,
+        )
+        at = end
+      }
+      return [...result, part.slice(at)]
     }
-    // A nested list belongs to the subtasks; the stamp sits before it.
+    // A loose list wraps the text in a paragraph; a nested list belongs to the subtasks.
     const tag = React.isValidElement(part) ? (part.props.node?.tagName ?? part.type) : null
-    if (tag === 'ul' || tag === 'ol') continue
-    if (tag === 'p') parts[index] = React.cloneElement(part, {}, withDateBadge(part.props.children))
-    return parts
-  }
-  return parts
+    return [
+      tag === 'p'
+        ? React.cloneElement(part, {}, withDateBadge(part.props.children, options))
+        : part,
+    ]
+  })
 }
 function ListItem({ children, className, node, style }) {
   const { text, onChange, tasks } = useContext(MarkdownContext)
@@ -251,12 +262,44 @@ function ListItem({ children, className, node, style }) {
     onChange(next)
   }
   const toggle = () => applyNextStatus(checked ? 'todo' : 'done')
+  const openMenu =
+    task && onChange
+      ? (x, y, element, dateKind) =>
+          openTaskMenu({
+            x,
+            y,
+            current: task.status,
+            statuses: !task.progress,
+            dateKind,
+            dates: {
+              text: task.text,
+              onChange: (kind, iso) => {
+                const next = setTaskDate(text, task.mark, kind, iso)
+                if (next !== text) onChange(next)
+              },
+            },
+            restoreFocus: () => element.querySelector('.task-checkbox')?.focus(),
+            onUnarchive: task.archived ? () => onChange(unarchiveTask(text, task.mark)) : undefined,
+            onSelect: applyNextStatus,
+          })
+      : undefined
+  const dateOptions = {
+    closed: checked || task?.status === 'canceled',
+    onEdit:
+      openMenu &&
+      ((kind, element) => {
+        const box = element.getBoundingClientRect()
+        openMenu(box.left, box.bottom + 4, element.closest('li'), kind)
+      }),
+  }
   return (
     <li
       className={task ? 'task-list-item' : className}
       data-status={task?.status}
       style={style}
       data-source-line={node.position.start.line}
+      data-task-menu={openMenu ? '' : undefined}
+      {...taskMenuProps(openMenu)}
     >
       {task && (
         <input
@@ -270,25 +313,10 @@ function ListItem({ children, className, node, style }) {
           disabled={!onChange || Boolean(task.progress)}
           aria-label={t(checked ? 'task.complete' : 'task.open')}
           onChange={toggle}
-          onContextMenu={(event) => {
-            if (!onChange || task.progress) return
-            event.preventDefault()
-            const box = event.currentTarget.getBoundingClientRect()
-            openTaskMenu({
-              x: event.clientX || box.left,
-              y: event.clientY || box.bottom,
-              current: task.status,
-              restoreFocus: () => event.currentTarget.focus(),
-              onUnarchive: task.archived
-                ? () => onChange(unarchiveTask(text, task.mark))
-                : undefined,
-              onSelect: (status) => applyNextStatus(status),
-            })
-          }}
         />
       )}
       <InlineImageContext.Provider value={true}>
-        {task ? withDateBadge(dropLeadingSpace(children)) : children}
+        {task ? withDateBadge(dropLeadingSpace(children), dateOptions) : children}
       </InlineImageContext.Provider>
       {task?.progress && <ProgressBadge {...task.progress} />}
     </li>
@@ -453,9 +481,16 @@ function Heading({ node, children, ...props }) {
       {onChange && checklists.get(section?.line) && (
         <SectionChecklist line={section.line} checklist={checklists.get(section.line)} />
       )}
-      {children}
+      <InlineImageContext.Provider value={true}>{children}</InlineImageContext.Provider>
       {tasks && <ProgressBadge {...tasks} />}
     </Tag>
+  )
+}
+function TitleHeading({ node, children, ...props }) {
+  return (
+    <h1 {...props} data-source-line={node.position?.start.line}>
+      <InlineImageContext.Provider value={true}>{children}</InlineImageContext.Provider>
+    </h1>
   )
 }
 function hastText(node) {
@@ -686,6 +721,7 @@ const components = {
   pre: CodeBlock,
   code: InlineCode,
   section: Section,
+  h1: TitleHeading,
   h2: Heading,
   h3: Heading,
   h4: Heading,

@@ -9,8 +9,8 @@ test('ditado ignora acionamentos repetidos e encerra a transcrição cancelada',
     )
     window.stats = { recordings: 0, stops: 0, workers: 0, samples: 0 }
     navigator.mediaDevices.getUserMedia = async () => {
-      stats.recordings++
-      return { getTracks: () => [{ stop: () => stats.stops++ }] }
+      window.stats.recordings++
+      return { getTracks: () => [{ stop: () => window.stats.stops++ }] }
     }
     window.AudioContext = class {
       sampleRate = 16000
@@ -31,13 +31,13 @@ test('ditado ignora acionamentos repetidos e encerra a transcrição cancelada',
     }
     window.Worker = class {
       constructor() {
-        stats.workers++
+        window.stats.workers++
       }
       postMessage({ pcm }) {
-        stats.samples = pcm.length
+        window.stats.samples = pcm.length
       }
       terminate() {
-        stats.workers--
+        window.stats.workers--
       }
     }
   })
@@ -48,7 +48,7 @@ test('ditado ignora acionamentos repetidos e encerra a transcrição cancelada',
   for (let n = 1; n <= 3; n++) {
     await trigger()
     await page.getByRole('button', { name: /Parar/ }).click()
-    await expect.poll(() => page.evaluate(() => stats.workers)).toBe(1)
+    await expect.poll(() => page.evaluate(() => window.stats.workers)).toBe(1)
     await trigger()
     await page.getByLabel('Cancelar transcrição').click()
     await expect

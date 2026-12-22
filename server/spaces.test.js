@@ -197,6 +197,20 @@ function runSuite(label, setup) {
     const bobMember = detail.json.members.find((m) => m.email === 'bob@example.com')
     const aliceMember = detail.json.members.find((m) => m.email === 'alice@example.com')
 
+    const restriction = '/v1/spaces/' + spaceId + '/readers/n1/' + bobMember.accountId
+    const setRestriction = (token, restricted) =>
+      req(handler, 'PATCH', restriction, { token, body: { restricted } })
+    assert.equal((await setRestriction(editorToken, true)).status, 403)
+    assert.equal((await setRestriction(ownerToken, true)).status, 200)
+    const locked = await req(handler, 'PUT', '/v1/spaces/' + spaceId + '/notes/n1', {
+      token: editorToken,
+      headers: { 'if-match': '"1"' },
+      body: { deleted: true, hash: noteHash, envelope: null },
+    })
+    assert.equal(locked.status, 403)
+    const editorDetail = await req(handler, 'GET', '/v1/spaces/' + spaceId, { token: editorToken })
+    assert.equal(editorDetail.json.readers[0].noteId, 'n1')
+    assert.equal((await setRestriction(ownerToken, false)).status, 200)
     const promote = await req(
       handler,
       'PATCH',
@@ -220,13 +234,32 @@ function runSuite(label, setup) {
     })
     assert.equal(carolAfter.status, 403)
 
-    // Owner rotates space key for remaining members
-    const rotated = await req(handler, 'POST', `/v1/spaces/${spaceId}/rotate-key`, {
+    // A legacy rotation cannot discard the keys of existing notes.
+    const rotatePath = `/v1/spaces/${spaceId}/rotate-key`
+    const legacy = await req(handler, 'POST', rotatePath, {
+      token: ownerToken,
+      body: { keys: { [aliceMember.accountId]: wrapped('legacy') } },
+    })
+    assert.equal(legacy.status, 409)
+    assert.equal(legacy.json.error, 'space_key_history_required')
+
+    const historyBytes = Uint8Array.of(1, 2, 3)
+    const history = await sha256Hex(historyBytes)
+    const upload = await handler(
+      new Request(`https://sync.example/v1/spaces/${spaceId}/blobs/${history}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${ownerToken}` },
+        body: historyBytes,
+      }),
+    )
+    assert.ok(upload.ok)
+    const rotated = await req(handler, 'POST', rotatePath, {
       token: ownerToken,
       body: {
+        expectedVersion: 1,
         keys: {
-          [aliceMember.accountId]: wrapped('space_owner_v2'),
-          [bobMember.accountId]: wrapped('space_bob_v2'),
+          [aliceMember.accountId]: JSON.stringify({ ct: wrapped('space_owner_v2'), history }),
+          [bobMember.accountId]: JSON.stringify({ ct: wrapped('space_bob_v2'), history }),
         },
       },
     })

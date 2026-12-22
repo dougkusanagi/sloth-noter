@@ -31,6 +31,8 @@ function validWrapped(value) {
   return typeof value === 'string' && value.length >= 20 && value.length <= MAX_WRAPPED
 }
 
+export const validKeyBackup = (value) => validWrapped(value) && /^[A-Za-z0-9_-]+$/.test(value)
+
 function validPublicKey(value) {
   return typeof value === 'string' && value.length >= 40 && value.length <= MAX_WRAPPED
 }
@@ -59,11 +61,27 @@ export async function routeSpaces({
     const body = await readJson(request)
     if (!body || !validPublicKey(body.publicKey) || !validWrapped(body.wrappedPrivateKey))
       return fail(400, 'bad_request')
+    if (body.recoveryPrivateKey !== undefined && !validKeyBackup(body.recoveryPrivateKey))
+      return fail(400, 'bad_request')
     await directory.updateAccountKeys(accountId, {
       publicKey: body.publicKey,
       wrappedPrivateKey: body.wrappedPrivateKey,
+      recoveryPrivateKey: body.recoveryPrivateKey,
     })
     return json(200, { ok: true })
+  }
+
+  // Copy of the private key for a password reset (ADR 0064), sent by sessions without one
+  if (url.pathname === '/v1/accounts/me/keys/backup') {
+    if (request.method !== 'PUT') return fail(405, 'method_not_allowed')
+    const body = await readJson(request)
+    if (!body || !validPublicKey(body.publicKey) || !validKeyBackup(body.recoveryPrivateKey))
+      return fail(400, 'bad_request')
+    const saved = await directory.saveKeyBackup(accountId, {
+      publicKey: body.publicKey,
+      recoveryPrivateKey: body.recoveryPrivateKey,
+    })
+    return saved ? json(200, { ok: true }) : fail(409, 'account_key_changed')
   }
 
   // Lookup another account's public key by e-mail to send a space invite (P3)
@@ -146,7 +164,8 @@ export async function routeSpaces({
     if (request.method === 'GET') {
       const detail = await spaces.getSpace(spaceId, accountId)
       if (!detail) return fail(404, 'not_found')
-      return json(200, detail)
+      const readers = await spaces.readers(spaceId, member.role === 'owner' ? null : accountId)
+      return json(200, { ...detail, readers })
     }
     if (request.method === 'PATCH') {
       if (member.role !== 'owner') return fail(403, 'forbidden')
@@ -180,7 +199,39 @@ export async function routeSpaces({
     for (const [accId, wrapped] of Object.entries(body.keys)) {
       if (!ID.test(accId) || !validWrapped(wrapped)) return fail(400, 'bad_request')
     }
-    const keyVersion = await spaces.rotateSpaceKey(spaceId, body.keys)
+    const store = spaceStoreFor?.(spaceId)
+    if (store) {
+      let cursor = 0
+      for (;;) {
+        const page = await store.changes(cursor, 100)
+        if (page.changes.some((change) => !change.deleted)) {
+          // An older app can discard the only keys that decrypt existing notes.
+          const detail = await spaces.getSpace(spaceId, accountId)
+          const histories = detail.members.map(({ accountId: id }) => {
+            try {
+              return JSON.parse(body.keys[id] ?? 'null')?.history
+            } catch {
+              return null
+            }
+          })
+          const history = histories[0]
+          if (
+            !/^[0-9a-f]{64}$/.test(history) ||
+            !histories.every((hash) => hash === history) ||
+            !(await store.getBlob(history))
+          )
+            return fail(409, 'space_key_history_required')
+          break
+        }
+        if (!page.hasMore) break
+        cursor = page.last
+      }
+    }
+    const expected = body.expectedVersion
+    if (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 1))
+      return fail(400, 'bad_request')
+    const keyVersion = await spaces.rotateSpaceKey(spaceId, body.keys, expected)
+    if (!keyVersion) return fail(409, 'space_key_changed')
     return json(200, { keyVersion })
   }
 
@@ -243,13 +294,38 @@ export async function routeSpaces({
     return fail(405, 'method_not_allowed')
   }
 
+  if (parts.length === 6 && parts[3] === 'readers' && request.method === 'PATCH') {
+    if (member.role !== 'owner') return fail(403, 'forbidden')
+    const [, , , , noteId, target] = parts
+    const body = await readJson(request)
+    if (
+      !ID.test(noteId) ||
+      !ID.test(target) ||
+      target === accountId ||
+      typeof body?.restricted !== 'boolean'
+    )
+      return fail(400, 'bad_request')
+    const person = await spaces.getMember(spaceId, target)
+    if (!person || person.role === 'owner') return fail(404, 'not_found')
+    const note = await spaceStoreFor(spaceId).getNote(noteId)
+    if (!note || note.deleted) return fail(404, 'not_found')
+    await spaces.restrict(spaceId, noteId, target, body.restricted)
+    return json(200, { restricted: body.restricted })
+  }
+
   // Data sync routes for the space:
   // GET /v1/spaces/:spaceId/changes
   // GET|PUT /v1/spaces/:spaceId/notes/:id
   // GET|PUT /v1/spaces/:spaceId/blobs/:sha
   const resource = parts[3]
   if (resource === 'changes' || resource === 'notes' || resource === 'blobs') {
-    if (request.method === 'PUT' && member.role === 'viewer') {
+    if (
+      request.method === 'PUT' &&
+      (member.role === 'viewer' ||
+        (member.role === 'editor' &&
+          resource === 'notes' &&
+          (await spaces.readers(spaceId, accountId, parts[4])).length > 0))
+    ) {
       return fail(403, 'forbidden')
     }
     if (!spaceStoreFor) return fail(500, 'server_error')
@@ -265,6 +341,25 @@ export async function routeSpaces({
 /** D1 implementation of shared spaces storage. */
 export function d1Spaces(db) {
   return {
+    async readers(spaceId, accountId, noteId = null) {
+      const { results } = await db
+        .prepare(
+          'SELECT note_id AS noteId, account_id AS accountId FROM space_note_readers WHERE space_id=? AND (? IS NULL OR account_id=?) AND (? IS NULL OR note_id=?)',
+        )
+        .bind(spaceId, accountId, accountId, noteId, noteId)
+        .all()
+      return results
+    },
+    async restrict(spaceId, noteId, target, restricted) {
+      await db
+        .prepare(
+          restricted
+            ? 'INSERT OR IGNORE INTO space_note_readers(space_id,note_id,account_id) VALUES(?,?,?)'
+            : 'DELETE FROM space_note_readers WHERE space_id=? AND note_id=? AND account_id=?',
+        )
+        .bind(spaceId, noteId, target)
+        .run()
+    },
     async listSpaces(accountId) {
       const { results } = await db
         .prepare(
@@ -480,36 +575,53 @@ export function d1Spaces(db) {
         .run()
       return Boolean(result.meta.changes)
     },
-    async rotateSpaceKey(spaceId, wrappedKeysByAccountId) {
-      const statements = [
-        db.prepare('UPDATE spaces SET key_version = key_version + 1 WHERE id = ?').bind(spaceId),
-      ]
+    async rotateSpaceKey(spaceId, wrappedKeysByAccountId, expected) {
+      const statements = []
       for (const [accId, wrapped] of Object.entries(wrappedKeysByAccountId)) {
         statements.push(
           db
             .prepare(
-              'UPDATE space_members SET wrapped_space_key = ? WHERE space_id = ? AND account_id = ?',
+              `UPDATE space_members SET wrapped_space_key = ? WHERE space_id = ? AND account_id = ?
+               AND EXISTS (SELECT 1 FROM spaces WHERE id = ? AND (? IS NULL OR key_version = ?))`,
             )
-            .bind(wrapped, spaceId, accId),
+            .bind(wrapped, spaceId, accId, spaceId, expected ?? null, expected ?? null),
         )
       }
-      await db.batch(statements)
-      const row = await db
-        .prepare('SELECT key_version FROM spaces WHERE id = ?')
-        .bind(spaceId)
-        .first()
-      return row?.key_version ?? 1
+      statements.push(
+        db
+          .prepare(
+            `UPDATE spaces SET key_version = key_version + 1
+           WHERE id = ? AND (? IS NULL OR key_version = ?) RETURNING key_version`,
+          )
+          .bind(spaceId, expected ?? null, expected ?? null),
+      )
+      const results = await db.batch(statements)
+      return results.at(-1).results[0]?.key_version ?? null
     },
   }
 }
 
 /** In-memory shared spaces store with the same contract, for tests. */
 export function memorySpaces(directory) {
+  const locks = new Map()
   const spaces = new Map()
   const members = new Map() // spaceId -> Map(accountId -> { role, wrappedSpaceKey })
   const invites = new Map() // inviteId -> { id, spaceId, inviterId, inviteeId, role, wrappedSpaceKey, createdAt }
 
   return {
+    async readers(spaceId, accountId, noteId) {
+      return [...locks.values()].filter(
+        (r) =>
+          r.spaceId === spaceId &&
+          (!accountId || accountId === r.accountId) &&
+          (!noteId || noteId === r.noteId),
+      )
+    },
+    async restrict(spaceId, noteId, accountId, restricted) {
+      const key = JSON.stringify([spaceId, noteId, accountId])
+      if (restricted) locks.set(key, { spaceId, noteId, accountId })
+      else locks.delete(key)
+    },
     async listSpaces(accountId) {
       const out = []
       for (const [spaceId, space] of spaces) {
@@ -661,12 +773,14 @@ export function memorySpaces(directory) {
       const spaceMembers = members.get(spaceId)
       const m = spaceMembers?.get(memberAccountId)
       if (!m || m.role === 'owner') return false
+      for (const [key, r] of locks)
+        if (r.spaceId === spaceId && r.accountId === memberAccountId) locks.delete(key)
       spaceMembers.delete(memberAccountId)
       return true
     },
-    async rotateSpaceKey(spaceId, wrappedKeysByAccountId) {
+    async rotateSpaceKey(spaceId, wrappedKeysByAccountId, expected) {
       const space = spaces.get(spaceId)
-      if (!space) return 1
+      if (!space || (expected !== undefined && space.keyVersion !== expected)) return null
       space.keyVersion += 1
       const spaceMembers = members.get(spaceId)
       for (const [accId, wrapped] of Object.entries(wrappedKeysByAccountId)) {

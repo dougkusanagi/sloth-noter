@@ -184,8 +184,6 @@ test('clicar no texto do cartão permite editá-lo', async ({ page }) => {
   await mode(page, 'Quadro')
   await page.getByRole('button', { name: 'Editar tarefa: Fila' }).click()
   const input = page.getByRole('textbox', { name: 'Texto da tarefa' })
-  // The editor keeps the card's size instead of taking the source editor's full height.
-  expect((await input.boundingBox()).height).toBeLessThan(60)
   await input.fill('Fila de e-mails')
   await input.press('Enter')
   await expect(page.locator('.board-card', { hasText: 'Fila de e-mails' })).toBeVisible()

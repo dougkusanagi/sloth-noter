@@ -310,3 +310,34 @@ export function UpdateButton({ update, phase, percent, download, install }) {
     </div>
   )
 }
+
+// Intentionally isolated from the native updater and its callbacks.
+export function TestUpdateButton() {
+  const [install, setInstall] = useState(false)
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="update-button">
+      <button
+        type="button"
+        className="button primary"
+        disabled={busy}
+        onClick={async (event) => {
+          setBusy(true)
+          try {
+            await triggerUpdateWaveFromEvent(
+              event,
+              install ? 'install' : 'download',
+              install ? 'outward' : 'inward',
+            )
+            setInstall(!install)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {install ? <RotateCw size={15} /> : <Download size={15} />}
+        {t(install ? 'updates.testInstall' : 'updates.test')}
+      </button>
+    </div>
+  )
+}

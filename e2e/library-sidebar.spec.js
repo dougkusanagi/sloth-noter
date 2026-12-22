@@ -10,7 +10,6 @@ test('trash is a searchable library and permanent deletion still needs confirmat
 }) => {
   await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Mover para a lixeira/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Mover', exact: true }).click()
   const sidebar = page.getByRole('complementary', { name: 'Biblioteca' })
   await sidebar.getByRole('button', { name: /^Lixeira/ }).click()
   const trash = sidebar.getByRole('region', { name: 'Lixeira', exact: true })

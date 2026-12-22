@@ -2,49 +2,121 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
-## [0.104.0] — 2026-12-22
+## [0.112.0] — 2026-12-22
 
-Ordene as linhas de uma tabela pela coluna escolhida. Veja os [detalhes da versão](changelog/0.104.0.md).
+Converta listas em tabelas, ordene linhas pela coluna e dite notas sem internet. Veja os [detalhes da versão](changelog/0.112.0.md).
 
-## [0.103.1] — 2026-12-22
+## [0.111.0] — 2026-12-22
 
-O destaque da seleção inclui o primeiro marcador da lista. Veja os [detalhes da versão](changelog/0.103.1.md).
+Defina o prazo e as outras datas de uma tarefa com o botão direito ou mantendo-a pressionada. Veja os [detalhes da versão](changelog/0.111.0.md).
 
-## [0.103.0] — 2026-12-22
+## [0.110.1] — 2026-12-22
 
-Converta os itens selecionados de uma lista em tabela pelo menu flutuante. Veja os [detalhes da versão](changelog/0.103.0.md).
+Manutenção interna dos testes e dos textos de Novidades. Veja os [detalhes da versão](changelog/0.110.1.md).
 
-## [0.102.1] — 2026-12-22
+## [0.110.0] — 2026-12-22
 
-Com as abas ocultas, o menu e os controles da janela continuam visíveis ao rolar a nota. Veja os [detalhes da versão](changelog/0.102.1.md).
+Mude o tamanho do texto com Ctrl e a roda do mouse. Veja os [detalhes da versão](changelog/0.110.0.md).
 
-## [0.102.0] — 2026-12-22
+## [0.109.3] — 2026-12-22
 
-Converta listas em tabelas pelo menu do bloco. Veja os [detalhes da versão](changelog/0.102.0.md).
+Redefinir a senha com a chave de recuperação mantém o acesso aos espaços compartilhados, com o servidor atualizado. Veja os [detalhes da versão](changelog/0.109.3.md).
 
-## [0.99.2] — 2026-12-22
+## [0.109.2] — 2026-12-22
 
-Ao entrar no código em linha com as setas, o cursor fica junto ao texto. Veja os [detalhes da versão](changelog/0.99.2.md).
+Convites pendentes continuam válidos quando alguém sai do espaço, e uma nota ilegível não esconde as outras. Veja os [detalhes da versão](changelog/0.109.2.md).
+
+## [0.109.1] — 2026-12-22
+
+Manutenção interna dos testes automáticos, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.109.1.md).
+
+## [0.109.0] — 2026-12-22
+
+O texto não enviado de notas compartilhadas fica guardado no aparelho e é enviado quando a conexão volta. Veja os [detalhes da versão](changelog/0.109.0.md).
+
+## [0.108.2] — 2026-12-21
+
+Editar um cartão do Quadro volta a salvar texto, etiquetas, situação e subtarefas. Veja os [detalhes da versão](changelog/0.108.2.md).
+
+## [0.108.1] — 2026-12-21
+
+O filtro Hoje / Atrasadas mostra as tarefas certas, e tarefas concluídas não aparecem mais como atrasadas. Veja os [detalhes da versão](changelog/0.108.1.md).
+
+## [0.108.0] — 2026-12-21
+
+Tarefas recorrentes criam a próxima ocorrência ao serem concluídas. Veja os [detalhes da versão](changelog/0.108.0.md).
+
+## [0.107.1] — 2026-12-21
+
+Correções na sincronização: imagens com nomes incomuns, conflitos pendentes e edições feitas durante o envio. Veja os [detalhes da versão](changelog/0.107.1.md).
+
+## [0.107.0] — 2026-12-20
+
+Edite notas compartilhadas direto, com salvamento automático. Veja os [detalhes da versão](changelog/0.107.0.md).
+
+## [0.106.0] — 2026-12-20
+
+No Android, mova notas pessoais para espaços compartilhados. Veja os [detalhes da versão](changelog/0.106.0.md).
+
+## [0.105.1] — 2026-12-19
+
+Acesso às notas compartilhadas em dispositivos sem as chaves dos espaços. Veja os [detalhes da versão](changelog/0.105.1.md).
+
+## [0.105.0] — 2026-12-18
+
+O painel do beta ganhou gráficos por minuto. Veja os [detalhes da versão](changelog/0.105.0.md).
+
+## [0.104.1] — 2026-12-18
+
+O APK de distribuição usa a chave do projeto. Veja os [detalhes da versão](changelog/0.104.1.md).
+
+## [0.104.0] — 2026-12-18
+
+Acompanhe contas ativas, consultas, gravações compartilhadas e falhas de sincronização no painel de administração. Veja os [detalhes da versão](changelog/0.104.0.md).
+
+## [0.103.1] — 2026-12-18
+
+Novos pareamentos por QR recebem sessões independentes. Veja os [detalhes da versão](changelog/0.103.1.md).
+
+## [0.103.0] — 2026-12-18
+
+Edite notas compartilhadas e ajuste permissões por nota. Veja os [detalhes da versão](changelog/0.103.0.md).
+
+## [0.102.0] — 2026-12-18
+
+Abra notas compartilhadas no editor e encontre a pasta Docs pelo alfinete. Veja os [detalhes da versão](changelog/0.102.0.md).
+
+## [0.101.1] — 2026-12-18
+
+Leia notas compartilhadas com o botão de fechar sempre à vista. Ações de IA pausadas. Veja os [detalhes da versão](changelog/0.101.1.md).
+
+## [0.101.0] — 2026-12-16
+
+No desktop, abra as notas compartilhadas pelas pastas na barra lateral. Veja os [detalhes da versão](changelog/0.101.0.md).
+
+## [0.100.0] — 2026-12-16
+
+No desktop, mova uma nota pessoal para um espaço compartilhado. Os membros podem abrir a nota pelo painel Espaços. Veja os [detalhes da versão](changelog/0.100.0.md).
 
 ## [0.99.1] — 2026-12-16
 
-Corrigimos a sombra quadrada no botão de atualização. Veja os [detalhes da versão](changelog/0.99.1.md).
+No desktop, F10 abre o menu principal mesmo com o modo foco ativo. Veja os [detalhes da versão](changelog/0.99.1.md).
 
-## [0.99.0] — 2026-12-15
+## [0.99.0] — 2026-12-16
 
-O ditado offline já processa a fala durante a gravação. Veja os [detalhes da versão](changelog/0.99.0.md).
+No desktop, confira a prévia de resumos, tabelas e listas, insira abas dentro das notas e configure modelos de IA local. Veja os [detalhes da versão](changelog/0.99.0.md).
 
 ## [0.98.2] — 2026-12-15
 
-Reduzimos o pico de memória do ditado offline no Linux. Veja os [detalhes da versão](changelog/0.98.2.md).
+Definimos proporção quadrada (`1:1`) com preenchimento completo para os logos colocados antes do título H1 na barra lateral recolhida, na lista de notas, nas abas e no título. Veja os [detalhes da versão](changelog/0.98.2.md).
 
 ## [0.98.1] — 2026-12-15
 
-Corrigimos o uso de memória no ditado offline. Veja os [detalhes da versão](changelog/0.98.1.md).
+Ajustamos a exibição das imagens colocadas antes do título H1 para funcionarem como logos de projetos sem cortes e respeitando transparência na barra lateral recolhida, na lista de notas, nas abas e no título. Veja os [detalhes da versão](changelog/0.98.1.md).
 
 ## [0.98.0] — 2026-12-15
 
-Confira as ações de IA na seleção, a importação de modelos e o ditado offline no editor visual. Veja os [detalhes da versão](changelog/0.98.0.md).
+Notas com capa agora exibem a imagem no próprio card da lista lateral com um véu na cor laranja do aplicativo que desaparece ao passar o mouse, mantendo o texto legível. Também é possível colocar uma imagem antes do título H1 para usá-la como miniatura na barra lateral recolhida, na lista de notas e nas abas. Veja os [detalhes da versão](changelog/0.98.0.md).
 
 ## [0.97.0] — 2026-12-14
 

@@ -22,6 +22,8 @@ import {
 import { moveTab, togglePinnedTab } from '../tabs.js'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
+import { noteTitleImage } from '../note-icon.js'
+import { NoteTitleThumb } from './note-media.jsx'
 import { Shortcut } from './main-menu.jsx'
 import { ShortcutButton } from './shortcut-button.jsx'
 import { noteTasks } from '../tasks.js'
@@ -37,6 +39,7 @@ export function useTabs({
   commit,
   tabsVisible,
   previewId,
+  imageVersion = 0,
   leadingTab = null,
   leadingTabs = null,
   open,
@@ -324,6 +327,7 @@ export function useTabs({
           const isNoteActive = id === data.activeId && !anyExtraActive
           const pinned = data.pinnedIds?.includes(id)
           const note = data.notes.find((item) => item.id === id)
+          const titleImage = note ? noteTitleImage(note.body) : null
           const tabTitle = pinned
             ? `${note?.name} · ${t('tabs.pinned')}`
             : previewId === id
@@ -394,6 +398,13 @@ export function useTabs({
                   }}
                 >
                   {pinned && <Pin size={12} className="tab-pin-icon" aria-hidden="true" />}
+                  {titleImage?.src && (
+                    <NoteTitleThumb
+                      src={titleImage.src}
+                      version={imageVersion}
+                      className="tab-title-thumb"
+                    />
+                  )}
                   <span title={note.external?.path}>{displayName(note.name)}</span>
                 </ShortcutButton>
                 {!pinned && (
@@ -633,6 +644,7 @@ export function useTabs({
             .map((note) => {
               const pinned = data.pinnedIds?.includes(note.id)
               const isCurrent = note.id === data.activeId && !anyExtraActive
+              const titleImage = noteTitleImage(note.body)
               return (
                 <div
                   key={note.id}
@@ -648,6 +660,13 @@ export function useTabs({
                     }}
                   >
                     {pinned && <Pin size={12} className="tab-pin-icon" aria-hidden="true" />}
+                    {titleImage?.src && (
+                      <NoteTitleThumb
+                        src={titleImage.src}
+                        version={imageVersion}
+                        className="tab-title-thumb"
+                      />
+                    )}
                     <span>{displayName(note.name)}</span>
                   </button>
                   {!pinned && (

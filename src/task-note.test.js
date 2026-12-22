@@ -15,6 +15,7 @@ import {
   moveTasksToSection,
   renameBoardColumn,
   reorderBoardColumns,
+  saveCard,
   sectionTitles,
   taskSummary,
 } from './task-note.js'
@@ -267,4 +268,27 @@ test('reopening a completed task never assigns it to Doing as a fallback', () =>
   const result = applyTaskStatusChange(text, text.indexOf('[x]') + 1, 'todo')
   assert.match(result.body, /^# P\n\n- \[ \] A\n\n## Fazendo/)
   assert.equal(result.targetSection, null)
+})
+
+test('saveCard grava texto, situação e subtarefas juntos, mesmo se a nota mudou antes', () => {
+  const body = '# Casa\n\n- [ ] A\n    - [ ] A1\n    - [ ] A2\n- [ ] B\n'
+  const card = boardColumns(body).flatMap((column) => column.cards)[0]
+  const changes = {
+    text: 'A nova',
+    status: 'doing',
+    children: { [card.children[0].mark]: 'done', [card.children[1].mark]: 'canceled' },
+  }
+  const expected = '- [/] A nova\n    - [x] A1\n    - [-] A2\n- [ ] B\n'
+  const options = { dates: false }
+  assert.equal(saveCard(body, card, changes, options).body, `# Casa\n\n${expected}`)
+  // Lines added above by another device: the card is found again by its content.
+  const moved = body.replace('- [ ] A\n', 'Texto novo\n\n- [ ] A\n')
+  assert.equal(saveCard(moved, card, changes, options).body, `# Casa\n\nTexto novo\n\n${expected}`)
+})
+
+test('saveCard não altera outro cartão quando o original mudou ou sumiu', () => {
+  const body = '- [ ] A\n- [ ] B\n'
+  const card = boardColumns(body).flatMap((column) => column.cards)[0]
+  assert.equal(saveCard('- [ ] Z\n- [ ] B\n', card, { text: 'C', status: 'done' }), null)
+  assert.equal(saveCard(body, card, { text: 'A', status: 'todo' }).body, body)
 })

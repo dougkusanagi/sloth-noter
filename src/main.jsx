@@ -1,7 +1,14 @@
 import { VoiceInput } from './components/voice-input.jsx'
+import { aiEnabled } from './ai-availability.js'
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
+import { FileSymlink } from 'lucide-react'
+import { SharedNoteContent } from './components/shared-note-actions.jsx'
+import { SharedSidebar } from './components/shared-sidebar.jsx'
+import { MoveToSpaceDialog } from './components/shared-note-actions.jsx'
+import { AiPreview } from './components/ai-preview.jsx'
+import { TestUpdateButton } from './components/app-updates.jsx'
 import { useAppUpdates, UpdateButton } from './components/app-updates.jsx'
 import { changelogDocument, changelogTarget } from './components/changelog-panel.jsx'
 import { pasteGesture } from './paste-intent.js'
@@ -40,7 +47,7 @@ import {
 } from './components/library-menus.jsx'
 import { friendlyError } from './errors.js'
 import { ToastButtons } from './components/toast-buttons.jsx'
-import { transforms, useSelectionAi } from './components/ai-preview.jsx'
+import { transforms, useSelectionAi } from './components/selection-ai.jsx'
 import { CommandPalette } from './components/command-palette.jsx'
 import { SettingsDialog } from './components/settings-dialog.jsx'
 import { QrNoteDialog } from './components/qr-note-dialog.jsx'
@@ -65,7 +72,7 @@ import { usePrefs } from './hooks/use-prefs.js'
 import { ImageLibrary } from './components/image-library.jsx'
 import { readNoteFile, splitDrop } from './note-drop.js'
 import { externalNote, isExternalNote } from './external-notes.js'
-import { appShortcut } from './shortcuts.js'
+import { appShortcut, wheelSteps } from './shortcuts.js'
 import { setShortcutOverrides, shortcutKeys } from './shortcut-registry.js'
 import { blockShortcut, formatShortcut, shortcutEdit } from './editor-shortcuts.js'
 import { blockEdit } from './insert-block.js'
@@ -109,8 +116,10 @@ import { SyncStatusButton } from './components/sync-status-button.jsx'
 import { PropertiesDock } from './components/properties-panel.jsx'
 import { NoteCoverBanner } from './components/note-cover-banner.jsx'
 import { NoteHeader } from './components/note-header.jsx'
-import { setNoteIcon } from './note-icon.js'
+import { NoteTitleThumb } from './components/note-media.jsx'
+import { noteTitleImage, setNoteIcon } from './note-icon.js'
 import { Archive, Braces, FileOutput, FileText, History, Pencil, SmilePlus } from 'lucide-react'
+import { applyAiProposal, createAiProposal, summaryTarget, listAt } from './local-ai-session.js'
 import { foldAll, foldArchive, unfoldAll } from './editor/folding.js'
 import { continueBlock } from './continue-block.js'
 import { useImageImport } from './hooks/use-image-import.js'
@@ -277,6 +286,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const [selectedImage, setSelectedImage] = useState(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [noteToShare, setNoteToShare] = useState(null)
+  const [sharedDestination, setSharedDestination] = useState(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [coverNoteId, setCoverNoteId] = useState(null)
   const [notePanel, setNotePanel] = useState(null)
@@ -403,7 +414,44 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }, [pasteIntentGuard])
   const [middleClickPasteGuard] = useState(createMiddleClickPasteGuard)
   const returnFocus = useRef(null)
-  const active = data.notes.find((note) => note.id === data.activeId) ?? null
+  const accountKey = JSON.stringify([sync.status.server, sync.status.account?.email])
+  const [sharedTabs, setSharedTabs] = useState([])
+  const shared = sharedTabs.find((tab) => tab.key === releaseDoc && tab.account === accountKey)
+  const [sharedMode, setSharedMode] = useState('visual')
+  useEffect(() => {
+    setSharedTabs((tabs) => tabs.filter((tab) => tab.account === accountKey))
+    setReleaseDoc((doc) => (doc?.startsWith('shared:') ? null : doc))
+  }, [accountKey])
+  function selectShared(tab) {
+    setSettingsOpen(false)
+    setFindOpen(false)
+    setNotePanel(null)
+    setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
+    setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
+    setReleaseDoc(tab.key)
+    if (focusMode) setFocusSidebarOpen(false)
+    else if (window.matchMedia('(max-width: 600px)').matches) updatePrefs({ sidebarVisible: false })
+  }
+  function openShared(space, note) {
+    const tab = {
+      key: 'shared:' + JSON.stringify([space.id, note.id]),
+      account: accountKey,
+      spaceId: space.id,
+      spaceName: space.name,
+      id: note.id,
+      name: displayName(note.name),
+    }
+    setSharedTabs((tabs) => (tabs.some((item) => item.key === tab.key) ? tabs : [...tabs, tab]))
+    selectShared(tab)
+  }
+  function closeShared(tab) {
+    setSharedTabs((tabs) => tabs.filter((item) => item.key !== tab.key))
+    if (tab.key === releaseDoc) {
+      const index = sharedTabs.indexOf(tab)
+      setReleaseDoc(sharedTabs[index + 1]?.key ?? sharedTabs[index - 1]?.key ?? null)
+    }
+  }
+  const active = shared ? null : (data.notes.find((note) => note.id === data.activeId) ?? null)
   useEffect(() => {
     if (
       !active?.id ||
@@ -439,14 +487,14 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       window.removeEventListener('pagehide', remember)
     }
   }, [active?.id, mode, bookmarks, current, releaseDoc, changelogTab, adminTab])
-  const previousNote = useRef(active?.id)
+  const previousNote = useRef(data.activeId)
   useEffect(() => {
-    if (previousNote.current === active?.id) return
-    previousNote.current = active?.id
+    if (previousNote.current === data.activeId) return
+    previousNote.current = data.activeId
     setReleaseDoc(null)
     setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
     setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
-  }, [active?.id])
+  }, [data.activeId])
   useLayoutEffect(() => {
     if (releaseDoc || changelogTab === 'active')
       document.querySelector('.release-doc')?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
@@ -469,6 +517,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   function updatePrefs(change) {
     savePrefs('wrapLines' in change ? { ...change, wrapLinesByNote: {} } : change)
   }
+  const updatePrefsRef = useRef(updatePrefs)
+  updatePrefsRef.current = updatePrefs
   const {
     previewId,
     setPreviewId,
@@ -489,6 +539,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     purgeNote,
     emptyTrash,
     toggleNoteTask,
+    setNoteTaskDate,
     jumpToTask,
   } = useNoteActions({
     data,
@@ -539,7 +590,19 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     commit,
     tabsVisible: prefs.tabsVisible,
     previewId,
+    imageVersion,
     leadingTabs: [
+      ...sharedTabs
+        .filter((tab) => tab.account === accountKey)
+        .map((tab) => ({
+          id: tab.key,
+          open: true,
+          active: shared === tab,
+          label: tab.name + ' · ' + tab.spaceName,
+          Icon: FileSymlink,
+          onSelect: () => selectShared(tab),
+          onClose: () => closeShared(tab),
+        })),
       {
         id: 'admin',
         open: adminTab !== 'closed' && sync.isAdmin,
@@ -880,14 +943,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     applyCoverTo(coverNoteId, image, imported)
     closeCover()
   }
-  function applyIcon(noteId, emoji) {
+  function applyIcon(noteId, icon, imported = false) {
     const note = current.current.notes.find((item) => item.id === noteId)
     if (blocked || switching || !note || note.external) {
       toast.error(t('cover.noteUnavailable'))
       return
     }
-    const body = setNoteIcon(note.body, emoji)
-    if (body !== note.body) updateBody(body, undefined, undefined, note.id)
+    const body = setNoteIcon(note.body, icon)
+    if (body !== note.body)
+      updateBody(body, undefined, undefined, note.id, imported ? icon : undefined)
   }
 
   function changeSource(event) {
@@ -1297,8 +1361,10 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       setSettingsOpen(true)
     },
   )
-  const canTransform =
+  const canDictate =
     active && !releaseDoc && !changelogActive && !adminActive && ['visual', 'source'].includes(mode)
+  // Dictation stays available while the text actions are paused.
+  const canUseAi = aiEnabled && canDictate
   function pickImages() {
     imagePoint.current = insertionPoint()
     imageInput.current?.click()
@@ -1725,7 +1791,10 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   function toggleMainMenu() {
     if (document.querySelector('[aria-modal="true"]')) return
     if (menuOpen) closeMenu()
-    else setMenuOpen(true)
+    else {
+      setFocusMode(false)
+      setMenuOpen(true)
+    }
   }
   useLayoutEffect(() => {
     const view = mode !== 'source' ? visualRef.current : null
@@ -1986,6 +2055,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   // "Quadro" is remembered per note (prefs.boardNotes); the other modes stay global.
   const lastTextMode = useRef('visual')
   function changeMode(next) {
+    if (shared) {
+      if (next !== 'board') setSharedMode(next)
+      setMenuOpen(false)
+      return
+    }
     if (next !== 'board') lastTextMode.current = next
     if (active) {
       const boardNotes = { ...prefs.boardNotes }
@@ -2219,6 +2293,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }, [menuOpen])
   useEffect(() => {
     const onKey = (event) => {
+      if (event.target.closest?.('.ai-preview')) return
       if (conflict) {
         if (event.key === 'Escape') closeConflict()
         return
@@ -2294,6 +2369,24 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     return () => document.removeEventListener('keydown', onKey, true)
   })
 
+  // Ctrl+scroll over the note changes the text size, like Ctrl++ and Ctrl+-.
+  useEffect(() => {
+    const steps = wheelSteps()
+    const onWheel = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+      if (!event.target.closest?.('.editor-shell')) return
+      event.preventDefault()
+      const step = steps(event)
+      if (!step) return
+      const size = current.current.preferences.fontSize
+      const fontSize = Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, size + step))
+      if (fontSize !== size) updatePrefsRef.current({ fontSize })
+    }
+    // React listens to the wheel passively, where preventDefault has no effect.
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [current])
+
   /** Replaces the active note with `next` as one undo step, touching only what changed. */
   function replaceActiveBody(next) {
     const note = current.current.notes.find((item) => item.id === current.current.activeId)
@@ -2327,6 +2420,78 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     toast(t('tasks.archived', { count }))
   }
 
+  const [aiRequest, setAiRequest] = useState(null)
+  const generatedSummaries = useRef(new Map())
+  useEffect(() => {
+    if (
+      aiRequest &&
+      (active?.id !== aiRequest.noteId ||
+        active.body !== aiRequest.baseBody ||
+        mode !== aiRequest.mode ||
+        releaseDoc)
+    ) {
+      setAiRequest(null)
+      toast(t('ai.stale'))
+    }
+  }, [active?.id, active?.body, mode, releaseDoc, aiRequest])
+  function runDesktopLocalAi(action, range) {
+    if (!aiEnabled) return
+    if (
+      !active ||
+      releaseDoc ||
+      aiRequest ||
+      blocked ||
+      switching ||
+      !['visual', 'source'].includes(mode)
+    )
+      return
+    const baseBody = active.body
+    let { from, to } = range ?? insertionPoint()
+    let source,
+      suffix = '',
+      prefix = ''
+    if (action === 'summarize') {
+      action = 'summarize-line'
+      const target = summaryTarget(baseBody, generatedSummaries.current.get(active.id))
+      if (!target) return toast(t('ai.empty'))
+      ;({ from, to, source, suffix } = target)
+    } else if (action === 'reorder-list') {
+      const list = listAt(baseBody, from, to)
+      if (!list || list.children.length < 2) return toast(t('ai.needList'))
+      from = list.position.start.offset
+      to = list.position.end.offset
+    } else {
+      if (from === to || from <= noteTitleEnd(baseBody) || !baseBody.slice(from, to).trim())
+        return toast(t('ai.select'))
+      if (baseBody[from - 1] !== '\n') prefix = '\n\n'
+      if (to < baseBody.length && baseBody[to] !== '\n') suffix = '\n\n'
+    }
+    const proposal = createAiProposal({ noteId: active.id, from, to, baseBody })
+    setAiRequest({
+      ...proposal,
+      mode,
+      action,
+      source: source ?? proposal.originalText,
+      suffix,
+      prefix,
+    })
+  }
+  function acceptAi(text) {
+    const { noteId, action, prefix, suffix } = aiRequest
+    const latest = current.current
+    const applied = applyAiProposal(
+      { ...aiRequest, suggestion: prefix + text + suffix },
+      {
+        currentNoteId: latest.activeId,
+        currentBody: latest.notes.find((n) => n.id === latest.activeId)?.body ?? '',
+      },
+    )
+    setAiRequest(null)
+    if (!applied.ok || mode !== aiRequest.mode || releaseDoc) return toast(t('ai.stale'))
+    if (action === 'summarize-line') generatedSummaries.current.set(noteId, text)
+    replaceActiveBody(applied.body)
+  }
+
   function foldSections(collapse) {
     if (visualRef.current) (collapse ? foldAll : unfoldAll)(visualRef.current)
   }
@@ -2342,6 +2507,17 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }
   const noteEditable =
     Boolean(active) && mode === 'visual' && !active.external && !guideId && !blocked && !switching
+  function cycleTabs(direction) {
+    if (!sharedTabs.length) return selectAdjacentTab(direction)
+    const tabs = [...sharedTabs.map((tab) => tab.key), ...data.openIds]
+    const index = tabs.indexOf(shared?.key ?? data.activeId)
+    const next = (index + direction + tabs.length) % tabs.length
+    if (next < sharedTabs.length) selectShared(sharedTabs[next])
+    else {
+      setReleaseDoc(null)
+      openNote(tabs[next])
+    }
+  }
   const menuActions = {
     ...Object.fromEntries(
       ['desk', 'spaces', 'blocks', 'ideas', 'study', 'timeline'].map((id) => [
@@ -2364,11 +2540,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         `tab${index + 1}`,
         () => {
           const id = current.current.openIds[index]
-          if (id) runMenu(() => openNote(id), false)
+          if (id)
+            runMenu(() => {
+              setReleaseDoc(null)
+              openNote(id)
+            }, false)
         },
       ]),
     ),
-    focus: () => active && toggleFocusMode(),
+    focus: () => (active || shared) && toggleFocusMode(),
     newNote: () => runMenu(() => createNote(), false),
     noteCover: () =>
       active &&
@@ -2412,21 +2592,23 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     rename: () => !guideId && active && runMenu(renameNote, false),
     copyToNotes: () => active?.external && runMenu(() => copyExternalToNotes(), false),
     reopenTab: () => runMenu(reopenTab, false),
-    previousTab: () => runMenu(() => selectAdjacentTab(-1), false),
-    nextTab: () => runMenu(() => selectAdjacentTab(1), false),
+    previousTab: () => runMenu(() => cycleTabs(-1), false),
+    nextTab: () => runMenu(() => cycleTabs(1), false),
     closeTab: () =>
-      changelogActive
-        ? (setChangelogTab('closed'), setChangelogDoc('hub'))
-        : adminActive
-          ? setAdminTab('closed')
-          : guideId
-            ? setReleaseDoc(null)
-            : active && runMenu(() => closeTab(active.id)),
+      shared
+        ? closeShared(shared)
+        : changelogActive
+          ? (setChangelogTab('closed'), setChangelogDoc('hub'))
+          : adminActive
+            ? setAdminTab('closed')
+            : guideId
+              ? setReleaseDoc(null)
+              : active && runMenu(() => closeTab(active.id)),
     trashMove: () => !guideId && active && runMenu(deleteNote, false),
     undoDelete: () =>
       data.trash.length && runMenu(() => restoreNote(data.trash.at(-1).note.id), false),
     images: () => runMenu(showImages, false),
-    addImage: () => runMenu(pickImages, false),
+    addImage: () => !shared && runMenu(pickImages, false),
     import: () => runMenu(() => importInput.current?.click(), false),
     export: () => active && runMenu(() => download(active.name, active.body)),
     shareQr: () => active && runMenu(() => setQrOpen(true)),
@@ -2476,6 +2658,9 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       runMenu(() => updatePrefs({ language: prefs.language === 'en' ? 'pt-BR' : 'en' })),
     shortcuts: () => runMenu(() => setShortcutsOpen(true), false),
     archiveTasks: () => active && runMenu(archiveTasks, false),
+    aiSummarize: () => active && runMenu(() => runDesktopLocalAi('summarize'), false),
+    aiToTable: () => active && runMenu(() => runDesktopLocalAi('to-table'), false),
+    aiReorderList: () => active && runMenu(() => runDesktopLocalAi('reorder-list'), false),
     foldAll: () => active && runMenu(() => foldSections(true), false),
     unfoldAll: () => active && runMenu(() => foldSections(false), false),
     welcome: () =>
@@ -2619,6 +2804,16 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           ? [{ id: 'history', label: t('history.title'), icon: History, run: menuActions.history }]
           : []),
         { id: 'export', label: t('menu.export'), icon: FileOutput, run: menuActions.export },
+        ...(!active.external && !blocked && !switching
+          ? [
+              {
+                id: 'moveToSpace',
+                label: t('spaces.moveNote'),
+                icon: FileOutput,
+                run: () => setNoteToShare(active),
+              },
+            ]
+          : []),
         '-',
         { id: 'trash', label: t('menu.trashMove'), icon: Trash2, run: menuActions.trashMove },
       ]
@@ -2649,6 +2844,30 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           addImages(others, insertionPoint(event))
       }}
     >
+      {noteToShare && (
+        <MoveToSpaceDialog
+          note={noteToShare}
+          sync={sync}
+          onClose={() => setNoteToShare(null)}
+          onMoved={(note, space) => {
+            const latest = current.current.notes.find(({ id }) => id === note.id)
+            if (!latest || latest.body !== note.body || latest.name !== note.name) return false
+            commit(moveToTrash(current.current, note.id, Date.now()))
+            setNoteToShare(null)
+            setSharedDestination({ id: space.id, noteId: note.id })
+            setSidebarSection('notes')
+            setSidebarQuery('')
+            setImageNoteFilter(null)
+            if (focusMode) setFocusSidebarOpen(true)
+            else updatePrefs({ sidebarVisible: true })
+            toast.success(t('spaces.movedNote', { space: space.name }))
+            return true
+          }}
+        />
+      )}
+      {aiRequest && (
+        <AiPreview request={aiRequest} onClose={() => setAiRequest(null)} onApply={acceptAi} />
+      )}
       <header className="app-header" data-tauri-drag-region inert={switching ? true : undefined}>
         {persistence.invoke && <div className="window-drag-handle" data-tauri-drag-region />}
         {persistence.invoke && mac && <WindowControls mac />}
@@ -2713,6 +2932,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         />
         {tabStrip}
         <div className="window-drag-space" data-tauri-drag-region />
+        {prefs.showTestUpdate === true && <TestUpdateButton />}
         <UpdateButton {...appUpdates} />
         <DisplayMenu
           prefs={prefs}
@@ -2760,6 +2980,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               rail={
                 <LibraryRail
                   data={data}
+                  imageVersion={imageVersion}
                   onNew={() => createNote()}
                   onFind={openPalette}
                   onNote={previewFromLibrary}
@@ -2888,6 +3109,19 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                           }}
                         />
                       )}
+                      {!sidebarQuery.trim() && !imageNoteFilter && sync.status.account && (
+                        <SharedSidebar
+                          key={JSON.stringify([
+                            sync.status.server,
+                            sync.status.account.email,
+                            sharedDestination?.noteId,
+                          ])}
+                          sync={sync}
+                          onOpen={openShared}
+                          selected={shared}
+                          destination={sharedDestination?.id}
+                        />
+                      )}
                       <NoteList
                         notes={data.notes.filter((note) =>
                           imageNoteFilter
@@ -2902,6 +3136,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                         previewId={previewId}
                         openIds={data.openIds}
                         pinnedIds={data.pinnedIds ?? []}
+                        imageVersion={imageVersion}
                         onOpen={previewFromLibrary}
                         onKeep={keepNote}
                         onSearchOpen={openNoteSearch}
@@ -2926,6 +3161,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       query={sidebarQuery}
                       filters={taskFilters}
                       onToggle={toggleNoteTask}
+                      onDate={setNoteTaskDate}
                       onJump={jumpToTask}
                       onTrash={deleteNote}
                     />
@@ -3015,6 +3251,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           onMouseUpCapture={middleClickPasteGuard.mouse}
           onAuxClickCapture={middleClickPasteGuard.mouse}
           onKeyDownCapture={(event) => {
+            if (shared) return
             middleClickPasteGuard.keyboard()
             if (
               persistence.invoke &&
@@ -3032,6 +3269,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             }
           }}
           onPasteCapture={(event) => {
+            if (shared) {
+              if (event.target.closest('.shared-body')) return
+              event.preventDefault()
+              return
+            }
             if (middleClickPasteGuard.paste(event)) {
               pasteIntentGuard.reset()
               return
@@ -3052,7 +3294,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             pasteIntentGuard.paste(event)
           }}
           onPaste={(event) => {
-            if (event.defaultPrevented) return
+            if (shared || event.defaultPrevented) return
             const files = clipboardImageFiles(event.clipboardData)
             if (files.length) {
               event.preventDefault()
@@ -3119,7 +3361,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       onPanel={setNotePanel}
                       actions={noteActions}
                       onCover={(image, imported) => applyCoverTo(active.id, image, imported)}
-                      onIcon={(emoji) => applyIcon(active.id, emoji)}
+                      onIcon={(icon, imported) => applyIcon(active.id, icon, imported)}
                     />
                   </div>
                 )}
@@ -3194,6 +3436,42 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     onChange={() => {}}
                     onReady={() => {}}
                   />
+                </div>
+              ) : shared ? (
+                <div className="shared-document">
+                  <SharedNoteContent
+                    onClose={prefs.tabsVisible ? null : () => closeShared(shared)}
+                    key={shared.key}
+                    sync={sync}
+                    spaceId={shared.spaceId}
+                    id={shared.id}
+                    onCopy={copyCode}
+                  >
+                    {(note, edit) =>
+                      sharedMode === 'source' ? (
+                        <div className="source-editor-wrap">
+                          <textarea
+                            readOnly={!edit}
+                            wrap={pageWrap ? 'soft' : 'off'}
+                            aria-label={t('mode.sourceEditor')}
+                            value={edit ? edit.source : note.source}
+                            onChange={(event) => edit?.onSource(event.target.value)}
+                          />
+                        </div>
+                      ) : (
+                        <VisualEditor
+                          noteId={shared.key}
+                          body={edit ? edit.body : note.body}
+                          readOnly={!edit || sharedMode === 'reading'}
+                          wrapLines={prefs.wrapLines !== false}
+                          wrapPage={pageWrap}
+                          onCopy={copyCode}
+                          onChange={(body) => edit?.onBody(body)}
+                          onReady={() => {}}
+                        />
+                      )
+                    }
+                  </SharedNoteContent>
                 </div>
               ) : releaseDoc ? (
                 <div className="release-doc" data-tutorial={guideId === 'tutorial' || undefined}>
@@ -3367,6 +3645,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       readOnly={mode === 'reading'}
                       body={active.body}
                       onChange={updateBody}
+                      onTransform={aiEnabled ? runDesktopLocalAi : undefined}
                       onTemplateMode={(next) => {
                         if (next === 'board') markTaskNote()
                         changeMode(next)
@@ -3374,7 +3653,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       onSelectionChange={captureSearchSelection}
                       onSelectOccurrence={findSelectedOccurrence}
                       onStatisticsSelection={updateSelectionStatistics}
-                      onTransform={canTransform ? selectionAi.run : null}
+                      onSelectionAi={canUseAi ? selectionAi.run : undefined}
                       onReady={(view) => {
                         visualRef.current = view
                       }}
@@ -3496,7 +3775,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             </footer>
           )}
         </section>
-        {!adminActive && !changelogActive && !releaseDoc && (
+        {!adminActive && !changelogActive && (!releaseDoc || shared) && (
           <fieldset className="mode-switch">
             <legend className="sr-only">{t('mode.legend')}</legend>
             <ShortcutButton
@@ -3514,23 +3793,25 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               ['source', t('mode.source')],
               ['reading', t('mode.reading')],
               ['board', t('mode.board')],
-            ].map(([value, label], index) => (
-              <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
-                <label>
-                  <input
-                    type="radio"
-                    name="editor-mode"
-                    value={value}
-                    aria-label={label}
-                    aria-description={shortcutText(`Alt+${index + 1}`)}
-                    checked={mode === value}
-                    onChange={() => changeMode(value)}
-                  />
-                  <ModeIcon mode={value} />
-                  <span className="mode-label">{label}</span>
-                </label>
-              </ShortcutHint>
-            ))}
+            ].map(([value, label], index) =>
+              shared && value === 'board' ? null : (
+                <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="editor-mode"
+                      value={value}
+                      aria-label={label}
+                      aria-description={shortcutText(`Alt+${index + 1}`)}
+                      checked={(shared ? sharedMode : mode) === value}
+                      onChange={() => changeMode(value)}
+                    />
+                    <ModeIcon mode={value} />
+                    <span className="mode-label">{label}</span>
+                  </label>
+                </ShortcutHint>
+              ),
+            )}
           </fieldset>
         )}
       </div>
@@ -3632,25 +3913,25 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           }}
         />
       )}
-      {canTransform && mode === 'visual' && (
+      {canDictate && mode === 'visual' && (
         <VoiceInput
           key={active.id}
           editor={visualRef}
-          onAiAction={(action) => selectionAi.run(action, { fallbackToParagraph: true })}
-          onOpenSettings={() => {
-            setSettingsSection('data')
-            setSettingsOpen(true)
-          }}
+          onAiAction={
+            canUseAi
+              ? (action) => selectionAi.run(action, { fallbackToParagraph: true })
+              : undefined
+          }
         />
       )}
-      {canTransform && selectionAi.dialog}
+      {canUseAi && selectionAi.dialog}
       {commandsOpen && (
         <CommandPalette
           commands={[
-            ...(canTransform && mode === 'visual'
+            ...(canDictate && mode === 'visual'
               ? [{ id: 'dictate', label: 'Ditado offline no cursor', Icon: Mic, keys: 'Shift+D' }]
               : []),
-            ...(canTransform
+            ...(canUseAi
               ? Object.entries(transforms).map(([id, label]) => {
                   const empty = insertionPoint().from === insertionPoint().to
                   return {
@@ -3693,6 +3974,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       {qrOpen && active && <QrNoteDialog note={active} onClose={() => setQrOpen(false)} />}
       {settingsOpen && (
         <SettingsDialog
+          onOpenShared={openShared}
           prefs={prefs}
           sidebarVisible={sidebarVisible}
           folder={persistence.kind === 'vault' ? persistence.label : ''}
@@ -3820,7 +4102,7 @@ createRoot(document.getElementById('root')).render(
   platform === 'mobile' ? <MobileShell /> : <App />,
 )
 
-function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
+function LibraryRail({ data, imageVersion = 0, onNew, onFind, onNote, onTasks, count }) {
   const pinned = new Set(data.pinnedIds)
   const notes = data.notes
     .filter((n) => !n.completedAt)
@@ -3845,6 +4127,7 @@ function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
       <div className="rail-notes">
         {notes.map((note) => {
           const name = displayName(note.name)
+          const titleImage = noteTitleImage(note.body)
           const initials = name
             .trim()
             .split(/\s+/)
@@ -3860,7 +4143,16 @@ function LibraryRail({ data, onNew, onFind, onNote, onTasks, count }) {
               aria-current={data.activeId === note.id ? 'page' : undefined}
               onClick={() => onNote(note.id)}
             >
-              {initials}
+              {titleImage?.src ? (
+                <NoteTitleThumb
+                  src={titleImage.src}
+                  version={imageVersion}
+                  className="rail-note-thumb"
+                  fallback={initials}
+                />
+              ) : (
+                initials
+              )}
               {pinned.has(note.id) && <Pin size={11} aria-label={t('tabs.pinned')} />}
             </ShortcutButton>
           )

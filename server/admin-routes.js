@@ -73,6 +73,7 @@ function classifyRoute(method, path) {
   if (path.includes('/blobs/')) return 'blobs'
   if (
     path === '/v1/sessions' ||
+    path.startsWith('/v1/sessions/') ||
     path === '/v1/accounts' ||
     path === '/v1/recover' ||
     path.startsWith('/v1/pairing')
@@ -101,9 +102,13 @@ export function createTelemetryTracker(now = () => Date.now()) {
   const counts = { changes: 0, noteWrites: 0, blobs: 0, auth: 0, other: 0 }
   const errors = { 401: 0, 409: 0, 429: 0, 507: 0, '5xx': 0 }
   const latencySamples = { changes: [], noteWrites: [], blobs: [], auth: [] }
+  const activity = { reads: 0, sharedWrites: 0, conflicts: 0, denied: 0, slow: 0, failures: 0 }
   const recentErrors = []
   let total = 0
   let burstWrites = 0
+  // Bounded per Worker instance. Only the count leaves this tracker.
+  const minutes = Array(15)
+  const activeAccounts = new Map()
   const lastWriteByAccount = new Map()
 
   return {
@@ -113,6 +118,11 @@ export function createTelemetryTracker(now = () => Date.now()) {
       const bucket = classifyRoute(method, path)
       counts[bucket]++
       const start = now()
+      if (accountId) {
+        activeAccounts.delete(accountId)
+        activeAccounts.set(accountId, start)
+        if (activeAccounts.size > 500) activeAccounts.delete(activeAccounts.keys().next().value)
+      }
       if (bucket === 'noteWrites' && accountId) {
         const prev = lastWriteByAccount.get(accountId)
         if (prev && start - prev < BURST_WINDOW_MS) burstWrites++
@@ -120,7 +130,23 @@ export function createTelemetryTracker(now = () => Date.now()) {
         lastWriteByAccount.set(accountId, start)
       }
       return (status, code = null) => {
-        const elapsed = Math.max(0, now() - start)
+        const end = now()
+        const elapsed = Math.max(0, end - start)
+        const minute = Math.floor(end / 60000)
+        const slot = minute % minutes.length
+        const at = minute * 60000
+        if (minutes[slot]?.at !== at) minutes[slot] = { at, requests: 0, failures: 0, ms: 0 }
+        minutes[slot].requests++
+        minutes[slot].ms += elapsed
+        if (status >= 400) minutes[slot].failures++
+        if (elapsed >= 1000) activity.slow++
+        if (status >= 400) activity.failures++
+        if (status === 403) activity.denied++
+        if (status === 409 && bucket === 'noteWrites') activity.conflicts++
+        if (status >= 200 && status < 300) {
+          if (method === 'GET' && /\/notes\/[^/]+$/.test(path)) activity.reads++
+          if (bucket === 'noteWrites' && path.startsWith('/v1/spaces/')) activity.sharedWrites++
+        }
         if (latencySamples[bucket]) {
           const list = latencySamples[bucket]
           list.push(elapsed)
@@ -134,6 +160,8 @@ export function createTelemetryTracker(now = () => Date.now()) {
           }
           // Strip note/blob IDs from path to avoid leaking identifiers.
           const safePath = path
+            .replace(/\/readers\/.+$/, '/readers/:note/:member')
+            .replace(/\/(members|invites|sessions)\/[^/]+$/, '/$1/:id')
             .replace(/\/notes\/[^/]+$/, '/notes/:id')
             .replace(/\/blobs\/[^/]+$/, '/blobs/:sha')
             .replace(/\/spaces\/[^/]+/, '/spaces/:id')
@@ -150,10 +178,21 @@ export function createTelemetryTracker(now = () => Date.now()) {
       }
     },
     snapshot() {
+      const end = now()
+      const cutoff = end - 15 * 60_000
+      const last = Math.floor(end / 60000)
+      const first = Math.max(last - 14, Math.floor(startedAt / 60000))
+      for (const [id, time] of activeAccounts) if (time < cutoff) activeAccounts.delete(id)
       const burstRatio = counts.noteWrites > 0 ? burstWrites / counts.noteWrites : 0
       return {
+        minutes: Array.from({ length: last - first + 1 }, (_, i) => {
+          const at = (first + i) * 60000
+          const item = minutes[(first + i) % minutes.length]
+          return item?.at === at ? { ...item } : { at, requests: 0, failures: 0, ms: 0 }
+        }),
         startedAt: new Date(startedAt).toISOString(),
         total,
+        activity: { ...activity, active: activeAccounts.size },
         counts: { ...counts },
         burstWrites,
         burstRatio: Number(burstRatio.toFixed(3)),

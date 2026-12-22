@@ -1,4 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
+import { signUp } from '../src/sync/account.js'
+import { createSpacesClient } from '../src/sync/spaces.js'
 import { createServer, memoryDirectory } from '../server/accounts.js'
 import { memoryStore } from '../server/memory-store.js'
 import { memorySpaces } from '../server/spaces.js'
@@ -87,6 +89,7 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
     timeout: 15000,
   })
 
+  await expect(desktopDialog.locator('.sync-device-badge')).toHaveText('Este dispositivo')
   // 2. Mobile (Bruno) signs up
   const mobileContext = await browser.newContext({ ...devices['Pixel 7'] })
   await mobileContext.addInitScript(fakeVault)
@@ -132,14 +135,200 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   // 4. Bruno accepts the invite on mobile
   await mobile.bringToFront()
-  await mobile.getByRole('button', { name: 'Atualizar' }).click()
+  await mobile.getByRole('button', { name: 'Atualizar', exact: true }).click()
   await expect(mobile.getByText('Projeto Casa')).toBeVisible({ timeout: 10000 })
   await mobile.getByRole('button', { name: 'Aceitar' }).click()
   await expect(mobile.getByRole('button', { name: 'Gerenciar' })).toBeVisible({ timeout: 10000 })
 
+  // The personal note stays accessible after a failed upload.
+  await desktop.bringToFront()
+  await desktopDialog.locator('.settings-head').getByRole('button', { name: 'Fechar' }).click()
+  await expect(desktopDialog).toHaveCount(0)
+  await desktop.keyboard.press('Control+t')
+  const editor = desktop.locator('.cm-content').first()
+  await editor.focus()
+  await desktop.keyboard.press('Control+a')
+  await desktop.keyboard.insertText('# Lista de materiais\n\nComprar tinta azul')
+  await desktop.getByRole('button', { name: 'Ações da nota' }).click()
+  await desktop.getByRole('menuitem', { name: 'Mover para um espaço' }).click()
+  const move = desktop.getByRole('dialog', { name: 'Mover para um espaço' })
+  await move.getByLabel('Espaços').selectOption({ label: 'Projeto Casa' })
+  const capture = process.env.SLOTH_SPACE_CAPTURE
+  if (capture) {
+    await desktop.screenshot({ path: capture + '-after-1280.png' })
+    await desktop.setViewportSize({ width: 390, height: 844 })
+    await expect(move.getByRole('button', { name: 'Mover para um espaço' })).toBeVisible()
+    expect(await move.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true)
+    await desktop.screenshot({ path: capture + '-after-390.png' })
+    await desktop.setViewportSize({ width: 1280, height: 720 })
+  }
+  const uploadPattern = SERVER + '/v1/spaces/*/notes/*'
+  await desktopContext.route(uploadPattern, async (route) => {
+    if (route.request().method() === 'PUT') await route.abort()
+    else await route.fallback()
+  })
+  const submit = move.getByRole('button', { name: 'Mover para um espaço' })
+  await submit.click()
+  await expect(move.getByRole('alert')).toContainText('Sem conexão')
+  await expect(editor).toContainText('Comprar tinta azul')
+  await desktopContext.unroute(uploadPattern)
+
+  await submit.click()
+  await expect(move).toHaveCount(0)
+  await expect(desktop.getByText('Nota movida para Projeto Casa.', { exact: false })).toBeVisible()
+  await expect(editor).not.toContainText('Comprar tinta azul')
+
+  const sidebar = desktop.getByRole('region', { name: 'Espaços compartilhados' })
+  const sharedNote = sidebar.getByRole('button', { name: 'Lista de materiais', exact: true })
+  await expect(sharedNote).toBeVisible()
+  const folder = sidebar.locator('summary')
+  await folder.click()
+  await desktop.route(SERVER + '/**', (route) => route.abort(), { times: 1 })
+  await folder.click()
+  await expect(sidebar.getByRole('alert')).toBeVisible()
+  await sidebar.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(sharedNote).toBeVisible()
+  if (process.env.SLOTH_SIDEBAR_CAPTURE) {
+    await sidebar.scrollIntoViewIfNeeded()
+    await desktop.screenshot({ path: process.env.TEMP + '/sloth-sidebar-after-1280.png' })
+    await desktop.setViewportSize({ width: 390, height: 844 })
+    await sharedNote.click({ trial: true })
+    await desktop.screenshot({ path: process.env.TEMP + '/sloth-sidebar-after-390.png' })
+    await desktop.setViewportSize({ width: 1280, height: 720 })
+  }
+  await sharedNote.click()
+  // The owner edits directly: no separate edit mode, only Reading is read-only.
+  const sharedReader = desktop.locator('.shared-document .visual-editor')
+  await expect(desktop.getByRole('dialog')).toHaveCount(0)
+  await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
+  await expect(sharedReader).not.toHaveClass(/read-only/)
+  await desktop.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  await expect(desktop.locator('.shared-document textarea')).toHaveValue(/Comprar tinta azul/)
+  await expect(desktop.locator('.shared-document textarea')).toBeEditable()
+  await desktop.getByRole('radio', { name: 'Leitura', exact: true }).check({ force: true })
+  await expect(sharedReader).toHaveClass(/read-only/)
+  await desktop.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  await desktop.getByRole('button', { name: 'Rascunho.md', exact: true }).first().click()
+  await expect(editor).not.toContainText('Comprar tinta azul')
+  await desktop.locator('.tab').filter({ hasText: 'Lista de materiais' }).click()
+  await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
+  // Without tabs, the floating window header must not cover the note toolbar.
+  const tabsSwitch = desktopDialog.getByRole('switch', { name: 'Mostrar abas', exact: false })
+  await desktop.keyboard.press('Control+,')
+  await tabsSwitch.uncheck()
+  await desktop.keyboard.press('Escape')
+  const sharedToolbar = desktop.locator('.shared-origin')
+  const closeShared = sharedToolbar.getByRole('button', { name: 'Fechar nota' })
+  await expect(closeShared).toBeVisible()
+  for (const button of await sharedToolbar.getByRole('button').all()) {
+    const box = await button.boundingBox()
+    const point = [box.x + box.width / 2, box.y + 2]
+    expect(
+      await desktop.evaluate(
+        ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.shared-origin')),
+        point,
+      ),
+    ).toBe(true)
+  }
+  await closeShared.click()
+  await expect(sharedReader).toHaveCount(0)
+  await desktop.keyboard.press('Control+,')
+  await tabsSwitch.check()
+  await desktop.keyboard.press('Escape')
+
+  await mobile.bringToFront()
+  await mobile.getByRole('button', { name: 'Gerenciar' }).click()
+  await mobile.getByRole('button', { name: 'Mostrar notas' }).click()
+  await mobile.getByRole('button', { name: 'Lista de materiais' }).click()
+  await expect(mobile.getByText('Comprar tinta azul')).toBeVisible()
+  if (capture) {
+    await mobile.getByText('Comprar tinta azul').scrollIntoViewIfNeeded()
+    expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    )
+    await mobile.screenshot({ path: capture + '-after-mobile.png' })
+  }
+  await expect(mobile.getByRole('dialog')).toHaveCount(0)
+  await mobile.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await expect(mobile.getByRole('button', { name: 'Gerenciar' })).toBeVisible()
+
+  await mobile.getByRole('navigation').getByRole('button', { name: 'Notas' }).tap()
+  const mobileFolder = mobile.getByRole('region', { name: 'Espaços compartilhados' })
+  await mobileFolder.getByRole('button', { name: 'Lista de materiais' }).tap()
+  await expect(mobile.locator('.shared-body .visual-editor')).toContainText('Comprar tinta azul')
+  await expect(mobile.locator('.shared-origin')).toContainText('Projeto Casa')
+  await mobile.getByRole('button', { name: 'Voltar', exact: true }).tap()
+  await expect(mobileFolder.getByRole('button', { name: 'Lista de materiais' })).toBeVisible()
+  await mobile.getByRole('button', { name: 'Mais opções' }).tap()
+  await mobile.getByRole('button', { name: 'Configurações' }).tap()
+  await mobile.getByRole('button', { name: /Conta e sincronização/ }).tap()
+  await expect(mobile.getByRole('button', { name: 'Gerenciar' })).toBeVisible()
+
+  await desktop.bringToFront()
+  await desktop.keyboard.press('Control+,')
+  await desktopDialog.getByRole('button', { name: /Espaços/ }).click()
+  await desktopDialog.getByRole('button', { name: 'Gerenciar' }).click()
+  await desktopDialog.getByRole('button', { name: 'Mostrar notas' }).click()
+  await desktopDialog.getByRole('button', { name: 'Lista de materiais' }).click()
+  await expect(desktopDialog).toHaveCount(0)
+  await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
+  await desktop.getByRole('button', { name: 'Permissões', exact: true }).click()
+  const access = desktop.locator('.shared-access select')
+  await expect(access).toHaveValue('editor')
+
+  await access.selectOption('viewer')
+  await expect(access).toHaveValue('viewer')
+  await mobile.bringToFront()
+  await mobile.getByRole('navigation').getByRole('button', { name: 'Notas' }).tap()
+  await mobileFolder.getByRole('button', { name: 'Lista de materiais' }).tap()
+  await expect(mobile.locator('.shared-origin small')).toBeVisible()
+  await expect(mobile.locator('.mobile-reading-wrap')).toContainText('Comprar tinta azul')
+  await expect(mobile.locator('.shared-body .visual-editor')).toHaveCount(0)
+
+  await desktop.bringToFront()
+  await access.selectOption('editor')
+  await expect(access).toHaveValue('editor')
+  // Ana's edit cannot reach the server, so it stays as a draft of the old revision.
+  await desktop.route(SERVER + '/**', (route) => route.abort())
+  await desktop.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
+  const desktopSource = desktop.locator('.shared-document textarea')
+  await desktopSource.fill('Outra alteração')
+  await expect(desktop.locator('.shared-alert')).toBeVisible()
+  await mobile.bringToFront()
+  await mobile.getByRole('button', { name: 'Atualizar nota', exact: true }).tap()
+  const mobileEditor = mobile.locator('.shared-body .cm-content')
+  await expect(mobileEditor).toContainText('Comprar tinta azul')
+  await mobileEditor.getByText('azul').click()
+  await mobile.keyboard.press('Control+a')
+  await mobile.keyboard.type('Comprar tinta verde')
+  await expect(mobile.locator('.shared-save-state')).toHaveText('Salvo no espaço')
+  await mobile.getByRole('button', { name: 'Atualizar nota', exact: true }).tap()
+  await expect(mobileEditor).toContainText('Comprar tinta verde')
+  await mobile.getByRole('button', { name: 'Voltar', exact: true }).tap()
+  await mobile.getByRole('button', { name: 'Mais opções' }).tap()
+  await mobile.getByRole('button', { name: 'Configurações' }).tap()
+  await mobile.getByRole('button', { name: /Conta e sincronização/ }).tap()
+  await expect(mobile.getByRole('button', { name: 'Gerenciar' })).toBeVisible()
+  // Back online, the old revision no longer matches: nothing is overwritten.
+  await desktop.bringToFront()
+  await desktop.unroute(SERVER + '/**')
+  await desktop.locator('.shared-alert').getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(desktop.locator('.shared-alert')).toContainText('mudou em outro aparelho')
+  await expect(desktopSource).toHaveValue('Outra alteração')
+  await expect(desktopSource).not.toBeEditable()
+  await desktop.getByRole('button', { name: 'Abrir versão atual' }).click()
+  await desktop.getByRole('dialog').getByRole('button').first().click()
+  await expect(desktopSource).toHaveValue(/Comprar tinta verde/)
+  await expect(desktopSource).toBeEditable()
+  await desktop.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
+  await expect(sharedReader).toContainText('Comprar tinta verde')
+  await desktop.keyboard.press('Control+w')
+  await expect(sharedReader).toHaveCount(0)
+  await desktop.keyboard.press('Control+,')
+  await desktopDialog.getByRole('button', { name: /Espaços/ }).click()
+
   // 5. Ana sees Bruno, changes role to viewer, then removes him (key rotation)
   await desktop.bringToFront()
-  await desktopDialog.getByRole('button', { name: 'Fechar' }).last().click()
   await desktopDialog.getByRole('button', { name: 'Gerenciar' }).click()
   const memberRow = desktopDialog.locator('.space-member-row', { hasText: 'bruno@example.com' })
   await expect(memberRow).toBeVisible({ timeout: 10000 })
@@ -151,7 +340,10 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   // 6. Bruno refreshes and no longer sees the space
   await mobile.bringToFront()
-  await mobile.getByRole('button', { name: 'Atualizar' }).click()
+  await mobile
+    .locator('.spaces-header')
+    .getByRole('button', { name: 'Atualizar', exact: true })
+    .click()
   await expect(mobile.getByText('Projeto Casa')).toHaveCount(0, { timeout: 10000 })
 
   // 7. Ana deletes the space
@@ -161,4 +353,42 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   await desktopContext.close()
   await mobileContext.close()
+})
+
+test('shared folder reloads after activating a device without space keys', async ({ page }) => {
+  const api = await createSpacesServer()
+  const fetch = (url, init) => api(new Request(url, init))
+  const auth = { server: SERVER, fetch, email: 'ana@example.com', name: 'Ana' }
+  const { token, key, publicKey } = await signUp({
+    ...auth,
+    password: PASSWORD,
+    invite: INVITE_ANA,
+  })
+  await createSpacesClient({ server: SERVER, token, fetch }).createSpace({
+    name: 'Projeto Casa',
+    ownerPublicKey: publicKey,
+  })
+  await serve(page.context(), api)
+  await page.addInitScript(
+    (saved) => {
+      window.SlothSecrets = {
+        get: () => saved,
+        set: (_, value) => ((saved = value), 'ok'),
+        delete: () => ((saved = ''), 'ok'),
+      }
+    },
+    JSON.stringify({ ...auth, token, key: Buffer.from(key).toString('base64') }),
+  )
+  await page.goto('/')
+  const sidebar = page.locator('.shared-sidebar')
+  await sidebar.locator('summary').click()
+  await expect(sidebar.getByRole('alert')).toContainText('Configurações → Espaços')
+  await page.keyboard.press('Control+,')
+  const dialog = page.getByRole('dialog', { name: 'Configurações' })
+  await dialog.getByRole('button', { name: /Espaços/ }).click()
+  await dialog.getByLabel('Senha da conta').fill(PASSWORD)
+  await dialog.getByRole('button', { name: 'Ativar espaços' }).click()
+  await expect(dialog.getByLabel('Senha da conta')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(sidebar.locator('summary .count')).toHaveText('0')
 })

@@ -24,6 +24,11 @@
 
 ## Compilação Android
 
+- A edição paralela **Sloth Note Local** (`dev.slothnote.app.local`) usa `%USERPROFILE%\.sloth-note\android\local\sloth-local.p12` e `password.dpapi` na mesma pasta. A senha é protegida pela conta do Windows neste computador. Preserve os dois arquivos e o perfil do Windows. Essa chave serve somente para atualizar a edição local, que tem dados separados. Nunca substitua a chave oficial por ela.
+
+- Guarde a chave de assinatura em `~/.sloth-note/android/sloth-note.p12` e a senha em `~/.sloth-note/android/password.txt` (uma linha, UTF-8 sem BOM). No Windows, a pasta é `%USERPROFILE%\.sloth-note\android`. Restrinja o acesso ao usuário. Nunca grave a chave ou a senha no Git, nos logs ou na conversa.
+- Mantenha uma cópia privada da chave e a senha separada em um gerenciador de senhas. O pacote `Sloth-Note-Assinatura-Android.zip` contém a chave e as instruções, sem a senha. Consulte [Assinatura do APK Android](docs/android-assinatura.md) para configurar e verificar o certificado. Se faltar a senha, solicite-a pelo campo privado. Preserve o app instalado e seus dados.
+
 - Ao gerar um APK, produza sempre um APK **release limpo e compacto** (menor versão instalável possível, `aarch64`/`arm64-v8a`, sem símbolos de debug) e **copie automaticamente o APK gerado para `~/Downloads`**. Compile a versão de depuração (`--debug`) somente quando o usuário pedir explicitamente ou quando o agente precisar dela por um motivo concreto.
 
 ## Publicação de releases (fluxo híbrido)
@@ -40,3 +45,4 @@
 - Ao reutilizar um componente criado originalmente para o desktop (como `HistoryPanel` ou `SyncPanel`) dentro de um `.settings-card` mobile, adicione sempre estilos mobile dedicados sob `[data-platform='mobile']` em `src/mobile/mobile.css` garantindo: padding interno coerente (`14px 16px`), divisores `1px solid var(--line)`, empilhamento de controles segmentados e botões em telas estreitas (320–390 dp) e alvos de toque de no mínimo `44–48px`.
 - Confira visualmente o componente nos temas claro e escuro em largura mobile (390 px) antes de encerrar a entrega.
 - Nunca deixe estilos padrão de bibliotecas externas (como botões de ação `action`/`[data-button]` do Sonner, modais, menus ou tooltips) expostos na interface: estilize explicitamente cada sub-elemento com os tokens CSS do Sloth Note (`--well-bg`, `--edge-strong`, `--ink`, `--accent`, `--ui`) e confira nos temas claro e escuro antes de encerrar.
+- **Nunca use bordas ou barras laterais decorativas (arredondadas ou retas)** em cards, itens da lista de notas ou estados ativos/selecionados — incluindo `box-shadow: inset <N>px 0 0 ...`, `border-left` colorido de destaque ou pseudo-elementos `::before`/`::after` laterais. Para indicar seleção ou item ativo, use apenas fundo sutil (`background`), cor de texto ou contorno completo uniforme.

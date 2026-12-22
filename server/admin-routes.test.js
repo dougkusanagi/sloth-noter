@@ -215,3 +215,48 @@ test('admin routes enforce ADMIN_EMAILS and support overview, invites and sessio
   )
   assert.equal(afterRevoke.status, 401)
 })
+
+test('telemetry counts completed operations without disclosing note or member identifiers', () => {
+  let ms = 0
+  const tracker = createTelemetryTracker(() => ms)
+  const read = tracker.record('GET', '/v1/notes/private', 'private')
+  ms = 1000
+  read(200)
+  tracker.record('PUT', '/v1/spaces/private/notes/private')(200)
+  tracker.record('PUT', '/v1/notes/private')(409)
+  tracker.record('PATCH', '/v1/spaces/private/readers/private/private')(403)
+  const report = tracker.snapshot()
+  assert.deepEqual(report.activity, {
+    active: 1,
+    reads: 1,
+    sharedWrites: 1,
+    conflicts: 1,
+    denied: 1,
+    slow: 1,
+    failures: 2,
+  })
+  assert.ok(!JSON.stringify(report).includes('private'))
+  ms += 16 * 60_000
+  assert.equal(tracker.snapshot().activity.active, 0)
+})
+
+test('minute chart counts completions, skips admin traffic and expires reused slots', () => {
+  let time = 59800
+  const tracker = createTelemetryTracker(() => time)
+  tracker.record('GET', '/v1/admin/overview')(200)
+  const done = tracker.record('GET', '/v1/changes')
+  time = 60100
+  done(503)
+  tracker.record('GET', '/v1/notes/abc')(200)
+  const sample = tracker.snapshot()
+  assert.deepEqual(sample.minutes, [
+    { at: 0, requests: 0, failures: 0, ms: 0 },
+    { at: 60000, requests: 2, failures: 1, ms: 300 },
+  ])
+  time += 15 * 60000
+  assert.equal(tracker.snapshot().minutes.length, 15)
+  assert.ok(tracker.snapshot().minutes.every((m) => m.requests === 0))
+  tracker.record('GET', '/v1/changes')(200)
+  assert.equal(tracker.snapshot().minutes.at(-1).requests, 1)
+  assert.equal(sample.minutes[1].requests, 2)
+})

@@ -3,7 +3,13 @@ import assert from 'node:assert/strict'
 import { createApi } from '../server/api.js'
 import { memoryStore } from '../server/memory-store.js'
 import { createClient } from './sync/client.js'
-import { emptyState, mergePayload, previewFirstSync, runSync } from './sync/engine.js'
+import {
+  assetReferences,
+  emptyState,
+  mergePayload,
+  previewFirstSync,
+  runSync,
+} from './sync/engine.js'
 import { ensureTitle } from './title.js'
 import { reconcileHeadingNames } from './notes.js'
 import { generateKeyBytes } from './sync/crypto.js'
@@ -388,4 +394,91 @@ test('conflicts keep the note title on the first line so reconciliation never re
       '---\nicon: 👀\n---\n# 👀 Contas\n**Conflito de sincronização',
     ),
   )
+})
+
+test('a malformed percent in an image path does not stop the whole sync', async () => {
+  assert.deepEqual(assetReferences('![a](assets/50%-off.png) ![b](assets/foto%20um.png)'), [
+    'assets/50%-off.png',
+    'assets/foto um.png',
+  ])
+  const remote = server()
+  const key = generateKeyBytes()
+  const desktop = device(remote, key, {
+    a: note('![promoção](assets/50%-off.png)', 'A'),
+    b: note('outra nota', 'B'),
+  })
+  const phone = device(remote, key)
+  assert.equal((await desktop.sync({ images: { read: async () => null } })).error, undefined)
+  await phone.sync()
+  assert.deepEqual([...phone.notes.keys()].sort(), ['a', 'b'])
+})
+
+test('an image name other devices refuse is never announced to them', async () => {
+  const remote = server()
+  const key = generateKeyBytes()
+  const desktop = device(remote, key, { a: note('![x](assets/foto%20um.png)') })
+  const phone = device(remote, key)
+  const images = { read: async () => new Uint8Array([1, 2, 3]), write: async () => {} }
+  await desktop.sync({ images })
+  const out = await phone.sync({ images })
+  assert.equal(out.error, undefined)
+  assert.equal(phone.notes.has('a'), true)
+})
+
+test('a new remote edit never settles a pending conflict by dropping the other version', async () => {
+  const remote = server()
+  const key = generateKeyBytes()
+  const desktop = device(remote, key, { a: note('original\nfim') })
+  const phone = device(remote, key)
+  await desktop.sync()
+  await phone.sync()
+  desktop.notes.set('a', note('versão do desktop\nfim'))
+  phone.notes.set('a', note('versão do celular\nfim'))
+  await desktop.sync()
+  assert.deepEqual((await phone.sync({ deferConflicts: true })).conflicts, ['a'])
+
+  desktop.notes.set('a', note('versão do desktop\nfim\nmais uma linha'))
+  await desktop.sync()
+  const out = await phone.sync({ deferConflicts: true })
+  assert.deepEqual(out.conflicts, ['a'], 'the conflict stays for the person to decide')
+  assert.equal(phone.state.conflicts.a.base, 'original\nfim')
+  assert.match(phone.state.conflicts.a.theirs, /versão do desktop[^]*mais uma linha/)
+  assert.equal(phone.notes.get('a').body, 'versão do celular\nfim')
+  await desktop.sync()
+  assert.match(desktop.notes.get('a').body, /versão do desktop/)
+})
+
+test('a pending conflict ends when the note is deleted on either side', async () => {
+  for (const deleteOn of ['phone', 'desktop']) {
+    const remote = server()
+    const key = generateKeyBytes()
+    const desktop = device(remote, key, { a: note('original') })
+    const phone = device(remote, key)
+    await desktop.sync()
+    await phone.sync()
+    desktop.notes.set('a', note('desktop'))
+    phone.notes.set('a', note('celular'))
+    await desktop.sync()
+    await phone.sync({ deferConflicts: true })
+    if (deleteOn === 'desktop') {
+      desktop.notes.delete('a')
+      await desktop.sync()
+    } else phone.notes.delete('a')
+    const out = await phone.sync({ deferConflicts: true, newId: () => 'copia' })
+    assert.equal(phone.state.conflicts, undefined)
+    assert.deepEqual(out.conflicts, deleteOn === 'desktop' ? ['copia'] : [])
+  }
+})
+
+test('a note restored from a backup survives an old deletion on the server', async () => {
+  const remote = server()
+  const key = generateKeyBytes()
+  const desktop = device(remote, key, { a: note('importante') })
+  await desktop.sync()
+  desktop.notes.delete('a')
+  await desktop.sync()
+  // Restoring a backup brings the note back without the sync state.
+  const restored = device(remote, key, { a: note('importante') })
+  await restored.sync({ newId: () => 'copia' })
+  assert.equal(restored.notes.get('copia').body, 'importante')
 })

@@ -13,19 +13,18 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Rascunho.md', exact: true })).toBeVisible()
     if (width === 390) await page.locator('.sidebar-toggle').click()
     const folder = page.locator('.guide-folder').first()
+    await expect(folder.locator('.guide-pin')).toHaveAttribute(
+      'title',
+      'Pasta fixa da documentação',
+    )
     await folder.locator('summary').first().click()
     await page.getByRole('button', { name: 'Bem-vindo', exact: true }).click()
     if (width === 390) await page.locator('.sidebar-toggle').click()
     await expect(docs(page).locator('.cm-md-h1')).toHaveText('Bem-vindo')
     await expect(docs(page)).toHaveAttribute('aria-readonly', 'true')
-    await expect
-      .poll(() =>
-        docs(page)
-          .locator('.cm-image-preview')
-          .first()
-          .evaluate((img) => img.naturalWidth),
-      )
-      .toBeGreaterThan(0)
+    const cover = page.locator('.release-doc .guide-cover')
+    await expect(cover).toBeVisible()
+    await expect.poll(() => cover.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0)
     await page.screenshot({ path: `/tmp/sloth-docs-${width}.png` })
 
     if (width === 390) {

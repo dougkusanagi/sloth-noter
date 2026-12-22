@@ -455,7 +455,9 @@ pub async fn local_ai_generate(
     {
         let crit = criterion.unwrap_or_else(|| "priority".to_string());
         tauri::async_runtime::spawn_blocking(move || {
-            let _guard = INFERENCE.lock().map_err(|_| "inference_lock")?;
+            let _guard = crate::voice::INFERENCE
+                .lock()
+                .map_err(|_| "inference_lock")?;
             embedded::generate(&app, &action, &text, &crit)
         })
         .await
@@ -506,9 +508,6 @@ pub async fn local_ai_import_model(app: AppHandle) -> Result<LocalAiStatus, Stri
     }
     local_ai_status(app)
 }
-
-#[cfg(desktop)]
-pub(crate) static INFERENCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(all(desktop, feature = "local-ai"))]
 pub(crate) fn unload_text() -> Result<(), String> {

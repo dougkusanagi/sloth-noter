@@ -1,0 +1,340 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sloth Note · Protótipos de documentação</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: var(--foreground, #292720);
+      font: 15px/1.55 var(--font-sans, system-ui);
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 1px solid var(--border, #dad7cf);
+      background: transparent;
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed='true'] {
+      background: var(--secondary, #eeeae1);
+    }
+    button[aria-pressed='true'] {
+      font-weight: 600;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    section {
+      border: 1px solid var(--border, #dad7cf);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    header,
+    aside {
+      background: var(--secondary, #f5f3ee);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header small {
+      margin-left: auto;
+    }
+    article {
+      padding: 22px;
+      min-width: 0;
+    }
+    h1 {
+      font-size: 26px;
+      line-height: 1.2;
+      margin: 0 0 16px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    small,
+    code {
+      font-size: 12px;
+      color: var(--muted-foreground, #675e51);
+    }
+    .row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+      border: none;
+      border-radius: 0;
+      border-bottom: 1px solid var(--border, #dad7cf);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 32% 1fr;
+    }
+    .app h1,
+    .web h1 {
+      font-family: Georgia, serif;
+    }
+    .app button {
+      display: block;
+      text-align: left;
+      border: 0;
+      width: 100%;
+    }
+    .app button[aria-pressed='true'] {
+      background: var(--card, #fff);
+    }
+    .web header {
+      display: block;
+      text-align: center;
+      padding: 30px 16px;
+    }
+    .web input {
+      background: var(--card, #fff);
+      width: min(100%, 420px);
+      cursor: text;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .grid button {
+      text-align: left;
+      padding: 16px;
+    }
+    .grid small {
+      display: block;
+      margin-top: 6px;
+    }
+    p {
+      max-width: 58ch;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--ring, #a64d22);
+    }
+    @media (max-width: 510px) {
+      .app,
+      .grid {
+        display: block;
+      }
+      .grid button {
+        width: 100%;
+        margin-bottom: 6px;
+      }
+      nav button {
+        padding: 9px;
+        font-size: 13px;
+      }
+      .app aside {
+        display: flex;
+        flex-wrap: wrap;
+        padding: 8px;
+      }
+      .app aside button {
+        width: auto;
+        font-size: 13px;
+        padding: 8px;
+      }
+      .app aside small {
+        display: none;
+      }
+      article {
+        padding: 16px;
+      }
+    }
+  </style>
+  <nav aria-label="Comparar protótipos">
+    <button>Índice no GitHub</button><button>Docs no app</button><button>Site de ajuda</button
+    ><button>Espaços</button>
+  </nav>
+  <section></section>
+  <script>
+    const topics = [
+      [
+        'Notas compartilhadas',
+        'Mover e consultar notas',
+        'adr/0058',
+        'Abra o menu da nota, escolha “Mover para um espaço” e selecione o destino. Depois da confirmação, a original vai para a lixeira pessoal.',
+        'Como ler uma nota',
+        'No computador, expanda o espaço na barra lateral. No celular, abra Conta e sincronização, toque em Gerenciar e depois em Mostrar notas. A leitura é somente para consulta.',
+      ],
+      [
+        'Atalhos do editor',
+        'Buscar notas e comandos',
+        'RECURSOS.md',
+        'Pressione Ctrl+P para buscar notas pelo nome. Para encontrar uma ação, use Ctrl+Shift+P e digite parte do nome.',
+        'Preferências',
+        'Use Ctrl+, para abrir as configurações de aparência, editor, backup e atalhos.',
+      ],
+      [
+        'Biblioteca',
+        'Encontrar textos e imagens',
+        'RECURSOS.md',
+        'A biblioteca mostra os títulos e uma prévia das notas. A busca encontra palavras no nome e no conteúdo.',
+        'Imagens',
+        'Abra a aba de imagens para consultar as miniaturas e verificar quais estão em uso.',
+      ],
+      [
+        'IA local',
+        'Acompanhar a retomada',
+        'plans/ia-local-desktop.md',
+        'Os recursos de IA estão pausados nesta proposta. As preferências salvas ficam no dispositivo.',
+        'Próxima avaliação',
+        'O primeiro candidato é o resumo em português, com prévia e confirmação antes de alterar a nota.',
+      ],
+    ]
+    const box = document.querySelector('section'),
+      tabs = [...document.querySelectorAll('nav button')]
+    let mode = 1,
+      active = 0
+    function reader() {
+      const [title, hint, file, body, sub, detail] = topics[active]
+      return (
+        '<article><small>Guia do Sloth Note　/　' +
+        (mode === 0 ? file : hint) +
+        '</small><h1>' +
+        title +
+        '</h1><p>' +
+        body +
+        '</p><h2>' +
+        sub +
+        '</h2><p>' +
+        detail +
+        '</p></article>'
+      )
+    }
+    function list() {
+      return topics
+        .map(
+          ([title, hint, file], i) =>
+            '<button class="row" data-id="' +
+            i +
+            '">' +
+            title +
+            ' <code>' +
+            file +
+            ' ↗</code></button>',
+        )
+        .join('')
+    }
+    function show(next, id = -1) {
+      mode = next
+      active = id
+      tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === mode))
+      box.className = ['repo', 'app', 'web', 'app'][mode]
+      if (mode === 3) {
+        active = Math.max(0, id)
+        const notes = [
+          [
+            'Lista de materiais',
+            'Comprar tinta azul, duas bandejas e fita de pintura.',
+            'Separar os pincéis e proteger o piso antes de começar.',
+          ],
+          [
+            'Cronograma',
+            'Sexta-feira · Preparar a sala',
+            'Sábado · Pintar a primeira parede e deixar secar.',
+          ],
+          ['Referências', 'Parede da sala em azul fosco.', 'Manter o teto e as portas em branco.'],
+        ]
+        box.innerHTML =
+          '<aside><small>ESPAÇOS / PROJETO CASA</small>' +
+          notes
+            .map(
+              ([title], i) =>
+                '<button data-id="' +
+                i +
+                '" aria-pressed="' +
+                (active === i) +
+                '">' +
+                title +
+                '</button>',
+            )
+            .join('') +
+          '</aside><article><small>Projeto Casa / Somente leitura</small><h1>' +
+          notes[active][0] +
+          '</h1><p>' +
+          notes[active][1] +
+          '</p><p>' +
+          notes[active][2] +
+          '</p></article>'
+      }
+      if (!mode)
+        box.innerHTML =
+          '<header>▤　sloth-noter　/　docs <small>README.md</small></header>' +
+          (id < 0
+            ? '<article><h1>Documentação</h1><p>Escolha um assunto para abrir o guia correspondente.</p>' +
+              list() +
+              '</article>'
+            : '<button data-id="-1">← Índice</button>' + reader())
+      if (mode === 1) {
+        active = Math.max(0, id)
+        box.innerHTML =
+          '<aside><small>BIBLIOTECA / DOCS</small>' +
+          topics
+            .map(
+              ([title], i) =>
+                '<button data-id="' +
+                i +
+                '" aria-pressed="' +
+                (active === i) +
+                '">' +
+                title +
+                '</button>',
+            )
+            .join('') +
+          '</aside>' +
+          reader()
+      }
+      if (mode === 2) {
+        box.innerHTML =
+          id < 0
+            ? '<header><h1>Como podemos ajudar?</h1><input type="search" aria-label="Pesquisar nos guias" placeholder="Buscar por assunto ou palavra…"></header><article class="grid"></article>'
+            : '<header><button data-id="-1">← Central de ajuda</button></header>' + reader()
+        if (id < 0) {
+          const search = box.querySelector('input')
+          search.oninput = () => {
+            box.querySelector('article').innerHTML =
+              topics
+                .map(([title, hint], i) =>
+                  topics[i].join(' ').toLowerCase().includes(search.value.toLowerCase())
+                    ? '<button data-id="' +
+                      i +
+                      '">' +
+                      title +
+                      ' →<small>' +
+                      hint +
+                      '</small></button>'
+                    : '',
+                )
+                .join('') || 'Nenhum guia encontrado. Tente outra palavra.'
+          }
+          search.oninput()
+        }
+      }
+    }
+    tabs.forEach((b, i) => (b.onclick = () => show(i)))
+    box.onclick = (e) => {
+      const b = e.target.closest('button[data-id]')
+      if (b) show(mode, Number(b.dataset.id))
+    }
+    show(1)
+  </script>
+</html>

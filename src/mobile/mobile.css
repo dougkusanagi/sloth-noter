@@ -2071,9 +2071,67 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   gap: 4px;
 }
 [data-platform='mobile'] .mobile-note-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.96875rem;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+[data-platform='mobile'] .mobile-note-title svg {
+  margin-right: 0;
+  flex: none;
+}
+[data-platform='mobile'] .mobile-note-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) {
+  --note-shade-a: 166 84 39;
+  --note-shade-b: 92 43 18;
+  --note-shade-opacity: 0.78;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+:root[data-theme='dark'] [data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) {
+  --note-shade-a: 184 94 43;
+  --note-shade-b: 44 26 16;
+}
+[data-platform='mobile']
+  .mobile-note-row:has(> .note-item-cover-img)
+  > :not(.note-item-cover-img):not(.note-item-cover-shade):not(.note-item-cover-readability) {
+  position: relative;
+  z-index: 2;
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-title {
+  color: #fffaf4;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-title svg {
+  color: #ffd7b8;
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .note-title-thumb {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-note-preview {
+  color: rgb(255 245 235 / 88%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 42%);
+}
+[data-platform='mobile'] .mobile-note-row:has(> .note-item-cover-img) .mobile-icon {
+  color: #fffaf4;
+}
+[data-platform='mobile']
+  .mobile-note-row:has(> .note-item-cover-img):active
+  .note-item-cover-shade {
+  opacity: 0;
+}
+[data-platform='mobile']
+  .mobile-note-row:has(> .note-item-cover-img):active
+  .note-item-cover-readability {
+  opacity: 1;
 }
 [data-platform='mobile'] .mobile-note-preview {
   display: -webkit-box;
@@ -3188,4 +3246,205 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 }
 [data-platform='mobile'] .settings-local-ai .button {
   min-height: 44px;
+}
+
+[data-platform='mobile'] .markdown-tab-btn,
+[data-platform='mobile'] .cm-note-tabs > .button {
+  min-height: 44px;
+}
+
+[data-platform='mobile'] .shared-sidebar :is(summary, .shared-sidebar-note, .icon-button) {
+  min-height: 44px;
+}
+[data-platform='mobile'] .shared-sidebar .icon-button {
+  min-width: 44px;
+}
+[data-platform='mobile'] .shared-sidebar .shared-sidebar-note {
+  font-size: 15px;
+}
+[data-platform='mobile'] .shared-origin {
+  margin: 14px 20px 0;
+  flex-wrap: wrap;
+}
+
+/* Task menu as a bottom sheet, opened by holding a task. */
+[data-platform='mobile'] .task-menu-scrim {
+  z-index: 200;
+}
+[data-platform='mobile'] .task-status-menu {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  max-height: 100%;
+  padding: 20px 12px 16px;
+  border-radius: 16px 16px 0 0;
+  background: var(--paper);
+  box-shadow: var(--shadow-modal);
+  font-size: 1rem;
+}
+[data-platform='mobile'] .task-status-menu::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edge-strong);
+  translate: -50% 0;
+}
+[data-platform='mobile'] .task-menu-title {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 4px 8px 10px;
+  font: 600 1.0625rem/1.35 var(--ui);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+[data-platform='mobile'] .task-menu-caption {
+  padding: 6px 8px;
+  font-size: 0.8125rem;
+}
+[data-platform='mobile'] .task-menu-icon svg {
+  width: 20px;
+  height: 20px;
+}
+[data-platform='mobile'] .task-status-item {
+  gap: 14px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+[data-platform='mobile'] .task-date-value {
+  font-size: 0.9375rem;
+}
+[data-platform='mobile'] .task-status-item.task-date-clear {
+  width: 48px;
+  min-width: 48px;
+}
+[data-platform='mobile'] .task-status-item kbd {
+  display: none;
+}
+/* The five statuses side by side, so the sheet stays short. */
+[data-platform='mobile'] .task-menu-statuses {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+[data-platform='mobile'] .task-menu-statuses .task-menu-caption {
+  grid-column: 1 / -1;
+}
+[data-platform='mobile'] .task-menu-statuses .task-status-item {
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 8px 0;
+  font-size: 0.75rem;
+  text-align: center;
+}
+[data-platform='mobile'] .task-menu-statuses .task-status-item > span:nth-child(2) {
+  flex: none;
+  max-width: 100%;
+}
+[data-platform='mobile'] .task-status-dot {
+  width: 20px;
+  height: 20px;
+}
+[data-platform='mobile'] .task-date-header {
+  gap: 12px;
+  padding: 4px 4px 12px;
+}
+[data-platform='mobile'] .task-date-header > .task-menu-icon {
+  width: 44px;
+  height: 44px;
+}
+[data-platform='mobile'] .task-date-header strong {
+  font-size: 1.0625rem;
+}
+[data-platform='mobile'] .task-date-header small {
+  font-size: 0.875rem;
+}
+[data-platform='mobile'] .task-date-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+[data-platform='mobile'] .task-date-option {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 80px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--well-bg);
+  font-size: 0.875rem;
+  text-align: center;
+}
+[data-platform='mobile'] .task-date-option[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+[data-platform='mobile'] .task-date-option > span:nth-child(2) {
+  flex: none;
+}
+[data-platform='mobile'] .task-date-nav {
+  width: 48px;
+  height: 44px;
+}
+[data-platform='mobile'] .task-date-calendar {
+  margin-top: 12px;
+}
+[data-platform='mobile'] .task-date-month {
+  font-size: 1rem;
+}
+[data-platform='mobile'] .task-date-grid abbr {
+  font-size: 0.75rem;
+}
+[data-platform='mobile'] .task-date-day {
+  width: 44px;
+  max-width: 100%;
+  height: 44px;
+  font-size: 1rem;
+}
+[data-platform='mobile'] .task-date-remove {
+  min-height: 48px;
+  font-size: 1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='mobile'] .task-menu-scrim {
+    animation: fade-in 0.15s both;
+  }
+  [data-platform='mobile'] .task-status-menu {
+    animation: task-sheet-in 0.24s var(--ease) both;
+  }
+}
+@keyframes task-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* Holding a task opens its menu instead of selecting the text; editing still selects it. */
+[data-platform='mobile'] :is([data-task-menu], .task-row, .board-card) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The chip stays small; its touch area grows around it. */
+[data-platform='mobile'] button.task-date {
+  min-width: 0;
+  min-height: 0;
+  padding: 1px 7px;
+  font: 500 0.75em/1.4 var(--ui);
+}
+[data-platform='mobile'] .task-date .task-menu-icon svg {
+  width: 12px;
+  height: 12px;
+}
+[data-platform='mobile'] button.task-date::after,
+[data-platform='mobile'] .task-date[data-editable]::after {
+  content: '';
+  position: absolute;
+  inset: -12px -4px;
 }

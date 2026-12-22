@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, CheckCircle2, Circle, Cpu, Download, Sparkles } from 'lucide-react'
+import { aiEnabled } from '../ai-availability.js'
 import { importLocalModels, voiceFiles } from '../voice-local.js'
 import { downloadEmbeddedAiModel, getEmbeddedAiStatus } from '../local-ai-session.js'
 
@@ -53,8 +54,8 @@ export function LocalAiPanel() {
 
   if (!loaded) return null
 
-  const desktopSupported = Boolean(status?.supported)
-  const aiReady = desktopSupported ? Boolean(status?.modelReady) : Boolean(files[3])
+  const desktopSupported = aiEnabled && Boolean(status?.supported)
+  const aiReady = aiEnabled && (desktopSupported ? Boolean(status?.modelReady) : Boolean(files[3]))
   const voiceReady = files.length >= 3 && files.slice(0, 3).every(Boolean)
   const anyReady = aiReady || voiceReady
 
@@ -81,23 +82,31 @@ export function LocalAiPanel() {
     ['Codificador de fala', 'encoder-model.int8.onnx', files[0]],
     ['Decodificador de fala', 'decoder_joint-model.int8.onnx', files[1]],
     ['Vocabulário', 'vocab.txt', files[2]],
-    ...(!desktopSupported ? [['Modelo de texto (opcional)', 'arquivo .gguf', files[3]]] : []),
+    ...(aiEnabled && !desktopSupported
+      ? [['Modelo de texto (opcional)', 'arquivo .gguf', files[3]]]
+      : []),
   ]
 
   return (
     <div className="setting">
       <div className="setting-text">
-        <span className="setting-label">IA local e ditado offline</span>
+        <span className="setting-label">
+          {aiEnabled ? 'IA local e ditado offline' : 'Ditado offline'}
+        </span>
         <p>
-          {aiReady && voiceReady
-            ? 'Pronto para uso 100% offline neste dispositivo.'
-            : desktopSupported
-              ? status.modelReady
-                ? `IA local pronta (${formatMb(status.modelSizeBytes)}). Tudo roda neste dispositivo.`
-                : 'Roda 100% offline neste dispositivo (~510 MB). Ative sob demanda para revisar e resumir notas.'
-              : anyReady
-                ? 'Recursos offline parcialmente ativados neste dispositivo.'
-                : 'Funciona 100% offline neste dispositivo. Ative na configuração avançada abaixo.'}
+          {!aiEnabled
+            ? voiceReady
+              ? 'Pronto para uso offline neste dispositivo.'
+              : 'O primeiro ditado baixa o modelo de voz (cerca de 640 MB). Depois, a transcrição funciona sem internet.'
+            : aiReady && voiceReady
+              ? 'Pronto para uso 100% offline neste dispositivo.'
+              : desktopSupported
+                ? status.modelReady
+                  ? `IA local pronta (${formatMb(status.modelSizeBytes)}). Tudo roda neste dispositivo.`
+                  : 'Roda 100% offline neste dispositivo (~510 MB). Ative sob demanda para revisar e resumir notas.'
+                : anyReady
+                  ? 'Recursos offline parcialmente ativados neste dispositivo.'
+                  : 'Funciona 100% offline neste dispositivo. Ative na configuração avançada abaixo.'}
         </p>
         {downloading && progress && (
           <p>
@@ -128,7 +137,7 @@ export function LocalAiPanel() {
               type="file"
               hidden
               multiple
-              accept=".onnx,.txt,.gguf"
+              accept={aiEnabled ? '.onnx,.txt,.gguf' : '.onnx,.txt'}
               ref={picker}
               onChange={async (event) => {
                 const selected = [...(event.target.files || [])]
@@ -136,10 +145,12 @@ export function LocalAiPanel() {
                 setError('')
                 setDownloading(true)
                 try {
-                  await importLocalModels(selected, !desktopSupported)
+                  await importLocalModels(selected, aiEnabled && !desktopSupported)
                   await refreshVoiceFiles()
                 } catch {
-                  setError('Algum arquivo não foi reconhecido. Confira os arquivos e tente novamente.')
+                  setError(
+                    'Algum arquivo não foi reconhecido. Confira os arquivos e tente novamente.',
+                  )
                 } finally {
                   event.target.value = ''
                   setDownloading(false)
@@ -153,7 +164,7 @@ export function LocalAiPanel() {
                 disabled={downloading}
                 onClick={() => picker.current?.click()}
               >
-                Importar arquivos de ditado / IA
+                {aiEnabled ? 'Importar arquivos de ditado / IA' : 'Importar arquivos de ditado'}
               </button>
               {desktopSupported && (
                 <button

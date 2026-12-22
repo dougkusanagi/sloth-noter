@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, Folder } from 'lucide-react'
+import { BookOpen, ChevronRight, FileText, Folder, Pin } from 'lucide-react'
 import { currentLanguage, t } from '../i18n.js'
 import { headingSections } from '../sections.js'
 import cover from '../assets/welcome-sloth.png'
@@ -16,21 +16,20 @@ const guides = {
   tasks: { label: 'guide.tasks', sections: [6, 11] },
 }
 
-function localAiGuide(mobile) {
+function dictationGuide(mobile) {
   const english = currentLanguage() === 'en'
-  const voice = english
-    ? 'In the visual editor, place the cursor and click the sparkle handle next to it (or click the cursor itself) to open the compact menu. Choose **Ditar** (or press **Ctrl+Shift+D**) to start recording immediately with a minimal pill next to the cursor and insert the transcribed text straight into the note.'
-    : 'No editor Padrão, posicione o cursor e clique no ícone de brilho colado ao cursor (ou clique no próprio cursor) para abrir o menu compacto. Escolha **Ditar** (ou pressione **Ctrl+Shift+D**) para começar a gravar na hora, com uma pílula discreta perto do cursor, inserindo o texto transcrito direto na nota.'
-  const capture = english
-    ? 'On mobile, the dictation pill also offers quick destination chips (**Inserir aqui**, **Nova nota**, **Tarefas diárias** or a related note). If offline features are not active yet, tap **Ativar** to open **Settings → Data**.'
-    : 'No celular, a pílula de ditado também oferece chips rápidos de destino (**Inserir aqui**, **Nova nota**, **Tarefas diárias** ou uma nota relacionada). Se os recursos offline ainda não estiverem prontos, toque em **Ativar** para abrir **Configurações → Dados**.'
-  const selection = english
-    ? 'From the same cursor menu, or by selecting text and pressing **Ctrl+K**, you can proofread, summarize, convert to a table or sort a list on the selection or current paragraph. Accept or discard the preview; **Ctrl+Z** undoes the edit. Advanced offline model setup stays in **Settings → Data**.'
-    : 'Pelo mesmo menu do cursor, ou selecionando um trecho e pressionando **Ctrl+K**, você pode revisar, resumir, converter em tabela ou ordenar listas na seleção atual ou no parágrafo onde está o cursor. Aceite ou descarte a prévia; **Ctrl+Z** desfaz a edição. A ativação e a configuração avançada ficam em **Configurações → Dados**.'
   return [
-    english ? '## Offline dictation and local AI' : '## Ditado offline e IA local',
-    voice,
-    mobile ? capture : selection,
+    english ? '## Offline dictation' : '## Ditado offline',
+    english
+      ? 'In the visual editor, place the cursor and click the sparkle handle next to it (or the cursor itself), then choose **Ditar**. **Ctrl+Shift+D** also starts recording. The transcribed text goes straight into the note. The first use downloads a voice model of about 640 MB.'
+      : 'No editor Padrão, posicione o cursor, clique no ícone de brilho ao lado dele (ou no próprio cursor) e escolha **Ditar**. **Ctrl+Shift+D** também começa a gravar. O texto transcrito vai direto para a nota. O primeiro uso baixa um modelo de voz de cerca de 640 MB.',
+    ...(mobile
+      ? [
+          english
+            ? 'After recording, choose the destination: **Inserir aqui**, **Nova nota**, **Tarefas diárias** or a related note.'
+            : 'Depois de gravar, escolha o destino: **Inserir aqui**, **Nova nota**, **Tarefas diárias** ou uma nota relacionada.',
+        ]
+      : []),
   ].join('\n\n')
 }
 
@@ -42,7 +41,7 @@ export function guideDocument(id, mobile = false) {
   const headings = headingSections(body).filter((heading) => heading.depth === 2)
   return [
     `# ${t(guide.label)}${id === 'start' ? `\n${t('guide.intro')}` : ''}`,
-    ...(id === 'start' ? [localAiGuide(mobile)] : []),
+    ...(id === 'start' ? [dictationGuide(mobile)] : []),
     ...guide.sections
       .map((index) => headings[index])
       .map(({ line, end }) =>
@@ -62,12 +61,20 @@ export function guideTarget(target) {
 }
 
 function GuideFolder({ label, children }) {
+  const pinned = label === 'guide.folder'
+  const Icon = pinned ? BookOpen : Folder
   return (
-    <details className="note-group guide-folder">
+    <details className="note-group guide-folder" data-pinned={pinned || undefined}>
       <summary>
         <ChevronRight className="folder-chevron" size={13} aria-hidden="true" />
-        <Folder className="folder-icon" size={14} aria-hidden="true" />
+        <Icon className="folder-icon" size={pinned ? 17 : 14} aria-hidden="true" />
         <span className="folder-name">{t(label)}</span>
+        {pinned && (
+          <span className="guide-pin" title={t('guide.pinned')}>
+            <Pin size={13} aria-hidden="true" />
+            <span className="sr-only">{t('guide.pinned')}</span>
+          </span>
+        )}
       </summary>
       {children}
     </details>

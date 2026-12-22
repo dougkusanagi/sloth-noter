@@ -38,9 +38,16 @@ flowchart TD
   android[MainActivity Android] --> insets[Boot de insets e useInsets]
   insets --> mobile
   desktop --> syncEngine[src/sync: motor, criptografia e cofre]
+  desktop --> sharedNotes[Transferência de nota para espaço compartilhado]
+  desktop --> sharedReader[Editor compartilhado e permissões por nota]
+  mobile --> sharedReader
+  sharedNotes --> sharedApi[API de espaços e chaves cifradas]
+  sharedReader --> sharedApi
+  sharedApi --> syncServer
+  sharedNotes --> store
   syncEngine --> store
   syncEngine --> syncServer[Servidor de sincronização Worker]
-  syncServer --> d1[D1: contas, sessões, revisão atual e cursor]
+  syncServer --> d1[D1: contas, sessões, restrições por nota, revisão atual e cursor]
   syncServer --> r2[R2: imagens cifradas]
 ```
 

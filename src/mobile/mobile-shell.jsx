@@ -1,8 +1,11 @@
 import { VoiceInput } from '../components/voice-input.jsx'
 import { LocalAiPanel } from '../components/local-ai-panel.jsx'
-import { useSelectionAi } from '../components/ai-preview.jsx'
+import { useSelectionAi } from '../components/selection-ai.jsx'
+import { aiEnabled } from '../ai-availability.js'
 import { CoverPicker } from '../components/cover-picker.jsx'
 import { NoteCoverBanner } from '../components/note-cover-banner.jsx'
+import { NoteCoverBackdrop, NoteTitleThumb } from '../components/note-media.jsx'
+import { noteTitleImage } from '../note-icon.js'
 import { ConflictBanner, InlineConflictReview } from '../components/conflict-diff.jsx'
 import { resolveSyncConflict } from '../sync/document.js'
 import { ensureTitle } from '../title.js'
@@ -63,6 +66,7 @@ import {
   Search,
   Settings,
   Share2,
+  UsersRound,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -124,6 +128,8 @@ import { Switch } from '../components/controls.jsx'
 import { QrNoteDialog } from '../components/qr-note-dialog.jsx'
 import { decodeQrNotePayload } from '../qr-bridge.js'
 import { SyncPanel } from '../components/sync-panel.jsx'
+import { SharedSidebar } from '../components/shared-sidebar.jsx'
+import { MoveToSpaceDialog, SharedNoteContent } from '../components/shared-note-actions.jsx'
 import { SpacesPanel } from '../components/spaces-panel.jsx'
 import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
@@ -132,6 +138,8 @@ import {
   TaskFilterChips,
   TaskFilterMenu,
 } from '../components/library-menus.jsx'
+import { backInTaskMenu } from '../editor/task-menu.js'
+import { setTaskDate } from '../task-dates.js'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
 import { AndroidUpdateRow, useAndroidUpdates } from './android-update-row.jsx'
@@ -470,7 +478,15 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         return true
       },
     })
-    const guardedBack = () => (transferPending.current ? true : handleBack())
+    const guardedBack = () => {
+      if (backInTaskMenu()) return true
+      const move = document.querySelector('.space-move-dialog[open]')
+      if (move) {
+        move.querySelector('button[type="button"]')?.click()
+        return true
+      }
+      return transferPending.current ? true : handleBack()
+    }
     window.__slothMobileBack = guardedBack
     return () => {
       if (window.__slothMobileBack === guardedBack) delete window.__slothMobileBack
@@ -563,6 +579,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       dialog.current.querySelector('[data-rename-trigger]:not(:disabled)').focus()
     else dialog.current?.querySelector('button')?.focus()
     const key = (event) => {
+      if (event.target.closest?.('.space-move-dialog')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         dispatch({ type: 'back' })
@@ -704,6 +721,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     back()
     toast(t('mobile.folderCreated', { name }))
   }
+  const [noteToShare, setNoteToShare] = useState(null)
+  const [lastSpace, setLastSpace] = useState(null)
+  function openShared(space, note) {
+    setLastSpace(space.id)
+    dispatch({ type: 'push', route: { name: 'shared', spaceId: space.id, id: note.id } })
+  }
   function openGuide(id = 'start') {
     dispatch({ type: 'push', route: { name: 'guide', id } })
   }
@@ -809,8 +832,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       pendingBusy.current = false
     }
   }
-  const [onDeviceAiState, setOnDeviceAiState] = useState(() => getOnDeviceAiState())
+  const [onDeviceAiState, setOnDeviceAiState] = useState(() =>
+    aiEnabled ? getOnDeviceAiState() : 'unavailable',
+  )
   useEffect(() => {
+    if (!aiEnabled) return
     window.__slothAiStateChanged = (state) => {
       setOnDeviceAiState(state === 'available' ? 'available' : 'unavailable')
     }
@@ -1228,6 +1254,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 system: 'mobile.systemSection',
                 about: 'settings.about',
               }[route.id] ?? 'menu.settings',
+            shared: 'spaces.sharedNotes',
             changelog: 'settings.changelog',
             guide: route.id === 'tutorial' ? 'guide.tutorial' : 'menu.welcome',
             trash: 'trash.title',
@@ -1771,10 +1798,20 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               {query.trim() ? t('mobile.results') : t('menu.notes')} <span>{results.length}</span>
             </h2>
             {!query.trim() && <GuideLibrary onOpen={openGuide} />}
+            {!query.trim() && !selecting && sync.status.account && (
+              <SharedSidebar
+                key={JSON.stringify([sync.status.server, sync.status.account.email])}
+                sync={sync}
+                destination={lastSpace}
+                onOpen={openShared}
+              />
+            )}
             {(() => {
               const renderNoteRow = ({ note, result }) => {
                 const pinned = Boolean(data.pinnedIds?.includes(note.id))
                 const selected = selecting && selection.includes(note.id)
+                const cover = noteCover(note.body)
+                const titleImage = noteTitleImage(note.body)
                 return (
                   <SwipeNoteRow
                     key={note.id}
@@ -1784,6 +1821,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     onTrash={() => removeNote(note.id, false)}
                   >
                     <div className={`mobile-note-row${selected ? ' is-selected' : ''}`}>
+                      {cover?.url && <NoteCoverBackdrop src={cover.url} />}
                       <button
                         data-note-id={note.id}
                         className="mobile-note-open"
@@ -1802,7 +1840,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                               <Circle size={18} className="mobile-note-check" aria-hidden="true" />
                             ))}
                           {pinned && <Pin size={14} aria-label={t('mobile.pinned')} />}
-                          {displayName(note.name)}
+                          {titleImage?.src && (
+                            <NoteTitleThumb src={titleImage.src} className="note-title-thumb" />
+                          )}
+                          <span className="mobile-note-title-text">{displayName(note.name)}</span>
                           {result.matches.length > 0 && (
                             <span className="mobile-match-count">
                               {t(
@@ -2165,6 +2206,16 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               }
               openNote(id)
             }}
+            onDate={
+              blocked
+                ? undefined
+                : (id, mark, kind, iso) => {
+                    const note = current.current.notes.find((item) => item.id === id)
+                    const updated = note && setTaskDate(note.body, mark, kind, iso)
+                    if (note && updated !== note.body)
+                      commit(updateMobileNote(current.current, id, updated), 'tarefa')
+                  }
+            }
             onToggle={(id, mark) => {
               if (!blocked) {
                 triggerHaptic('task-done')
@@ -2529,7 +2580,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               <SyncPanel sync={sync} />
             </div>
             <div className="settings-card settings-spaces">
-              <SpacesPanel sync={sync} />
+              <SpacesPanel sync={sync} onOpenShared={openShared} />
             </div>
           </section>
         )}
@@ -2615,6 +2666,47 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           </section>
         )}
         {route.name === 'changelog' && <ChangelogPanel />}
+        {route.name === 'shared' && (
+          <SharedNoteContent
+            key={JSON.stringify([
+              sync.status.server,
+              sync.status.account?.email,
+              route.spaceId,
+              route.id,
+            ])}
+            sync={sync}
+            spaceId={route.spaceId}
+            id={route.id}
+            onCopy={copy}
+          >
+            {(note, edit) =>
+              edit ? (
+                <div className="mobile-shared-editor">
+                  <VisualEditor
+                    noteId={`shared:${route.spaceId}:${route.id}`}
+                    body={edit.body}
+                    outline={false}
+                    wrapLines={prefs.wrapLines !== false}
+                    wrapPage={pageWrap}
+                    onCopy={copy}
+                    onChange={(body) => edit.onBody(body)}
+                    onReady={() => {}}
+                  />
+                </div>
+              ) : (
+                <div className="mobile-reading-wrap">
+                  <Markdown
+                    text={note.body}
+                    onCopy={copy}
+                    wrapLines={prefs.wrapLines !== false}
+                    wrapPage={pageWrap}
+                    focusableTables
+                  />
+                </div>
+              )
+            }
+          </SharedNoteContent>
+        )}
         {route.name === 'guide' && (
           <>
             {route.id !== 'tutorial' && <GuideCover />}
@@ -2680,8 +2772,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             key={active.id}
             editor={editor}
             notes={data.notes}
-            onAiAction={(action) => mobileSelectionAi.run(action, { fallbackToParagraph: true })}
-            onOpenSettings={() => dispatch({ type: 'push', route: { name: 'settings', id: 'data' } })}
+            onAiAction={
+              aiEnabled
+                ? (action) => mobileSelectionAi.run(action, { fallbackToParagraph: true })
+                : undefined
+            }
             onSave={(text, id, title = 'Ditado') => {
               const doc = current.current
               const target = doc.notes.find((note) => note.id === id)
@@ -2692,7 +2787,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               openNote(target?.id ?? next.activeId, true)
             }}
           />
-          {mobileSelectionAi.dialog}
+          {aiEnabled && mobileSelectionAi.dialog}
         </>
       )}
       {editing && !sourceMode && keyboardOpen && (
@@ -3803,6 +3898,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                           {t('mobile.moveSection')}
                         </button>
                       )}
+                      {!actionsNote.external && (
+                        <button disabled={blocked} onClick={() => setNoteToShare(actionsNote)}>
+                          <UsersRound size={20} aria-hidden="true" />
+                          {t('spaces.moveNote')}
+                        </button>
+                      )}
                       {groups.length > 0 && (
                         <button
                           disabled={blocked}
@@ -4046,6 +4147,27 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         hidden
         onChange={(event) => importNote(event.target.files?.[0])}
       />
+      {noteToShare && (
+        <MoveToSpaceDialog
+          note={noteToShare}
+          sync={sync}
+          onClose={() => setNoteToShare(null)}
+          onMoved={(note, space) => {
+            const latest = current.current.notes.find(({ id }) => id === note.id)
+            if (
+              !latest ||
+              latest.external ||
+              latest.body !== note.body ||
+              latest.name !== note.name
+            )
+              return false
+            setNoteToShare(null)
+            setLastSpace(space.id)
+            removeNote(note.id)
+            return true
+          }}
+        />
+      )}
       {qrNote && <QrNoteDialog note={qrNote} onClose={() => setQrNote(null)} />}
       {transferBusy && (
         <div className="mobile-transfer" role="status">

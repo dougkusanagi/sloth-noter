@@ -23,6 +23,8 @@ const DIGESTS: [&str; 3] = [
     "ba8e4007c65f4bb4358ffe2ecc13d9ccc7a10351151065242b5c3a943e685742",
 ];
 static IMPORT: Mutex<()> = Mutex::new(());
+// Voice and text models never run together. The text module (paused) shares this lock.
+pub(crate) static INFERENCE: Mutex<()> = Mutex::new(());
 fn directory(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
@@ -109,10 +111,8 @@ pub async fn voice_decode(app: AppHandle, request: Request<'_>) -> Result<String
     let dir = directory(&app)?;
     let bytes = raw(&request)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = crate::local_ai::INFERENCE
-            .lock()
-            .map_err(|_| "inference_lock")?;
-        #[cfg(feature = "local-ai")]
+        let _guard = INFERENCE.lock().map_err(|_| "inference_lock")?;
+        #[cfg(all(test, feature = "local-ai"))]
         crate::local_ai::unload_text()?;
         let result = decode(&dir, &bytes).map_err(|e| e.to_string());
         // After dropping the sessions glibc can retain hundreds of MiB in

@@ -66,7 +66,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Adicionar ícone' }).click()
     const icons = page.getByRole('dialog', { name: 'Ícone da nota' })
     await icons.getByRole('searchbox', { name: 'Buscar emoji' }).fill('muda')
-    await icons.getByRole('gridcell', { name: 'Muda de planta' }).click()
+    await icons.getByRole('button', { name: 'Muda de planta' }).click()
     await expect(icons).toBeHidden()
     await expect.poll(() => source(page)).toMatch(/^# 🌱 Horta\n/)
     await expect(page.getByRole('button', { name: 'Adicionar ícone' })).toHaveCount(0)

@@ -6,10 +6,10 @@ import {
   moveCardToLane,
   moveTasksToLane,
   parseBoard,
-  setCardStatus,
+  setCardText,
 } from './task-board.js'
 import { archiveRange, headingsOf, isBlank, tidy, trimBlank } from './task-archive.js'
-import { isArchiveTitle } from './tasks.js'
+import { applyStatus, isArchiveTitle, repeatOnStatus } from './tasks.js'
 
 // Legacy marker (ADR 0033, superseded): kept only for backwards compatibility.
 const KINDS = { tipo: 'tarefas', type: 'tasks' }
@@ -184,7 +184,37 @@ export function boardColumns(body, { language = 'pt-BR' } = {}) {
  * `before` or at the end. Virtual Fazer is the implicit lane above any H2.
  * A column with a known name also sets the card's status.
  */
-export function moveCardToColumn(body, mark, column, before = null, { virtual = false } = {}) {
+export function moveCardToColumn(body, mark, column, before = null, options = {}) {
+  const status = columnStatus(column) ?? undefined
+  const repeated = status ? repeatOnStatus(body, mark, status) : { body, map: (at) => at }
+  return settleOccurrence(
+    placeCard(
+      repeated.body,
+      repeated.map(mark),
+      column,
+      before === null || before === undefined ? null : repeated.map(before),
+      options,
+    ),
+    repeated.added,
+  )
+}
+
+/** The next occurrence of a task finished in "Doing" or "Waiting" starts over in "To do". */
+function settleOccurrence(body, added) {
+  if (!added) return body
+  const lines = body.split('\n')
+  const { lanes } = parseBoard(body)
+  for (const lane of lanes) {
+    if (!['doing', 'waiting'].includes(columnStatus(lane.title))) continue
+    const card = lane.cards.find((item) => lines[item.line] === added)
+    if (!card) continue
+    const todo = lanes.find((item) => columnStatus(item.title) === 'todo')
+    return moveCardToLane(body, card.mark, todo?.title ?? '')
+  }
+  return body
+}
+
+function placeCard(body, mark, column, before, { virtual = false } = {}) {
   const status = columnStatus(column) ?? undefined
   if (virtual) {
     if (status === 'todo') return dropCard(body, mark, { status, before, laneTitle: '' })
@@ -192,7 +222,7 @@ export function moveCardToColumn(body, mark, column, before = null, { virtual = 
     const { lanes } = parseBoard(body)
     const source = lanes.flatMap((lane) => lane.cards).find((card) => card.mark === mark)
     if (!source || before === mark) return body
-    const updated = columnOf(source.status) === status ? body : setCardStatus(body, mark, status)
+    const updated = columnOf(source.status) === status ? body : applyStatus(body, mark, status)
     const lines = updated.split('\n')
     const block = lines.slice(source.line, source.last + 1)
     const others = lanes
@@ -241,7 +271,26 @@ export const sectionTitles = (body) => columnHeadings(body).map((heading) => hea
  */
 export function moveTasksToSection(body, from, to, title) {
   const status = columnStatus(title) ?? undefined
-  return moveTasksToLane(body, from, to, title, status)
+  if (status !== 'done') return moveTasksToLane(body, from, to, title, status)
+  const cards = parseBoard(body)
+    .lanes.flatMap((lane) => lane.cards)
+    .filter((card) => card.line <= to && card.last >= from && columnOf(card.status) !== 'done')
+  // The new occurrences wait after the last moved task, outside the lines that move.
+  const added = []
+  const lines = body.split('\n')
+  for (const card of cards) {
+    const block = lines.slice(card.line, card.last + 1).join('\n')
+    const next = repeatOnStatus(
+      block,
+      card.mark - lines.slice(0, card.line).join('\n').length - (card.line ? 1 : 0),
+      'done',
+    )
+    if (next.added) added.push(...next.body.slice(block.length + 1).split('\n'))
+  }
+  if (!added.length) return moveTasksToLane(body, from, to, title, status)
+  const last = Math.max(...cards.map((card) => card.last))
+  lines.splice(last + 1, 0, ...added)
+  return moveTasksToLane(lines.join('\n'), from, last, title, status)
 }
 
 /** Appends a new H2 section before `## Arquivo` (or at the end of the note). */
@@ -347,7 +396,42 @@ export function reorderBoardColumns(body, fromTitle, toTitle) {
  *   the task to that section.
  * Subtasks only update their own status and stay under their parent task.
  */
-export function applyTaskStatusChange(
+export function applyTaskStatusChange(body, mark, nextStatus, options = {}) {
+  const repeated = repeatOnStatus(body, mark, nextStatus, options)
+  const result = changeStatusAndSection(repeated.body, repeated.map(mark), nextStatus, options)
+  return { ...result, body: settleOccurrence(result.body, repeated.added) }
+}
+
+/**
+ * Saves everything edited in a card at once: subtasks, text and, last, the status, which can move
+ * the card. `card` is the one that was opened: if the note changed meanwhile, it is found again by
+ * its content, and null is returned when it is no longer there (or no longer unique).
+ */
+export function saveCard(body, card, { text, status, children = {} }, options = {}) {
+  const same = (item) =>
+    item.text === card.text &&
+    item.status === card.status &&
+    item.children.length === card.children.length &&
+    item.children.every((child, i) => child.text === card.children[i].text)
+  const cards = parseBoard(body)
+    .lanes.flatMap((lane) => lane.cards)
+    .filter(same)
+  const found = cards.find((item) => item.mark === card.mark) ?? (cards.length === 1 && cards[0])
+  if (!found) return null
+  let next = body
+  // From the last to the first, so the earlier marks stay valid.
+  for (let i = card.children.length - 1; i >= 0; i--) {
+    const value = children[card.children[i].mark]
+    if (value && value !== card.children[i].status)
+      next = applyTaskStatusChange(next, found.children[i].mark, value, options).body
+  }
+  if (text !== undefined && text !== card.text) next = setCardText(next, found.mark, text)
+  if (status && status !== card.status)
+    return applyTaskStatusChange(next, found.mark, status, options)
+  return { body: next, moved: false, targetSection: null }
+}
+
+function changeStatusAndSection(
   body,
   mark,
   nextStatus,
@@ -366,7 +450,7 @@ export function applyTaskStatusChange(
   }
 
   const statusOptions = dates !== undefined || date !== undefined ? { dates, date } : undefined
-  const updated = setCardStatus(body, mark, nextStatus, statusOptions)
+  const updated = applyStatus(body, mark, nextStatus, statusOptions)
   if (updated === body) return { body, moved: false, targetSection: null }
   // Subtask or unrecognized mark: status updated in place without moving.
   if (!card) return { body: updated, moved: false, targetSection: null }

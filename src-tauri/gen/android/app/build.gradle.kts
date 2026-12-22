@@ -96,14 +96,14 @@ val checkReleaseCertificate = tasks.register("checkReleaseCertificate") {
         val path = requireNotNull(releaseKey.storeFile)
         val password = releaseKey.storePassword
         check(path.isFile && !password.isNullOrBlank()) {
-            "Configure a assinatura do Sloth Note conforme docs/ASSINATURA-ANDROID.md."
+            "Configure a assinatura do Sloth Note conforme docs/android-assinatura.md."
         }
         val store = KeyStore.getInstance(path, password.toCharArray())
         val cert = requireNotNull(store.getCertificate(releaseKey.keyAlias)) { "Alias de assinatura inválido" }
         val fingerprint = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
             .joinToString("") { "%02x".format(it) }
         check(fingerprint == "ae02cc2e7be59a2f192ef8a379ed43d072b172a318f2af3f5fec26250b313974") {
-            "Assinatura Android incompatível. Consulte docs/ASSINATURA-ANDROID.md."
+            "Assinatura Android incompatível. Consulte docs/android-assinatura.md."
         }
     }
 }

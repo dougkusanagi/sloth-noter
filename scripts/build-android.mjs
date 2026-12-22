@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { copyFile, mkdir, readdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -41,6 +41,69 @@ if (process.platform === 'win32') {
     ? path.join(microsoft, jdk)
     : path.join(env.ProgramFiles, 'Android', 'Android Studio', 'jbr')
 }
+
+// Chave própria do APK de release, guardada fora do repositório: o P12 e o password.txt
+// ao lado. Uma variável ANDROID_KEYSTORE_PATH no ambiente (CI) tem precedência.
+const signingFolder = path.join(
+  process.env.HOME || process.env.USERPROFILE || '',
+  '.sloth-note',
+  'android',
+)
+const signingKey = path.join(signingFolder, 'sloth-note.p12')
+const signingPassword = path.join(signingFolder, 'password.txt')
+// Um APK de outra chave não substitui o que está instalado no celular.
+const signingFingerprint = 'ae02cc2e7be59a2f192ef8a379ed43d072b172a318f2af3f5fec26250b313974'
+
+/** Impressão digital SHA-256 do certificado, ou null quando a chave não abre com a senha. */
+function readFingerprint(password) {
+  const keytool = env.JAVA_HOME
+    ? path.join(env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'keytool.exe' : 'keytool')
+    : 'keytool'
+  const result = spawnSync(
+    keytool,
+    [
+      '-list',
+      '-v',
+      '-keystore',
+      signingKey,
+      '-storetype',
+      'PKCS12',
+      '-storepass:env',
+      'SLOTH_SIGNING_PASSWORD',
+    ],
+    { encoding: 'utf8', env: { ...process.env, SLOTH_SIGNING_PASSWORD: password } },
+  )
+  const found = result.status === 0 ? result.stdout.match(/SHA256:\s*([0-9A-F:]+)/)?.[1] : null
+  return found ? found.replaceAll(':', '').toLowerCase() : null
+}
+
+async function configureSigning() {
+  if (isDebug || env.ANDROID_KEYSTORE_PATH) return
+  if (!existsSync(signingKey)) {
+    console.warn(`Sem ${signingKey}: o APK usa a chave de depuração desta máquina.`)
+    return
+  }
+  const password = (await readFile(signingPassword, 'utf8').catch(() => '')).trim()
+  if (!password) {
+    console.error(
+      `Falta a senha da chave própria em ${signingPassword} (uma linha, UTF-8 sem BOM).`,
+    )
+    process.exit(1)
+  }
+  if (readFingerprint(password) !== signingFingerprint) {
+    console.error(
+      `${signingKey} não abriu com a senha de ${signingPassword} ou não é a chave esperada (${signingFingerprint}).`,
+    )
+    process.exit(1)
+  }
+  env.ANDROID_KEYSTORE_PATH = signingKey
+  env.ANDROID_KEYSTORE_PASSWORD = password
+  env.ANDROID_KEY_ALIAS = 'sloth-note'
+  env.ANDROID_KEY_PASSWORD = password
+  console.log(`Assinando o APK com a chave própria do projeto (${signingFingerprint}).`)
+}
+
+await configureSigning()
 
 async function run(command, args, cwd = root) {
   let output = ''
@@ -95,17 +158,32 @@ if (
 // Tauri has already compiled the library. Copy it and package it without repeating
 // the Rust task when Windows Developer Mode is unavailable.
 const jni = path.join(android, 'app', 'src', 'main', 'jniLibs', 'arm64-v8a')
+const profile = isDebug ? 'debug' : 'release'
+const variant = isDebug ? 'Debug' : 'Release'
 await mkdir(jni, { recursive: true })
 await copyFile(
-  path.join(root, 'src-tauri', 'target', 'aarch64-linux-android', 'debug', 'libsloth_note_lib.so'),
+  path.join(root, 'src-tauri', 'target', 'aarch64-linux-android', profile, 'libsloth_note_lib.so'),
   path.join(jni, 'libsloth_note_lib.so'),
 )
 const packaged = await run(
   env.ComSpec || 'cmd.exe',
-  ['/d', '/c', '.\\gradlew.bat assembleArm64Debug -x rustBuildArm64Debug --console=plain'],
+  [
+    '/d',
+    '/c',
+    `.\\gradlew.bat assembleArm64${variant} -x rustBuildArm64${variant} --console=plain`,
+  ],
   android,
 )
 if (packaged.code !== 0) process.exit(packaged.code || 1)
 await exportApk(
-  path.join(android, 'app', 'build', 'outputs', 'apk', 'arm64', 'debug', 'app-arm64-debug.apk'),
+  path.join(
+    android,
+    'app',
+    'build',
+    'outputs',
+    'apk',
+    'arm64',
+    profile,
+    `app-arm64-${profile}.apk`,
+  ),
 )

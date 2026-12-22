@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { CoverPicker } from './cover-picker.jsx'
 import { noteCover } from '../note-cover.js'
-import { noteIcon } from '../note-icon.js'
+import { noteIcon, noteTitleImage } from '../note-icon.js'
 import { importImage } from '../images.js'
 import { friendlyError } from '../errors.js'
 import { emojiLocale, randomEmoji, resolveEmojiData } from '../emoji-data.js'
@@ -207,8 +207,10 @@ const normalizeSearch = (text) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
-function IconPanel({ icon, onApply }) {
+function IconPanel({ icon, titleImage, images, invoke, onApply }) {
   const language = currentLanguage()
+  const [tab, setTab] = useState(titleImage && !icon ? 'image' : 'emoji')
+  const hasAny = Boolean(icon || titleImage)
   const locale = emojiLocale(language)
   const [data, setData] = useState(null)
   const [query, setQuery] = useState('')
@@ -255,81 +257,107 @@ function IconPanel({ icon, onApply }) {
   return (
     <>
       <div className="note-popover-head">
-        <span className="note-popover-title">{t('noteHeader.emoji')}</span>
+        <div role="tablist" aria-label={t('noteHeader.icon')}>
+          {['emoji', 'image'].map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {t(id === 'emoji' ? 'noteHeader.emoji' : 'noteHeader.image')}
+            </button>
+          ))}
+        </div>
         <div className="note-popover-actions">
-          <button type="button" onClick={() => randomEmoji(language).then(onApply)}>
-            <Shuffle size={14} aria-hidden="true" />
-            {t('noteHeader.random')}
-          </button>
-          {icon && (
+          {tab === 'emoji' && (
+            <button type="button" onClick={() => randomEmoji(language).then((e) => onApply(e))}>
+              <Shuffle size={14} aria-hidden="true" />
+              {t('noteHeader.random')}
+            </button>
+          )}
+          {hasAny && (
             <button type="button" onClick={() => onApply(null)}>
               {t('noteHeader.remove')}
             </button>
           )}
         </div>
       </div>
-      <div className="emoji-picker">
-        <label className="emoji-picker-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="search"
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label={t('noteHeader.searchEmoji')}
-            placeholder={t('noteHeader.searchEmoji')}
-          />
-        </label>
-        {data && (
-          <div className="emoji-picker-tabs" role="tablist" aria-label={t('noteHeader.emoji')}>
-            {data.categories.map((category) => {
-              const Icon = CATEGORY_ICONS[category.index] ?? Smile
-              const selected = !searching && activeCategory === category.index
-              return (
-                <button
-                  key={category.index}
-                  type="button"
-                  role="tab"
-                  className="emoji-picker-tab"
-                  aria-selected={selected}
-                  title={category.label}
-                  aria-label={category.label}
-                  onClick={() => selectCategory(category.index)}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                </button>
-              )
-            })}
-          </div>
-        )}
-        <div ref={viewportRef} className="emoji-picker-viewport" role="tabpanel">
-          {!data ? (
-            <div className="emoji-picker-note">{t('noteHeader.loadingEmoji')}</div>
-          ) : shownEmojis.length === 0 ? (
-            <div className="emoji-picker-note">{t('noteHeader.noEmoji')}</div>
-          ) : (
-            <div className="emoji-picker-list">
-              {!searching && activeCategoryLabel && (
-                <div className="emoji-picker-category">{activeCategoryLabel}</div>
-              )}
-              <div className="emoji-picker-grid">
-                {shownEmojis.map((item) => (
+      {tab === 'emoji' ? (
+        <div className="emoji-picker">
+          <label className="emoji-picker-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label={t('noteHeader.searchEmoji')}
+              placeholder={t('noteHeader.searchEmoji')}
+            />
+          </label>
+          {data && (
+            <div className="emoji-picker-tabs" role="tablist" aria-label={t('noteHeader.emoji')}>
+              {data.categories.map((category) => {
+                const Icon = CATEGORY_ICONS[category.index] ?? Smile
+                const selected = !searching && activeCategory === category.index
+                return (
                   <button
-                    key={item.emoji}
+                    key={category.index}
                     type="button"
-                    className="emoji-picker-emoji"
-                    title={item.label}
-                    aria-label={item.label}
-                    onClick={() => onApply(item.emoji)}
+                    role="tab"
+                    className="emoji-picker-tab"
+                    aria-selected={selected}
+                    title={category.label}
+                    aria-label={category.label}
+                    onClick={() => selectCategory(category.index)}
                   >
-                    {item.emoji}
+                    <Icon size={15} aria-hidden="true" />
                   </button>
-                ))}
-              </div>
+                )
+              })}
             </div>
           )}
+          <div ref={viewportRef} className="emoji-picker-viewport" role="tabpanel">
+            {!data ? (
+              <div className="emoji-picker-note">{t('noteHeader.loadingEmoji')}</div>
+            ) : shownEmojis.length === 0 ? (
+              <div className="emoji-picker-note">{t('noteHeader.noEmoji')}</div>
+            ) : (
+              <div className="emoji-picker-list">
+                {!searching && activeCategoryLabel && (
+                  <div className="emoji-picker-category">{activeCategoryLabel}</div>
+                )}
+                <div className="emoji-picker-grid">
+                  {shownEmojis.map((item) => (
+                    <button
+                      key={item.emoji}
+                      type="button"
+                      className="emoji-picker-emoji"
+                      title={item.label}
+                      aria-label={item.label}
+                      onClick={() => onApply(item.emoji)}
+                    >
+                      {item.emoji}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div role="tabpanel" className="cover-upload">
+          <CoverPicker
+            images={images}
+            invoke={invoke}
+            selected={titleImage?.src}
+            onApply={(image, imported) => onApply(image, imported)}
+            hideRemove
+          />
+        </div>
+      )}
     </>
   )
 }
@@ -350,6 +378,7 @@ export function NoteHeader({
   onIcon,
 }) {
   const icon = useMemo(() => noteIcon(body), [body])
+  const titleImage = useMemo(() => noteTitleImage(body), [body])
   const cover = useMemo(() => noteCover(body)?.url ?? null, [body])
   const popover = useRef(null)
   const triggers = { menu: useRef(null), icon: useRef(null), cover: useRef(null) }
@@ -377,7 +406,7 @@ export function NoteHeader({
         >
           <Ellipsis size={16} aria-hidden="true" />
         </button>
-        {!icon && (
+        {!icon && !titleImage && (
           <button
             ref={triggers.icon}
             type="button"
@@ -420,8 +449,11 @@ export function NoteHeader({
           {panel === 'icon' && (
             <IconPanel
               icon={icon}
-              onApply={(emoji) => {
-                onIcon(emoji)
+              titleImage={titleImage}
+              images={images}
+              invoke={invoke}
+              onApply={(nextIcon, imported) => {
+                onIcon(nextIcon, imported)
                 close(false)
               }}
             />

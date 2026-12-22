@@ -5,6 +5,7 @@ import { progressLabel, progressShares } from '../progress-badge.js'
 import { DEFAULT_TASK_FILTERS } from './library-menus.jsx'
 import { stripTaskDates, taskDates, taskDueState, taskMatches } from '../task-dates.js'
 import { TaskDateBadge } from './task-date-badge.jsx'
+import { openTaskMenu, taskMenuProps } from '../editor/task-menu.js'
 import { displayName } from '../note-title.js'
 import { t } from '../i18n.js'
 
@@ -38,13 +39,28 @@ export function ProgressPill({ done, total, doing = 0, waiting = 0 }) {
   )
 }
 
-function TaskRow({ note, task, onToggle, onJump }) {
+function TaskRow({ note, task, onToggle, onJump, onDate }) {
+  const openDates = onDate
+    ? (x, y, element, dateKind) =>
+        openTaskMenu({
+          x,
+          y,
+          statuses: false,
+          dateKind,
+          dates: {
+            text: task.text,
+            onChange: (kind, iso) => onDate(note.id, task.mark, kind, iso),
+          },
+          restoreFocus: () => element.querySelector?.('.task-checkbox')?.focus(),
+        })
+    : undefined
   return (
     <li
       className="task-row"
       data-done={task.done || undefined}
       data-status={task.status}
       style={{ '--depth': Math.min(3, Math.floor(task.depth / 2)) }}
+      {...taskMenuProps(openDates)}
     >
       <input
         type="checkbox"
@@ -60,7 +76,17 @@ function TaskRow({ note, task, onToggle, onJump }) {
         onChange={() => onToggle(note.id, task.mark)}
       />
       <span className="task-text">{plain(stripTaskDates(task.text)) || '—'}</span>
-      <TaskDateBadge text={task.text} />
+      <TaskDateBadge
+        text={task.text}
+        closed={task.done || task.status === 'canceled'}
+        onEdit={
+          openDates &&
+          ((kind, element) => {
+            const box = element.getBoundingClientRect()
+            openDates(box.left, box.bottom + 4, element.closest('.task-row'), kind)
+          })
+        }
+      />
       <button
         type="button"
         className="task-open-note"
@@ -79,7 +105,7 @@ function TaskRow({ note, task, onToggle, onJump }) {
  * the same progress pill the note shows. Checking one edits its note; dedicated buttons
  * open the note or jump to a task. Filters come from the caller (`TaskFilterMenu`).
  */
-export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, onTrash }) {
+export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, onTrash, onDate }) {
   const filters = { ...DEFAULT_TASK_FILTERS, ...given }
   const { status, due: dueFilter, sortByDue, showDone } = filters
   const [collapsed, setCollapsed] = useState(new Set())
@@ -208,6 +234,7 @@ export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, o
                         task={task}
                         onToggle={onToggle}
                         onJump={onJump}
+                        onDate={onDate}
                       />
                     ))}
                   </ul>

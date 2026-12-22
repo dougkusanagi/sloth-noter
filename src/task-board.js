@@ -9,7 +9,8 @@ import {
   tidy,
   trimBlank,
 } from './task-archive.js'
-import { CHAR_BY_STATUS, applyStatus, taskStatus } from './tasks.js'
+import { isTaskDue } from './task-dates.js'
+import { CHAR_BY_STATUS, applyStatus, changeTaskStatus, taskStatus } from './tasks.js'
 
 /** Board columns, in order. Canceled cards sit in the "done" column. */
 export const BOARD_COLUMNS = ['todo', 'doing', 'waiting', 'done']
@@ -72,6 +73,24 @@ export function parseBoard(body) {
   return { lanes: all, hasSections: lanes.some((lane) => lane.heading >= 0) }
 }
 
+/** Whether a card passes the filters shown above the note and on the board. */
+export function matchesTaskFilter(card, { query = '', onlyDue = false, hideDone = false } = {}) {
+  if (hideDone && columnOf(card.status) === 'done') return false
+  if (onlyDue) {
+    // A subtask of a finished card no longer asks for attention.
+    const open = columnOf(card.status) === 'done' ? [] : [card, ...card.children]
+    if (!open.some((task) => isTaskDue(task))) return false
+  }
+  const needle = query.trim().toLowerCase()
+  return (
+    !needle ||
+    [card.text, ...card.children.map((child) => child.text)]
+      .join(' ')
+      .toLowerCase()
+      .includes(needle)
+  )
+}
+
 /** Index where a block added to `laneTitle` goes: after its last non-blank line. */
 function laneInsertion(lines, headings, laneTitle) {
   const archive = archiveRange(lines, headings)
@@ -114,7 +133,7 @@ const finish = (lines, endsWithNewline) => tidy(lines).join('\n') + (endsWithNew
 
 /** Sets the status of a card (the status of its first line; subtasks keep theirs). */
 export function setCardStatus(body, mark, status, options) {
-  return applyStatus(body, mark, status, options)
+  return changeTaskStatus(body, mark, status, options)
 }
 
 /** Moves a card, with its subtasks and indented lines, to the end of another lane. */

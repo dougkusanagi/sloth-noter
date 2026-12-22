@@ -20,6 +20,13 @@ O [roteiro](../ROADMAP.md) guarda a direção do produto, não uma segunda fila 
   corrigindo todos os links para ele. Planos com validação pendente continuam abertos.
 - Publicação, implantação e alteração de dados reais seguem as autorizações próprias do projeto.
 
+## Estabilização em 18/12/2026
+
+- [x] Reproduzir a recuperação indevida ao falhar a consulta de uma pasta. Testar nova tentativa, leitura e fechamento com duas contas de teste.
+- [ ] Comparar [os protótipos de navegação](../documentacao.html) antes de definir a interface definitiva de Docs e a próxima evolução das notas compartilhadas.
+- [x] Suspender IA nas compilações de distribuição. Preservar preferências.
+- [ ] Começar pelo resumo em português e liberar uma ação por vez conforme o [plano de retomada](ia-local-desktop.md). Essa ordem substitui as previsões anteriores de IA no desktop e no Android.
+
 ## Fila
 
 | Prioridade | Frente e planos                                                                                                                                                                            | Critério para avançar                                                                                                                                                                                                                          |

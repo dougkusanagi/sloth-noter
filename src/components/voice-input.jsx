@@ -8,7 +8,8 @@ import {
   formatVoice,
 } from '../voice-local.js'
 import { RECORD_SECONDS } from '../voice-segments.js'
-import { transforms } from './ai-preview.jsx'
+import { aiEnabled } from '../ai-availability.js'
+import { transforms } from './selection-ai.jsx'
 
 function clampCoords(x, y, width = 220, height = 220) {
   if (typeof window === 'undefined') return { x, y }
@@ -34,7 +35,7 @@ function caretCoords(view) {
   }
 }
 
-export function VoiceInput({ editor, onSave, notes = [], onAiAction, onOpenSettings }) {
+export function VoiceInput({ editor, onSave, notes = [], onAiAction }) {
   const [caret, setCaret] = useState(null)
   const [menu, setMenu] = useState(null)
   const [voice, setVoice] = useState(null) // { phase: 'recording' | 'loading' | 'notice' | 'result', x, y, point, text, raw, error, needsSetup }
@@ -177,7 +178,7 @@ export function VoiceInput({ editor, onSave, notes = [], onAiAction, onOpenSetti
             await rec.stop()
             const transcript = await dictation.finish()
             let finalText = transcript
-            if (onSave && files[3] && !signal.aborted) {
+            if (aiEnabled && onSave && files[3] && !signal.aborted) {
               try {
                 finalText = await formatVoice(transcript)
               } catch {
@@ -580,8 +581,8 @@ export function VoiceInput({ editor, onSave, notes = [], onAiAction, onOpenSetti
         '--caret-y': `${caret.y}px`,
         '--caret-h': `${height}px`,
       }}
-      aria-label="Ações no cursor (ditar ou IA local)"
-      title="Clique para ditar ou usar IA local"
+      aria-label={onAiAction ? 'Ações no cursor (ditar ou IA local)' : 'Ações no cursor (ditar)'}
+      title={onAiAction ? 'Clique para ditar ou usar IA local' : 'Clique para ditar'}
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {
         setMenu(caret)

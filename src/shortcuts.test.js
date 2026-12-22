@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SHORTCUTS, appShortcut } from './shortcuts.js'
+import { SHORTCUTS, appShortcut, wheelSteps } from './shortcuts.js'
 import {
   SHORTCUT_ACTIONS,
   keysFor,
@@ -223,4 +223,17 @@ test('a shortcut already in use is reported as a conflict', () => {
   assert.equal(shortcutConflict('newNote', 'B').id, 'bold')
   assert.equal(shortcutConflict('newNote', 'Alt+N'), null)
   assert.equal(shortcutConflict('newNote', 'T'), null)
+})
+
+test('a rolagem com Ctrl anda um tamanho por clique da roda e soma gestos pequenos', () => {
+  const steps = wheelSteps()
+  assert.equal(steps({ deltaY: -100 }), 1)
+  assert.equal(steps({ deltaY: 120 }), -1)
+  assert.equal(steps({ deltaY: -3, deltaMode: 1 }), 1)
+  assert.equal(steps({ deltaY: 0 }), 0)
+  const pinch = Array.from({ length: 12 }, () => steps({ deltaY: -10 }))
+  assert.equal(pinch.filter(Boolean).length, 2)
+  // Changing direction starts over instead of finishing the previous gesture.
+  steps({ deltaY: -40 })
+  assert.equal(steps({ deltaY: 40 }), 0)
 })

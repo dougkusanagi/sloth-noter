@@ -27,7 +27,7 @@ import { listIndentChanges } from '../list-indent.js'
 import { isBareKeys, parseKeys, shortcutKeys } from '../shortcut-registry.js'
 import { addColumn, dropBeside, moveAcross, unwrapColumns } from '../column-drop.js'
 import { documentChanges } from '../search-scope.js'
-import { embeddedDocument, hostOf } from './embedded.js'
+import { embeddedDocument, hostOf, noteTransform } from './embedded.js'
 
 const KEY_LABELS = { Shift: '⇧', Delete: 'Del' }
 
@@ -251,9 +251,20 @@ function blockMenu(view, block, anchor, onClose) {
           if (changes?.length) view.dispatch({ changes, userEvent: 'formatacao' })
           view.focus()
         }
+        const reorderPriority = () => {
+          const { parent, offset } = hostOf(view)
+          const first = blockColorMetadata(view.state.doc.line(block.first).text)
+            ? block.first + 2
+            : block.first
+          const from = offset + view.state.doc.line(first).from
+          parent.state.facet(noteTransform).current.onTransform('reorder-list', { from, to: from })
+        }
         menu.append(
           item(blockIconMarkup.indent, t('block.indent'), indent(false)),
           item(blockIconMarkup.outdent, t('block.outdent'), indent(true)),
+          ...(hostOf(view).parent.state.facet(noteTransform)
+            ? [item(blockIconMarkup.ordered, t('ai.reorderList'), reorderPriority)]
+            : []),
           separator(),
         )
       }

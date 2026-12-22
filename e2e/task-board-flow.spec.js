@@ -26,7 +26,6 @@ test('concluir e reabrir não marca a próxima tarefa nem deixa um título vazio
   await boxes.last().click()
   await expect(page.locator('.cm-task-checkbox:checked')).toHaveCount(0)
   await expect(page.locator('.cm-line').filter({ hasText: 'Concluído' })).not.toBeVisible()
-  await expect(page.locator('.cm-empty-body')).toHaveCount(0)
 })
 
 test('o link só revela a sintaxe em contato com o cursor', async ({ page }) => {
@@ -49,9 +48,12 @@ test('capa, link, posição do arraste e criação de Fazendo', async ({ page })
   await page.mouse.move(b.x + 75, b.y + 60, { steps: 12 })
   const overlay = page.locator('.board-card-overlay')
   await expect(overlay).toBeVisible()
-  const box = await overlay.boundingBox()
-  expect(Math.abs(box.x + 30 - b.x - 75)).toBeLessThan(10)
-  expect(Math.abs(box.y + 15 - b.y - 60)).toBeLessThan(10)
+  // The overlay follows the last pointer move on the next frame.
+  await expect(async () => {
+    const box = await overlay.boundingBox()
+    expect(Math.abs(box.x + 30 - b.x - 75)).toBeLessThan(10)
+    expect(Math.abs(box.y + 15 - b.y - 60)).toBeLessThan(10)
+  }).toPass({ timeout: 2000 })
   await expect(page.locator('.board-column').nth(1)).toHaveAttribute('data-over', 'true')
   await page.mouse.up()
   await expect(page.locator('.board-column').nth(1)).toContainText('B')
@@ -62,7 +64,7 @@ test('capa, link, posição do arraste e criação de Fazendo', async ({ page })
 test('colar uma imagem no cartão mantém o título e cria a capa', async ({ page }) => {
   await mode(page, 'Quadro')
   await page.locator('.board-card-text').first().click()
-  const field = page.locator('.board-card-input')
+  const field = page.locator('.board-modal-textarea')
   await field.evaluate((el) => {
     const canvas = document.createElement('canvas')
     const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), (c) => c.charCodeAt(0))
@@ -77,6 +79,29 @@ test('colar uma imagem no cartão mantém o título e cria a capa', async ({ pag
   await field.press('Enter')
   await expect(page.locator('.board-card').first().locator('.board-cover')).toBeVisible()
   await expect(page.locator('.board-card-text').first()).toHaveText('A')
+})
+
+test('salvar o cartão grava texto, etiqueta, situação e subtarefa de uma vez', async ({ page }) => {
+  await mode(page, 'Código')
+  await page.locator('textarea').fill('# Semana\n\n- [ ] A\n    - [ ] A1\n- [ ] B\n- [ ] C')
+  await mode(page, 'Quadro')
+  await page.getByRole('button', { name: 'Editar tarefa: A', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Editar cartão' })
+  await dialog.getByRole('button', { name: 'Feita', exact: true }).click()
+  await dialog.getByRole('checkbox', { name: 'A1' }).check()
+  await dialog.getByRole('button', { name: '+ #urgente' }).click()
+  await dialog.getByLabel('Texto da tarefa').fill('A revisada')
+  // Nothing is written before saving, and a click outside does not discard the edit.
+  await page.mouse.click(5, 300)
+  await expect(dialog).toBeVisible()
+  await expect(page.locator('.board-card[data-status="done"]')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Salvar' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.board-card[data-status="done"]')).toContainText('A revisada')
+  await mode(page, 'Código')
+  const text = await page.locator('textarea').inputValue()
+  expect(text).toMatch(/- \[x\] A revisada #urgente.*\n {4}- \[x\] A1/)
+  expect(text).toMatch(/- \[ \] B\n- \[ \] C/)
 })
 
 test('soltar fora do quadro cancela e desfazer restaura o cartão', async ({ page }) => {

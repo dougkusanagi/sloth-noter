@@ -1,291 +1,168 @@
-import { useEffect, useState } from 'react'
-import { Modal } from './dialogs.jsx'
+import { useEffect, useRef, useState } from 'react'
 import {
-  applyAiProposal,
-  applyNoteSummaryLine,
-  createAiProposal,
-  downloadEmbeddedAiModel,
   getEmbeddedAiStatus,
   runLocalAiTransform,
+  tableRows,
+  LOCAL_AI_ENDPOINT_KEY,
 } from '../local-ai-session.js'
+import { Loader2 } from 'lucide-react'
+import { t } from '../i18n.js'
+import { Segmented } from './controls.jsx'
 
-export const transforms = {
-  proofread: 'Revisar',
-  summarize: 'Resumir',
-  'to-table': 'Converter em tabela',
-  'reorder-list': 'Ordenar lista',
-}
-
-function formatMb(bytes) {
-  if (!bytes || bytes <= 0) return '0 MB'
-  return `${(bytes / 1_048_576).toFixed(1)} MB`
-}
-
-export function expandParagraphRange(body, pos) {
-  const text = String(body ?? '')
-  const at = Math.max(0, Math.min(pos, text.length))
-  const lineStart = text.lastIndexOf('\n', at - 1) + 1
-  const lineEndIdx = text.indexOf('\n', at)
-  const lineEnd = lineEndIdx === -1 ? text.length : lineEndIdx
-  if (!text.slice(lineStart, lineEnd).trim()) return { from: at, to: at }
-
-  let start = lineStart
-  while (start > 0) {
-    const prevEnd = start - 1
-    const prevStart = text.lastIndexOf('\n', prevEnd - 1) + 1
-    if (!text.slice(prevStart, prevEnd).trim()) break
-    start = prevStart
-  }
-
-  let end = lineEnd
-  while (end < text.length) {
-    const nextStart = end + 1
-    const nextEndIdx = text.indexOf('\n', nextStart)
-    const nextEnd = nextEndIdx === -1 ? text.length : nextEndIdx
-    if (!text.slice(nextStart, nextEnd).trim()) break
-    end = nextEnd
-  }
-
-  return { from: start, to: end }
-}
-
-export function useSelectionAi(
-  active,
-  mode,
-  point,
-  view,
-  source,
-  updateBody,
-  onOpenSettings,
-) {
-  const [pending, setPending] = useState(null)
-  useEffect(() => setPending(null), [active?.id, active?.body, mode])
-
+export function AiPreview({ request, onApply, onClose }) {
+  const dialog = useRef(null)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [offline, setOffline] = useState(!localStorage.getItem(LOCAL_AI_ENDPOINT_KEY))
+  const [criterion, setCriterion] = useState('priority')
+  const [length, setLength] = useState(140)
+  const { action, source } = request
   useEffect(() => {
-    if (!pending?.downloading) return
-    let activeListener = true
-    let unlisten = null
-    ;(async () => {
-      try {
-        const { listen } = await import('@tauri-apps/api/event')
-        unlisten = await listen('local-ai-download-progress', (event) => {
-          if (activeListener && event?.payload) {
-            setPending((old) => (old ? { ...old, progress: event.payload } : old))
-          }
-        })
-      } catch {
-        // Not running in Tauri
-      }
-    })()
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+  useEffect(() => {
+    if (action === 'reorder-list' || localStorage.getItem(LOCAL_AI_ENDPOINT_KEY)) return
+    let active = true
+    void getEmbeddedAiStatus().then((status) => {
+      if (active && status?.modelReady) setOffline(false)
+    })
     return () => {
-      activeListener = false
-      unlisten?.()
+      active = false
     }
-  }, [pending?.downloading])
-
-  function run(action, { fallbackToParagraph = false } = {}) {
-    if (!active) return
-    let selection = point()
-    if (action === 'summarize' && selection.from === selection.to) {
-      selection = { from: 0, to: active.body.length }
-    } else if (fallbackToParagraph && selection.from === selection.to) {
-      selection = expandParagraphRange(active.body, selection.from)
-    }
-    const proposal = createAiProposal({ ...selection, noteId: active.id, baseBody: active.body })
-    if (!proposal.originalText.trim()) return
-
-    setPending({ proposal, action, downloading: false, progress: null, error: '', result: null })
-
-    ;(async () => {
-      if (action !== 'reorder-list') {
-        const status = await getEmbeddedAiStatus()
-        if (status?.supported && !status.modelReady) {
-          setPending((old) =>
-            old?.proposal === proposal ? { ...old, downloading: true, progress: null } : old,
-          )
-          try {
-            await downloadEmbeddedAiModel()
-          } catch {
-            setPending((old) =>
-              old?.proposal === proposal
-                ? {
-                    ...old,
-                    downloading: false,
-                    error: 'Não foi possível baixar a IA offline agora. Verifique sua conexão e tente novamente.',
-                  }
-                : old,
-            )
-            return
-          }
-          setPending((old) =>
-            old?.proposal === proposal ? { ...old, downloading: false, progress: null } : old,
-          )
-        }
-      }
-
-      const rawResult = await runLocalAiTransform(action, proposal.originalText)
-      const result =
-        action === 'summarize' && rawResult?.text
-          ? {
-              ...rawResult,
-              text: rawResult.text
-                .replace(/^(\*\*Resumo:\*\*|Resumo:)\s*/i, '')
-                .replace(/^\s*[-*+]\s*/gm, '')
-                .replace(/\s+/g, ' ')
-                .trim(),
-            }
-          : rawResult
-
-      if (action === 'summarize' && result?.text) {
-        const currentBody =
-          mode === 'visual' ? view.current?.state.doc.toString() : source.current?.value
-        if (currentBody === active.body) {
-          const nextBody = applyNoteSummaryLine(currentBody, result.text)
-          if (nextBody !== currentBody) {
-            setPending(null)
-            if (mode === 'visual') {
-              view.current.dispatch({
-                changes: { from: 0, to: currentBody.length, insert: nextBody },
-                userEvent: 'input.paste',
-              })
-              view.current.focus()
-            } else {
-              updateBody(nextBody)
-            }
-            return
-          }
-        }
-        setPending(null)
-        return
-      }
-
-      setPending((old) => (old?.proposal === proposal ? { ...old, result } : old))
-    })()
-  }
-
-  if (!pending) return { run }
-  const { proposal, action, downloading, progress, error, result } = pending
-  const close = () => setPending(null)
-  const changed = result && result.text !== proposal.originalText
-  const pct =
-    progress && progress.total > 0
-      ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100))
-      : null
-
-  function accept() {
-    const { from, to } = proposal
-    const insert = result.text
-    const currentBody =
-      mode === 'visual' ? view.current?.state.doc.toString() : source.current?.value
-    if (currentBody !== active.body) return close()
-
-    if (action === 'summarize') {
-      const nextBody = applyNoteSummaryLine(currentBody, insert)
-      if (nextBody === currentBody) return close()
-      close()
-      if (mode === 'visual') {
-        view.current.dispatch({
-          changes: { from: 0, to: currentBody.length, insert: nextBody },
-          userEvent: 'input.paste',
-        })
-        view.current.focus()
-      } else {
-        updateBody(nextBody)
-      }
-      return
-    }
-
-    const next = applyAiProposal(
-      { ...proposal, suggestion: insert },
-      { currentBody, currentNoteId: active.id },
-    )
-    if (!next.ok) return close()
-    close()
-    if (mode === 'visual') {
-      view.current.dispatch({
-        changes: { from, to, insert },
-        selection: { anchor: from + insert.length },
-        userEvent: 'input.paste',
+  }, [action])
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort('timeout'), 60000)
+    setError(false)
+    setResult(null)
+    runLocalAiTransform(action, source, { signal: controller.signal, offline, criterion, length })
+      .then((value) => {
+        if (!controller.signal.aborted) setResult(value)
       })
-      view.current.focus()
-    } else {
-      source.current.focus()
-      source.current.setSelectionRange(from, to)
-      if (!document.execCommand('insertText', false, insert)) updateBody(next.body)
+      .catch(() => {
+        if (!controller.signal.aborted || controller.signal.reason === 'timeout') setError(true)
+      })
+      .finally(() => clearTimeout(timer))
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
     }
-  }
-
-  return {
-    run,
-    dialog: (
-      <Modal label={transforms[action]} onEscape={close} backdropClose={close}>
-        <div className="ai-review">
-          <strong>{transforms[action]}</strong>
-          {downloading ? (
-            <p>
-              Preparando a IA offline pela primeira vez (~510 MB). O download acontece uma única vez
-              e depois tudo funciona sem internet.
-              {progress && (
-                <>
-                  <br />
-                  Baixando: {formatMb(progress.downloaded)}
-                  {progress.total > 0 ? ` de ${formatMb(progress.total)} (${pct}%)` : ''}
-                </>
-              )}
-            </p>
-          ) : error ? (
-            <p>{error}</p>
-          ) : !result ? (
-            <p>Processando no dispositivo…</p>
-          ) : !changed ? (
-            <p>
-              {action === 'proofread'
-                ? 'Sem alterações sugeridas para este trecho.'
-                : 'Sem alterações para este trecho.'}
-            </p>
+  }, [action, source, offline, criterion, length, attempt])
+  const title = t(
+    action === 'to-table'
+      ? 'ai.toTable'
+      : action === 'reorder-list'
+        ? 'ai.list'
+        : 'ai.generateSummary',
+  )
+  return (
+    <dialog
+      ref={dialog}
+      className="ai-preview"
+      aria-label={title}
+      onCancel={onClose}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <h2>{title}</h2>
+      <p className="settings-note" role="status">
+        {!error && !offline && !result && <Loader2 size={15} aria-hidden="true" className="spin" />}
+        {t(
+          offline
+            ? action === 'summarize-line'
+              ? 'ai.rules'
+              : 'ai.noModel'
+            : error
+              ? 'ai.failed'
+              : result
+                ? result.source === 'offline-fallback'
+                  ? 'ai.noModel'
+                  : 'ai.model'
+                : 'ai.running',
+        )}
+      </p>
+      {action === 'reorder-list' && (
+        <Segmented
+          name="order"
+          label={title}
+          value={criterion}
+          onChange={setCriterion}
+          options={[
+            'priority',
+            'alphabetical',
+            'length',
+            'deadline',
+            'status',
+            ...(!offline ? ['complexity'] : []),
+          ].map((id) => ({
+            id,
+            text: t('ai.' + id),
+          }))}
+        />
+      )}
+      {action === 'summarize-line' && (
+        <Segmented
+          name="size"
+          label={title}
+          value={length}
+          onChange={setLength}
+          options={[80, 140, 280].map((id, i) => ({
+            id,
+            text: t(['ai.short', 'ai.medium', 'ai.long'][i]),
+          }))}
+        />
+      )}
+      {error && offline && <p role="alert">{t('ai.invalid')}</p>}
+      {result && (
+        <div className="ai-output">
+          {action === 'to-table' ? (
+            <table>
+              <tbody>
+                {tableRows(result.text).map((row, i) => (
+                  <tr key={i}>
+                    {row.map((cell, j) => (i ? <td key={j}>{cell}</td> : <th key={j}>{cell}</th>))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           ) : (
-            <>
-              {result.source === 'offline-fallback' && action !== 'reorder-list' && (
-                <small>
-                  Prévia básica (IA offline indisponível neste navegador).{' '}
-                  {onOpenSettings && (
-                    <button
-                      type="button"
-                      className="link-inline"
-                      onClick={() => {
-                        close()
-                        onOpenSettings()
-                      }}
-                    >
-                      Configurar
-                    </button>
-                  )}
-                </small>
-              )}
-              <pre>{result.text}</pre>
-            </>
+            <pre>{result.text}</pre>
           )}
-          <div>
-            <button type="button" className="button" onClick={close}>
-              Descartar
-            </button>
-            {error && (
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => run(action, { fallbackToParagraph: true })}
-              >
-                Tentar novamente
-              </button>
-            )}
-            {changed && (
-              <button type="button" className="button primary" onClick={accept}>
-                Aceitar
-              </button>
-            )}
-          </div>
         </div>
-      </Modal>
-    ),
-  }
+      )}
+      {result && result.text === request.originalText && <p>{t('ai.same')}</p>}
+      <footer>
+        <button className="button" onClick={onClose}>
+          {t(result ? 'ai.discard' : 'ai.cancel')}
+        </button>
+        {error && !offline && (
+          <button
+            className="button"
+            onClick={() => {
+              if (criterion === 'complexity') setCriterion('priority')
+              setOffline(true)
+            }}
+          >
+            {t('ai.useRules')}
+          </button>
+        )}
+        {!offline && (error || result) && (
+          <button className="button" onClick={() => setAttempt((a) => a + 1)}>
+            {t('ai.retry')}
+          </button>
+        )}
+        {result && (
+          <button
+            className="button primary"
+            disabled={result.text === request.originalText}
+            onClick={() => onApply(result.text)}
+          >
+            {t('ai.accept')}
+          </button>
+        )}
+      </footer>
+    </dialog>
+  )
 }

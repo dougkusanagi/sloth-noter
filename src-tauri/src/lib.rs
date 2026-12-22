@@ -6,9 +6,8 @@ mod clipboard;
 mod errors;
 mod history;
 mod images;
+#[cfg(all(test, feature = "local-ai"))]
 mod local_ai;
-#[cfg(desktop)]
-mod voice;
 mod migration;
 mod secrets;
 #[cfg(target_os = "android")]
@@ -16,6 +15,8 @@ mod share;
 mod store;
 mod updates;
 mod vault;
+#[cfg(desktop)]
+mod voice;
 #[cfg(target_os = "linux")]
 mod webview_recovery;
 
@@ -823,11 +824,7 @@ pub fn run() {
             #[cfg(desktop)]
             voice::voice_cache,
             #[cfg(desktop)]
-            voice::voice_decode,
-            local_ai::local_ai_status,
-            local_ai::local_ai_import_model,
-            local_ai::local_ai_download_model,
-            local_ai::local_ai_generate
+            voice::voice_decode
         ])
         .run(tauri::generate_context!())
         .expect("Sloth Note could not start");

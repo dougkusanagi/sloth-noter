@@ -1,6 +1,7 @@
 import { frontmatterEnd } from './frontmatter.js'
 import { findNote, wikiReferences, markdownTree, walk, wikiParts } from './markdown-model.js'
 import { headingSections } from './sections.js'
+import { repeatTask } from './task-recurrence.js'
 
 // Unknown symbols such as `[?]` or `[!]` are tasks too; letters and digits are not, so `[1]` stays a reference.
 const BOX = String.raw`[ xX]|[^\w\s[\]]`
@@ -82,7 +83,20 @@ export const taskSettings = { dates: true, moveCompleted: true }
 
 /** Flips the task whose box sits at `mark` between "todo" and "done". */
 export function toggleTask(body, mark) {
-  return applyStatus(body, mark, taskStatus(body[mark]) === 'done' ? 'todo' : 'done')
+  return changeTaskStatus(body, mark, taskStatus(body[mark]) === 'done' ? 'todo' : 'done')
+}
+
+/** Adds or takes back the next occurrence of a recurring task; see `repeatTask`. */
+export function repeatOnStatus(body, mark, status, { date } = {}) {
+  return isBox(body, mark)
+    ? repeatTask(body, mark, status, localDate(date))
+    : { body, map: (offset) => offset, added: null }
+}
+
+/** `applyStatus` for one task, also handling its recurrence. */
+export function changeTaskStatus(body, mark, status, options = taskSettings) {
+  const repeated = repeatOnStatus(body, mark, status, options)
+  return applyStatus(repeated.body, repeated.map(mark), status, options)
 }
 
 /** Applies `taskStatusChanges` to the text (with the app-wide date choice). */

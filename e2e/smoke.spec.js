@@ -60,7 +60,6 @@ test('the note palette opens another note with the keyboard', async ({ page }) =
 test('a deleted note goes to the trash and can be restored', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu principal' }).click()
   await page.getByRole('menuitem', { name: 'Mover para a lixeira' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Mover' }).click()
   await page.getByRole('button', { name: 'Menu principal' }).click()
   await page.getByRole('menuitem', { name: /^Lixeira \(/ }).click()
   const trash = page.getByRole('region', { name: 'Lixeira', exact: true })

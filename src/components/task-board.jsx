@@ -26,6 +26,7 @@ import { CSS } from '@dnd-kit/utilities'
 import {
   Archive,
   CalendarClock,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   Columns3,
@@ -42,7 +43,7 @@ import {
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { addBoardTask, setCardStatus, setCardText } from '../task-board.js'
+import { addBoardTask, matchesTaskFilter, setCardStatus } from '../task-board.js'
 import {
   addBoardColumn,
   applyTaskStatusChange,
@@ -51,12 +52,21 @@ import {
   moveCardToColumn,
   renameBoardColumn,
   reorderBoardColumns,
+  saveCard,
 } from '../task-note.js'
 import { archiveClosedTasks } from '../task-archive.js'
-import { openTaskMenu } from '../editor/task-menu.js'
+import { openTaskMenu, taskMenuProps } from '../editor/task-menu.js'
+import { taskIcons } from '../editor/task-icons.js'
+import { DATE_KINDS } from '../editor/task-date-picker.js'
 import { plain } from './tasks-library.jsx'
 import { TaskDateBadge } from './task-date-badge.jsx'
-import { taskDate, taskDueState } from '../task-dates.js'
+import {
+  setTaskDate,
+  stripTaskDates,
+  taskDates,
+  taskStampText,
+  withTaskDate,
+} from '../task-dates.js'
 import { taskSettings } from '../tasks.js'
 import { currentLanguage, t } from '../i18n.js'
 import {
@@ -69,65 +79,6 @@ import { triggerHaptic } from '../mobile/haptics.js'
 const DONE_PREVIEW_LIMIT = 8
 const cardId = (mark) => `card:${mark}`
 const colId = (title) => `col:${title}`
-
-/** Inline editor for a card's text: Enter saves, Shift+Enter is not a new line, Escape cancels. */
-function CardEditor({ text, onSave, onCancel }) {
-  const [value, setValue] = useState(text)
-  const cancelled = useRef(false)
-  const [busy, setBusy] = useState(false)
-  async function pasteImage(event) {
-    const files = clipboardImageFiles(event.clipboardData)
-    if (!files.length) return
-    event.preventDefault()
-    event.stopPropagation()
-    if (busy) return
-    const field = event.currentTarget
-    const at = field.selectionEnd
-    setBusy(true)
-    try {
-      const invoke = await desktopInvoke()
-      const images = await Promise.all(
-        files.map(async (file) => markdownImage(file.name, await importImage(file, invoke))),
-      )
-      if (!field.isConnected || cancelled.current) return
-      const insert = ' ' + images.join(' ') + ' '
-      const next = value.slice(0, at) + insert + value.slice(at)
-      setValue(next)
-      if (document.activeElement !== field) onSave(next)
-      else
-        requestAnimationFrame(() => field.setSelectionRange(at + insert.length, at + insert.length))
-    } catch {
-      toast.error(t('images.invalid'))
-      if (field.isConnected && document.activeElement !== field) onSave(value)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <textarea
-      className="board-card-input"
-      readOnly={busy}
-      onPaste={pasteImage}
-      autoFocus
-      rows={Math.min(6, Math.max(1, Math.ceil(value.length / 32)))}
-      aria-label={t('board.editLabel')}
-      value={value}
-      onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => setValue(event.target.value.replace(/\n/g, ' '))}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          event.currentTarget.blur()
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          cancelled.current = true
-          onCancel()
-        }
-      }}
-      onBlur={() => !busy && !cancelled.current && onSave(value)}
-    />
-  )
-}
 
 const WikiContext = createContext(null)
 
@@ -204,17 +155,14 @@ function CardContent({ text }) {
 function CardBody({
   card,
   column,
-  editing,
   readOnly,
   expanded,
   onToggleExpand,
   onToggleSubtask,
   onStartEdit,
-  onSaveEdit,
-  onCancelEdit,
   onOpenMenu,
 }) {
-  const text = taskDate(card.text)?.text ?? card.text
+  const text = stripTaskDates(card.text)
   const { clean: textWithoutTags, tags } = extractCardTags(text)
   const label = plain(textWithoutTags)
   const closed = card.children.filter(
@@ -223,32 +171,39 @@ function CardBody({
 
   return (
     <>
-      {editing ? (
-        <CardEditor text={card.text} onSave={onSaveEdit} onCancel={onCancelEdit} />
-      ) : (
-        <div className="board-card-text" data-empty={!label || undefined}>
-          {!readOnly && (
-            <button
-              type="button"
-              className="board-edit-hit"
-              aria-label={t('board.editCard', { text: label || t('board.untitled') })}
-              onKeyDown={(e) => e.stopPropagation()}
-              onClick={onStartEdit}
-            />
-          )}
-          <CardContent text={textWithoutTags} />
-          <TaskDateBadge text={card.text} />
-          {tags.length > 0 && (
-            <span className="board-card-tags">
-              {tags.map((tag) => (
-                <span key={tag} className="board-card-tag">
-                  {tag}
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
-      )}
+      <div className="board-card-text" data-empty={!label || undefined}>
+        {!readOnly && (
+          <button
+            type="button"
+            className="board-edit-hit"
+            aria-label={t('board.editCard', { text: label || t('board.untitled') })}
+            onKeyDown={(e) => e.stopPropagation()}
+            onClick={onStartEdit}
+          />
+        )}
+        <CardContent text={textWithoutTags} />
+        <TaskDateBadge
+          text={card.text}
+          closed={card.status === 'done' || card.status === 'canceled'}
+          onEdit={
+            onOpenMenu && !readOnly
+              ? (kind, element) => {
+                  const box = element.getBoundingClientRect()
+                  onOpenMenu(card, column, box.left, box.bottom + 4, element, kind)
+                }
+              : undefined
+          }
+        />
+        {tags.length > 0 && (
+          <span className="board-card-tags">
+            {tags.map((tag) => (
+              <span key={tag} className="board-card-tag">
+                {tag}
+              </span>
+            ))}
+          </span>
+        )}
+      </div>
       {card.children.length > 0 && (
         <div className="board-card-sub-wrap">
           <button
@@ -300,7 +255,7 @@ function CardBody({
           )}
         </div>
       )}
-      {!editing && onOpenMenu && (
+      {onOpenMenu && (
         <button
           type="button"
           className="board-card-menu"
@@ -331,21 +286,23 @@ function SortableCard({
   current,
   compact,
   readOnly,
-  editing,
   expanded,
   onToggleExpand,
   onToggleSubtask,
   onStartEdit,
-  onSaveEdit,
-  onCancelEdit,
   onOpenMenu,
   insertBefore,
   onSwipeMove,
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: cardId(card.mark),
-    disabled: compact || readOnly || editing,
+    disabled: compact || readOnly,
   })
+  const menuProps = taskMenuProps(
+    readOnly ? undefined : (x, y, element) => onOpenMenu(card, column, x, y, element),
+  )
+  // Outside the compact board a long press starts dragging, so only the right click opens it.
+  const pressProps = compact ? menuProps : { onContextMenu: menuProps.onContextMenu }
   const sortableAttrs = { ...attributes }
   delete sortableAttrs.role
   delete sortableAttrs['aria-disabled']
@@ -364,26 +321,16 @@ function SortableCard({
       data-dragged={isDragging || undefined}
       {...sortableAttrs}
       {...listeners}
-      onContextMenu={(event) => {
-        if (
-          readOnly ||
-          editing ||
-          event.defaultPrevented ||
-          event.target.closest('a,button:not(.board-edit-hit),input')
-        )
-          return
-        event.preventDefault()
-        onOpenMenu(card, column, event.clientX, event.clientY, event.currentTarget)
-      }}
+      {...pressProps}
       onTouchStart={(event) => {
-        if (!compact || readOnly || editing) return
+        if (!compact || readOnly) return
         if (event.touches.length !== 1) return
         const touch = event.touches[0]
         event.currentTarget.dataset.cardX = String(touch.clientX)
         event.currentTarget.dataset.cardY = String(touch.clientY)
       }}
       onTouchEnd={(event) => {
-        if (!compact || readOnly || editing) return
+        if (!compact || readOnly) return
         if (event.changedTouches.length !== 1) return
         const sx = Number(event.currentTarget.dataset.cardX)
         const sy = Number(event.currentTarget.dataset.cardY)
@@ -408,14 +355,11 @@ function SortableCard({
       <CardBody
         card={card}
         column={column}
-        editing={editing}
         readOnly={readOnly}
         expanded={expanded}
         onToggleExpand={onToggleExpand}
         onToggleSubtask={onToggleSubtask}
         onStartEdit={onStartEdit}
-        onSaveEdit={onSaveEdit}
-        onCancelEdit={onCancelEdit}
         onOpenMenu={onOpenMenu}
       />
     </li>
@@ -496,23 +440,74 @@ function joinCardTags(text, tags) {
   return [base, tail].filter(Boolean).join(' ')
 }
 
-function CardDetailModal({ card, readOnly, onSave, onStatusChange, onToggleSubtask, onClose }) {
-  const initial = useMemo(() => extractCardTags(card.text), [card.text])
+/** Edits one card. Nothing reaches the note until "Salvar", so cancelling discards everything. */
+function CardDetailModal({ card, onSave, onClose }) {
+  // The dates have their own buttons, so their codes stay out of the text field.
+  const initial = useMemo(() => {
+    const dates = {}
+    for (const { kind, iso } of taskDates(card.text))
+      if (DATE_KINDS.includes(kind)) dates[kind] ??= iso
+    const text = DATE_KINDS.reduce((value, kind) => withTaskDate(value, kind, null), card.text)
+    return { ...extractCardTags(text), dates }
+  }, [card.text])
+  const dialog = useRef(null)
+  const field = useRef(null)
   const [text, setText] = useState(initial.clean)
   const [tags, setTags] = useState(initial.tags)
+  const [dates, setDates] = useState(initial.dates)
   const [tagInput, setTagInput] = useState('')
+  const [status, setStatus] = useState(card.status)
+  const [children, setChildren] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const statuses = ['todo', 'doing', 'waiting', 'done', 'canceled']
+  const textChanged =
+    text.trim() !== initial.clean ||
+    tags.join(' ') !== initial.tags.join(' ') ||
+    DATE_KINDS.some((kind) => dates[kind] !== initial.dates[kind])
+  const changed =
+    textChanged ||
+    Boolean(tagInput.trim()) ||
+    status !== card.status ||
+    Object.keys(children).length > 0
 
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
+    const element = dialog.current
+    const opener = document.activeElement
+    element.showModal()
+    field.current.focus()
+    field.current.setSelectionRange(field.current.value.length, field.current.value.length)
+    return () => {
+      element.close()
+      if (opener?.isConnected) opener.focus()
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
+
+  async function pasteImage(event) {
+    const files = clipboardImageFiles(event.clipboardData)
+    if (!files.length) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (busy) return
+    const input = event.currentTarget
+    const at = input.selectionEnd
+    setBusy(true)
+    setError('')
+    try {
+      const invoke = await desktopInvoke()
+      const images = await Promise.all(
+        files.map(async (file) => markdownImage(file.name, await importImage(file, invoke))),
+      )
+      if (!input.isConnected) return
+      const insert = ` ${images.join(' ')} `
+      setText((value) => value.slice(0, at) + insert + value.slice(at))
+      requestAnimationFrame(() => input.setSelectionRange(at + insert.length, at + insert.length))
+    } catch {
+      setError(t('images.invalid'))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function addTag(raw) {
     const normalized = normalizeTag(raw)
@@ -531,172 +526,231 @@ function CardDetailModal({ card, readOnly, onSave, onStatusChange, onToggleSubta
 
   function handleSave(event) {
     event?.preventDefault()
-    onSave(joinCardTags(text, tags))
+    if (busy) return
+    if (!text.trim() && !tags.length) return setError(t('board.textRequired'))
+    // A tag typed but not yet added still counts.
+    const pending = normalizeTag(tagInput)
+    const allTags = pending && !tags.includes(pending) ? [...tags, pending] : tags
+    const saved = onSave({
+      text:
+        textChanged || pending
+          ? DATE_KINDS.reduce(
+              (value, kind) => (dates[kind] ? withTaskDate(value, kind, dates[kind]) : value),
+              joinCardTags(text, allTags),
+            )
+          : card.text,
+      status,
+      children,
+    })
+    if (!saved) setError(t('board.cardChanged'))
   }
 
   return createPortal(
-    <div
-      className="board-modal-backdrop"
-      role="presentation"
+    <dialog
+      ref={dialog}
+      className="board-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('board.modalTitle')}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      // A click outside only closes the card while there is nothing to lose.
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget && !changed) onClose()
       }}
     >
-      <div
-        className="board-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('board.modalTitle')}
-      >
-        <header className="board-modal-header">
-          <h3>{t('board.modalTitle')}</h3>
-          <button
-            type="button"
-            className="button quiet board-modal-close"
-            aria-label={t('board.cancel')}
-            onClick={onClose}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </header>
-        <form className="board-modal-body" onSubmit={handleSave}>
-          <label className="board-modal-field">
-            <span>{t('board.modalText')}</span>
-            <textarea
-              className="board-modal-textarea"
-              autoFocus
-              rows={3}
-              disabled={readOnly}
-              value={text}
-              onChange={(event) => setText(event.target.value.replace(/\n/g, ' '))}
+      <header className="board-modal-header">
+        <h3>{t('board.modalTitle')}</h3>
+        <button
+          type="button"
+          className="button quiet board-modal-close"
+          aria-label={t('board.cancel')}
+          onClick={onClose}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </header>
+      <form className="board-modal-body" onSubmit={handleSave}>
+        <label className="board-modal-field">
+          <span>{t('board.modalText')}</span>
+          <textarea
+            className="board-modal-textarea"
+            ref={field}
+            rows={3}
+            readOnly={busy}
+            onPaste={pasteImage}
+            value={text}
+            onChange={(event) => setText(event.target.value.replace(/\n/g, ' '))}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleSave(event)
+            }}
+          />
+        </label>
+
+        <div className="board-modal-section">
+          <span className="board-modal-label">
+            <Tag size={13} aria-hidden="true" />
+            {t('board.modalTags')}
+          </span>
+          {tags.length > 0 && (
+            <div className="board-modal-tags">
+              {tags.map((tag) => (
+                <span key={tag} className="board-card-tag board-card-tag-editable">
+                  {tag}
+                  <button
+                    type="button"
+                    aria-label={t('board.removeTag', { tag })}
+                    onClick={() => removeTag(tag)}
+                  >
+                    <X size={11} aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="board-modal-tag-row">
+            <input
+              type="text"
+              className="board-modal-tag-input"
+              value={tagInput}
+              placeholder={t('board.modalTagPlaceholder')}
+              onChange={(event) => setTagInput(event.target.value)}
               onKeyDown={(event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                if (event.key === 'Enter') {
                   event.preventDefault()
-                  handleSave()
+                  addTag(tagInput)
                 }
               }}
             />
-          </label>
-
-          <div className="board-modal-section">
-            <span className="board-modal-label">
-              <Tag size={13} aria-hidden="true" />
-              {t('board.modalTags')}
-            </span>
-            {tags.length > 0 && (
-              <div className="board-modal-tags">
-                {tags.map((tag) => (
-                  <span key={tag} className="board-card-tag board-card-tag-editable">
-                    {tag}
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        aria-label={`${t('board.cancel')} ${tag}`}
-                        onClick={() => removeTag(tag)}
-                      >
-                        <X size={11} aria-hidden="true" />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-            )}
-            {!readOnly && (
-              <>
-                <div className="board-modal-tag-row">
-                  <input
-                    type="text"
-                    className="board-modal-tag-input"
-                    value={tagInput}
-                    placeholder={t('board.modalTagPlaceholder')}
-                    onChange={(event) => setTagInput(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        addTag(tagInput)
-                      }
-                    }}
-                  />
-                  <button type="button" className="button quiet" onClick={() => addTag(tagInput)}>
-                    {t('board.modalAddTag')}
-                  </button>
-                </div>
-                <div className="board-modal-suggestions">
-                  {SUGGESTED_TAGS.filter(
-                    (item) => !tags.some((existing) => existing.toLowerCase() === item.toLowerCase()),
-                  ).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      className="board-tag-suggestion"
-                      onClick={() => addTag(item)}
-                    >
-                      + {item}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          {!readOnly && (
-            <div className="board-modal-section">
-              <span className="board-modal-label">{t('board.modalStatus')}</span>
-              <div className="board-modal-statuses">
-                {statuses.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    className="board-filter-chip"
-                    aria-pressed={card.status === status}
-                    onClick={() => onStatusChange(status)}
-                  >
-                    {t(`task.status.${status}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {card.children.length > 0 && (
-            <div className="board-modal-section">
-              <span className="board-modal-label">{t('board.modalSubtasks')}</span>
-              <ul className="board-subtasks">
-                {card.children.map((child) => {
-                  const isDone = child.status === 'done' || child.status === 'canceled'
-                  return (
-                    <li key={child.mark} className="board-subtask" data-done={isDone || undefined}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={isDone}
-                          disabled={readOnly}
-                          onChange={(event) =>
-                            onToggleSubtask?.(child.mark, event.target.checked ? 'done' : 'todo')
-                          }
-                        />
-                        <span>{plain(child.text)}</span>
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )}
-
-          <footer className="board-modal-footer">
-            <button type="button" className="button quiet" onClick={onClose}>
-              {t('board.cancel')}
+            <button type="button" className="button quiet" onClick={() => addTag(tagInput)}>
+              {t('board.modalAddTag')}
             </button>
-            {!readOnly && (
-              <button type="submit" className="button primary">
-                {t('board.save')}
+          </div>
+          <div className="board-modal-suggestions">
+            {SUGGESTED_TAGS.filter(
+              (item) => !tags.some((existing) => existing.toLowerCase() === item.toLowerCase()),
+            ).map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="board-tag-suggestion"
+                onClick={() => addTag(item)}
+              >
+                + {item}
               </button>
-            )}
-          </footer>
-        </form>
-      </div>
-    </div>,
+            ))}
+          </div>
+        </div>
+
+        <div className="board-modal-section">
+          <span className="board-modal-label">
+            <CalendarDays size={13} aria-hidden="true" />
+            {t('task.dates')}
+          </span>
+          <div className="board-modal-dates">
+            {DATE_KINDS.map((kind) => {
+              const iso = dates[kind]
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className="board-date-button"
+                  aria-haspopup="dialog"
+                  data-date-kind={kind}
+                  data-set={iso ? '' : undefined}
+                  title={t(`task.dateHint.${kind}`)}
+                  onClick={(event) => {
+                    const opener = event.currentTarget
+                    const box = opener.getBoundingClientRect()
+                    openTaskMenu({
+                      x: box.left,
+                      y: box.bottom + 4,
+                      dateKind: kind,
+                      dates: {
+                        text: iso ? withTaskDate('', kind, iso) : '',
+                        onChange: (_, value) =>
+                          setDates((previous) => ({ ...previous, [kind]: value ?? undefined })),
+                      },
+                      restoreFocus: () => opener.focus(),
+                    })
+                  }}
+                >
+                  <span
+                    className="task-menu-icon"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: taskIcons[kind] }}
+                  />
+                  <span>
+                    <small>{t(`task.dateKind.${kind}`)}</small>
+                    {iso ? taskStampText({ kind, iso, closed: true }) : t('task.dateSet')}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="board-modal-section">
+          <span className="board-modal-label">{t('board.modalStatus')}</span>
+          <div className="board-modal-statuses">
+            {statuses.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="board-filter-chip"
+                aria-pressed={status === item}
+                onClick={() => setStatus(item)}
+              >
+                {t(`task.status.${item}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {card.children.length > 0 && (
+          <div className="board-modal-section">
+            <span className="board-modal-label">{t('board.modalSubtasks')}</span>
+            <ul className="board-subtasks">
+              {card.children.map((child) => {
+                const current = children[child.mark] ?? child.status
+                const isDone = current === 'done' || current === 'canceled'
+                return (
+                  <li key={child.mark} className="board-subtask" data-done={isDone || undefined}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={isDone}
+                        onChange={(event) => {
+                          const next = event.target.checked ? 'done' : 'todo'
+                          setChildren((previous) => ({ ...previous, [child.mark]: next }))
+                        }}
+                      />
+                      <span>{plain(child.text)}</span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+
+        {error && (
+          <p className="board-modal-error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer className="board-modal-footer">
+          <button type="button" className="button quiet" onClick={onClose}>
+            {t('board.cancel')}
+          </button>
+          <button type="submit" className="button primary">
+            {t('board.saveCard')}
+          </button>
+        </footer>
+      </form>
+    </dialog>,
     document.body,
   )
 }
@@ -743,22 +797,12 @@ export function TaskBoard({
   const isVirtual = rawColumns.every((column) => column.virtual)
 
   const columns = useMemo(() => {
-    const q = query.trim().toLowerCase()
     return rawColumns
       .filter((col) => !(hideDone && col.status === 'done'))
       .map((col) => {
-        const filtered = col.cards.filter((card) => {
-          if (hideDone && (card.status === 'done' || card.status === 'canceled')) return false
-          if (onlyDue) {
-            const due = taskDueState(card.text)
-            if (due !== 'today' && due !== 'overdue') return false
-          }
-          if (q) {
-            const hay = [card.text, ...card.children.map((c) => c.text)].join(' ').toLowerCase()
-            if (!hay.includes(q)) return false
-          }
-          return true
-        })
+        const filtered = col.cards.filter((card) =>
+          matchesTaskFilter(card, { query, onlyDue, hideDone }),
+        )
         return { ...col, cards: filtered }
       })
   }, [rawColumns, query, onlyDue, hideDone])
@@ -844,10 +888,15 @@ export function TaskBoard({
   }
 
   function changeStatus(card, status) {
-    const result = applyTaskStatusChange(bodyRef.current, card.mark, status, {
-      moveCompleted: taskSettings.moveCompleted,
-      language,
-    })
+    applyStatusResult(
+      applyTaskStatusChange(bodyRef.current, card.mark, status, {
+        moveCompleted: taskSettings.moveCompleted,
+        language,
+      }),
+    )
+  }
+
+  function applyStatusResult(result) {
     if (result.body === bodyRef.current) return
     const original = bodyRef.current
     apply(result.body)
@@ -873,10 +922,15 @@ export function TaskBoard({
     apply(setCardStatus(bodyRef.current, mark, status))
   }
 
-  function saveText(card, text) {
+  function saveEdit(changes) {
+    const result = saveCard(bodyRef.current, editing, changes, {
+      moveCompleted: taskSettings.moveCompleted,
+      language,
+    })
+    if (!result) return false
+    applyStatusResult(result)
     setEditing(null)
-    if (text.trim() && text.trim() !== card.text.trim())
-      apply(setCardText(bodyRef.current, card.mark, text))
+    return true
   }
 
   function submitNewColumn(event) {
@@ -894,15 +948,24 @@ export function TaskBoard({
     if (clean && clean !== oldTitle) apply(renameBoardColumn(bodyRef.current, oldTitle, clean))
   }
 
-  function openMenu(card, column, x, y, opener) {
+  function openMenu(card, column, x, y, opener, dateKind) {
     openTaskMenu({
       x,
       y,
+      dateKind,
+      dates: readOnly
+        ? undefined
+        : {
+            text: card.text,
+            onChange: (kind, iso) => apply(setTaskDate(bodyRef.current, card.mark, kind, iso)),
+          },
       current: card.status,
       restoreFocus: () => opener?.focus(),
       onSelect: (status) => changeStatus(card, status),
       extra: [
-        ...(readOnly ? [] : [{ label: t('board.edit'), onSelect: () => setEditing(card.mark) }]),
+        ...(readOnly
+          ? []
+          : [{ icon: 'edit', label: t('board.edit'), onSelect: () => setEditing(card) }]),
         ...rawColumns
           .filter((item) => item.title !== column.title)
           .map((item) => ({
@@ -1354,7 +1417,6 @@ export function TaskBoard({
                                     current={current}
                                     compact={compact}
                                     readOnly={readOnly}
-                                    editing={false}
                                     expanded={expandedCards.has(card.mark)}
                                     onToggleExpand={() =>
                                       setExpandedCards((prev) => {
@@ -1365,9 +1427,7 @@ export function TaskBoard({
                                       })
                                     }
                                     onToggleSubtask={toggleSubtask}
-                                    onStartEdit={() => setEditing(card.mark)}
-                                    onSaveEdit={(text) => saveText(card, text)}
-                                    onCancelEdit={() => setEditing(null)}
+                                    onStartEdit={() => setEditing(card)}
                                     onOpenMenu={openMenu}
                                     onSwipeMove={(mark, targetCol, nextIndex) => {
                                       moveCard(mark, targetCol, null)
@@ -1451,7 +1511,6 @@ export function TaskBoard({
                   <CardBody
                     card={activeCard.card}
                     column={activeCard.column}
-                    editing={false}
                     readOnly
                     expanded={expandedCards.has(activeCard.card.mark)}
                   />
@@ -1469,33 +1528,9 @@ export function TaskBoard({
           )}
         </WikiContext.Provider>
       </DndContext>
-      {editing !== null &&
-        (() => {
-          const editingCard = rawColumns
-            .flatMap((col) => col.cards)
-            .find((item) => item.mark === editing)
-          if (!editingCard) return null
-          return (
-            <CardDetailModal
-              card={editingCard}
-              readOnly={readOnly}
-              onSave={(nextText) => {
-                const trimmed = nextText.trim()
-                if (trimmed && trimmed !== editingCard.text) {
-                  apply((source) => setCardText(source, editingCard.mark, trimmed))
-                }
-                setEditing(null)
-              }}
-              onStatusChange={(nextStatus) => {
-                apply((source) => setCardStatus(source, editingCard.mark, nextStatus, taskSettings))
-              }}
-              onToggleSubtask={(mark, nextStatus) => {
-                apply((source) => setCardStatus(source, mark, nextStatus, taskSettings))
-              }}
-              onClose={() => setEditing(null)}
-            />
-          )
-        })()}
+      {editing && (
+        <CardDetailModal card={editing} onSave={saveEdit} onClose={() => setEditing(null)} />
+      )}
     </section>
   )
 }

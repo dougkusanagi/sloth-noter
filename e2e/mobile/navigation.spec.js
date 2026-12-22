@@ -183,6 +183,22 @@ test('#5 browser back closes action sheets and returns focus', async ({ page }) 
   await expect(trigger).toBeFocused()
 })
 
+test('moving to a space without an account preserves the personal note', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.SlothShare = { finishActivity() {} }
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).press('Enter')
+  await page.getByRole('button', { name: 'Mover para um espaço' }).tap()
+  const move = page.getByRole('dialog', { name: 'Mover para um espaço' })
+  await expect(move.getByRole('alert')).toContainText('Entre na sua conta')
+  await page.evaluate(() => window.__slothMobileBack())
+  await expect(move).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Mover para um espaço' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-note-id="meeting"]')).toContainText('Reunião')
+})
+
 test('trash provides undo and pinning remains after reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Ações de Reunião', exact: true }).press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Fixar nota', exact: true }).tap()
@@ -376,9 +392,8 @@ test('mobile layouts and changelog remain usable with long content in both theme
     await expect(changelog).toContainText('arrastar sobre tarefas e links')
     const selectionComparison = changelog.getByRole('img', { name: /^Mesmo arraste/ })
     await selectionComparison.scrollIntoViewIfNeeded()
-    await expect
-      .poll(() => selectionComparison.evaluate((image) => image.naturalWidth))
-      .toBeGreaterThan(0)
+    await expect(selectionComparison).toHaveAttribute('src', '/changelog/selecao-texto-tarefas.png')
+    await selectionComparison.evaluate((image) => image.decode())
     if (process.env.SLOTH_SELECTION_CAPTURE)
       await page.screenshot({ path: testInfo.outputPath(`selection-news-390-${theme}.png`) })
     await changelog.getByRole('link', { name: '← Todas as versões' }).tap()

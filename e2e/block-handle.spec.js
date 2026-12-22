@@ -41,7 +41,7 @@ test('the block menu deletes a block and copies another', async ({ page, context
 
 test('adding below opens the block menu on a new line', async ({ page }) => {
   await fill(page, '# Nota\n\nUm\n\nDois')
-  await (await openMenu(page, 'Um')).getByRole('menuitem', { name: 'Adicionar abaixo' }).click()
+  await (await openMenu(page, /^Um$/)).getByRole('menuitem', { name: 'Adicionar abaixo' }).click()
   await expect(page.locator('.block-menu')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.keyboard.type('Novo')

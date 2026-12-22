@@ -1,37 +1,73 @@
-import test from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyNoteSummaryLine, runLocalAiTransform } from './local-ai-session.js'
+import {
+  runLocalAiTransform as run,
+  summaryTarget,
+  tableRows,
+  localUrl,
+  listAt,
+} from './local-ai-session.js'
+import { noteCover } from './note-cover.js'
 
-test('resumo básico offline gera uma única linha e ignora cercas de código e divisores', async () => {
-  const sshNote = [
-    '### VPS',
-    '---',
-    '````sh',
-    '```sh',
-    'ssh deploy@191.252.219.14',
-    '# vps de produção',
-    '# **Muito cuidado com os sistemas e dados aqui.**',
-    '```',
-    '````',
-    '```sh',
-    'ssh root@191.252.219.14',
-    '# vps de produção',
-    '```',
-  ].join('\n')
-
-  const result = await runLocalAiTransform('summarize', sshNote)
-  assert.equal(result.source, 'offline-fallback')
-  assert.doesNotMatch(result.text, /\n/)
-  assert.doesNotMatch(result.text, /```|````|---|\*\*Resumo:\*\*/)
-  assert.match(result.text, /VPS/)
-  assert.match(result.text, /ssh deploy@191\.252\.219\.14/)
+test('summary only replaces the unchanged generated description, including notes with covers', () => {
+  for (const body of [
+    '# A\nTexto\nMais',
+    '---\na: 1\n---\n# A\n\nTexto',
+    '# A\n\n![Foto](capa.png "sloth:cover")\n\nTexto',
+  ]) {
+    const { from, to, suffix, source } = summaryTarget(body)
+    assert.match(source, /^Texto/)
+    assert.equal(from, to)
+    const result = body.slice(0, from) + 'Resumo' + suffix + body.slice(to)
+    assert.ok(result.includes('Texto'))
+    if (body.includes('cover')) assert.ok(noteCover(result))
+    const next = summaryTarget(result, 'Resumo')
+    assert.equal(result.slice(next.from, next.to), 'Resumo')
+    const edited = summaryTarget(result, 'Outra frase')
+    assert.equal(edited.from, edited.to)
+  }
+  assert.equal(summaryTarget('# Nota\n'), null)
 })
-
-test('applyNoteSummaryLine salva o resumo em uma linha na segunda linha do documento', () => {
-  const doc = '# SSH\n\n### VPS\nssh deploy@191.252.219.14'
-  const next = applyNoteSummaryLine(doc, 'Acesso SSH da VPS de produção e servidor local.')
+test('table preserves negative numbers, internal empty cells, time and URLs', async () => {
+  const { text } = await run('to-table', '-15\nA||C\nHora: 12:30\nhttps://example.org', {
+    offline: true,
+  })
+  assert.deepEqual(tableRows(text).slice(1), [
+    ['-15', '', ''],
+    ['A', '', 'C'],
+    ['Hora', '12:30', ''],
+    ['https://example.org', '', ''],
+  ])
+  assert.throws(() => tableRows('apenas texto'))
+  assert.throws(() => tableRows('| A | B |\n|---|---|\n| x |\n'))
+})
+test('reorder moves whole list items and never touches surrounding Markdown', async () => {
+  const list = '- [ ] Casa\n  - Filho\n    continuação\n- [x] Feira #urgente'
+  const body = '# A\n\n' + list + '\n\nDepois'
+  const { position: p } = listAt(body, body.indexOf('Filho'))
+  assert.equal(body.slice(p.start.offset, p.end.offset), list)
   assert.equal(
-    next,
-    '# SSH\nAcesso SSH da VPS de produção e servidor local.\n### VPS\nssh deploy@191.252.219.14',
+    (await run('reorder-list', list, { offline: true })).text,
+    '- [x] Feira #urgente\n- [ ] Casa\n  - Filho\n    continuação',
   )
+  assert.equal(
+    (await run('reorder-list', '1. B\n2. A', { offline: true, criterion: 'alphabetical' })).text,
+    '1. A\n2. B',
+  )
+  assert.equal(
+    (await run('reorder-list', '- B\n- A 📅 2026-01-01', { offline: true, criterion: 'deadline' }))
+      .text,
+    '- A 📅 2026-01-01\n- B',
+  )
+  assert.equal(listAt(body, 0), undefined)
+})
+test('only loopback endpoints can receive notes', () => {
+  for (const value of [
+    'https://example.org',
+    'https://localhost.example.com',
+    'file:///tmp/a',
+    'http://user@localhost',
+  ])
+    assert.throws(() => localUrl(value))
+  assert.equal(localUrl('http://127.0.0.1:11434/v1/chat/completions').port, '11434')
 })

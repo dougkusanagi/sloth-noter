@@ -9,10 +9,14 @@ Um bloco de notas com Markdown para escrever, organizar ideias e fechar a janela
 ## Escreva do seu jeito
 
 - **Novas páginas:** a segunda linha oferece uma descrição opcional. Pressione Enter para ignorá-lo e começar o conteúdo pela linha com a dica de blocos e o botão +.
-- **Quatro modos para a mesma nota:** Padrão, com Markdown formatado enquanto você escreve; Código, com o texto original; Leitura; e Quadro, que organiza as tarefas da nota em colunas por status e raias por seção.
+- **Quatro modos para a mesma nota:** Padrão, com Markdown formatado enquanto você escreve; Código, com o texto original; Leitura; e Quadro (Kanban), com capa, colunas por status, raias por seção e modal estilo Trello ao clicar em um cartão para editar texto, subtarefas, status e etiquetas (`#prioridade`, `#segurança`, etc.).
+- **Mesa de trabalho:** acesse pelo menu principal para alternar entre Espaços, Blocos, Ideias, Estudo e Linha do tempo.
+- **Biblioteca e organização:** seleção múltipla de notas com `Ctrl`/`Cmd` ou `Shift` para mover para a lixeira ou arrastar em lote para pastas; clique único abre em pré-visualização mantendo a posição na lista; menu de contexto com **Mostrar nos arquivos**; lixeira imediata com notificação **Desfazer**; botão rápido para limpar a busca.
+- **Abas na nota e cores em CSS:** use **[+] → Layout → Abas** ou digite `/` e busque `aba`. Clique nos títulos para alternar entre painéis. Em **Editar abas**, altere os nomes e os textos no Markdown e clique fora do bloco para voltar à prévia. As cores em blocos CSS (`#hex`, `rgb`/`rgba`, `hsl`/`hsla`) mostram preview clicável com seletor e conversão.
+- **IA pausada no desktop e no Android.** As ações e os ajustes estão indisponíveis. As preferências foram preservadas. Consulte o [plano de retomada](docs/plans/ia-local-desktop.md).
 - **Notas conectadas:** abas, links `[[Nota]]`, referências a títulos e lista de notas que apontam para o documento atual.
 - **Busca onde precisar:** encontre notas pelo nome, pesquise no conteúdo de todas elas com trechos destacados ou busque e substitua dentro de uma nota.
-- **Listas e tarefas:** sublistas, caixa de seleção durante a edição da tarefa, reordenação pelo teclado com dica na tarefa ativa, cinco status de tarefa (`[ ]`, `[/]`, `[>]`, `[x]`, `[-]`), arquivamento de concluídas na própria nota (`## Arquivo`), busca por data de conclusão na biblioteca, visão de tarefas na biblioteca e controles para concluir as tarefas de uma seção.
+- **Listas e tarefas:** sublistas, caixa de seleção durante a edição da tarefa, reordenação pelo teclado com dica na tarefa ativa, prazo e outras datas pelo clique direito (ou toque longo) na tarefa, cinco status de tarefa (`[ ]`, `[/]`, `[>]`, `[x]`, `[-]`), arquivamento de concluídas na própria nota (`## Arquivo`), busca por data de conclusão na biblioteca, visão de tarefas na biblioteca e controles para concluir as tarefas de uma seção.
 - **Pares automáticos:** parênteses, colchetes, chaves, aspas e crases são completados durante a digitação. Selecione texto para envolvê-lo, digite o fechamento para sair do par ou use Backspace para apagar um par automático vazio. Três crases no início da linha criam um bloco de código. A composição de acentos permanece disponível.
 - **Markdown além do básico:** digite `/` numa linha vazia para buscar blocos; copie ou recolha blocos de código e escolha entre quebrar linhas e rolar horizontalmente. A configuração global de quebra fica em Configurações → Editor.
 - **Listas em tabelas:** em uma lista simples com dois ou mais itens, pressione Ctrl+/ e escolha **Converter lista em tabela**. O código em linha no fim de cada item vira a situação. Para converter só parte da lista, selecione duas ou mais linhas e clique no ícone de tabela do menu flutuante. Pelo menos um item da conversão precisa ter situação.
@@ -35,11 +39,13 @@ O aplicativo desktop usa **Tauri 2**. O fluxo de release prepara instaladores pa
 
 No Linux, se a interface for interrompida, uma janela do sistema permite **Reabrir notas** ou **Fechar aplicativo**. Se a janela parar de responder, use o botão de fechar da barra do sistema ou **Alt + F4** para abrir essas opções. Ao escolher reabrir ou fechar, você pode perder alterações que ainda estavam sendo salvas.
 
-1. Abra o app e explore a nota **Welcome**, com exemplos editáveis dos recursos de Markdown.
+1. Abra o app e explore a página **Comece aqui** (com vídeo tutorial legendado offline) e a nota **Welcome**, com exemplos editáveis dos recursos de Markdown.
 2. Crie uma nota. A primeira linha com `# Título` também dá nome ao arquivo.
 3. Para trabalhar com arquivos `.md` em uma pasta sua, abra **Configurações → Dados** e escolha a pasta de notas.
 
 No desktop, você também pode associar `.md`, `.markdown` e `.txt` ao Sloth Note e abri-los pelo sistema. Arquivos abertos pelo sistema ou soltados na janela são editados no próprio local, mesmo fora da pasta de notas. Para que os arquivos de uma pasta sejam notas do app, escolha-a em **Configurações → Dados**. Solte um arquivo sobre o texto e o app pergunta se você quer editar o original ou importar uma cópia.
+
+[Compare os protótipos de documentação](docs/documentacao.html) abrindo o HTML localmente.
 
 Abra **Docs** na biblioteca para ler a documentação e os exemplos. Você pode recolher a pasta. A opção **Documentação** no menu abre a página Bem-vindo.
 
@@ -97,7 +103,7 @@ O APK procura novas versões ao abrir e a cada 30 minutos em uso. Quando há uma
 
 O botão **Menu**, no canto inferior direito, abre o menu lateral nas telas do app. No cabeçalho da nota, o lápis inicia a edição e o check encerra a edição.
 
-Com o SDK Android, NDK e Rust configurados conforme os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/), execute `bun run android:build` para gerar um APK de depuração ARM64 instalável (Android 7 ou superior). O APK fica em `src-tauri/gen/android/app/build/outputs/apk/`, com o nome `sloth-note-<versão>-android-arm64-debug.apk`.
+Com o SDK Android, NDK e Rust configurados conforme os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/), execute `bun run android:build` para gerar o APK de release ARM64 (Android 7 ou superior), assinado pela chave do projeto e copiado também para `~/Downloads`. O APK fica em `src-tauri/gen/android/app/build/outputs/apk/`, com o nome `sloth-note-<versão>-android-arm64.apk`. Com `--debug`, a build usa a chave de depuração da máquina. A chave do projeto fica fora do repositório: veja [Assinatura do APK Android](docs/android-assinatura.md). Para publicação híbrida (desktop + Android), use `bun run release:local`.
 
 No Windows, use JDK 21 para o Gradle 8 (por exemplo, `winget install Microsoft.OpenJDK.21`). O comando detecta o SDK no local padrão e o JDK 21 da Microsoft, e usa uma cópia da biblioteca compilada quando o Windows não permite links simbólicos.
 
@@ -120,6 +126,8 @@ A paleta de comandos (`Ctrl+Shift+P`, ou `⌘+Shift+P` no Mac) permite alternar 
 
 ## Sincronização (em testes)
 
+No desktop e no Android, abra **Ações da nota → Mover para um espaço** e escolha um espaço em que você é Dono ou Editor. O app envia o texto e as imagens antes de colocar a nota pessoal na lixeira. No desktop, abra o espaço na seção **Espaços compartilhados** da barra lateral para ler as notas. Os membros também podem abrir as notas em **Espaços → Gerenciar → Mostrar notas**. Quem pode editar escreve direto na nota compartilhada, e o app salva sozinho após uma pausa; se a nota mudou em outro aparelho, ele para de salvar e oferece copiar seu texto ou abrir a versão atual. O cadeado identifica notas somente para leitura. O dono pode abrir **Permissões** na nota e limitar a edição de cada editor. Leitores do espaço continuam sem permissão de escrita. No desktop, use as abas para alternar entre notas e escolha Padrão, Código ou Leitura (só leitura). No Android, abra o espaço também pela lista de notas e use Voltar para retornar à pasta. A pasta Docs fica fixa na biblioteca, com um livro e um alfinete. Os espaços têm um ícone de pessoas e as notas compartilhadas têm uma seta. Se o dispositivo ainda não tiver as chaves do espaço, confirme a senha da conta em **Espaços → Ativar espaços**. A pasta aberta recarrega automaticamente. Se a pasta falhar, use **Tentar novamente** na barra lateral. No desktop, **Espaços** fica em Configurações. No Android, fica em **Configurações → Conta e sincronização**.
+
 No app desktop e no Android, **Configurações › Conta e sincronização** pede só uma conta: nome, e-mail,
 senha e o código de convite, no primeiro aparelho; nos outros, basta **Entrar** com e-mail e senha
 ([ADR 0024](docs/adr/0024-contas-com-email-e-senha.md)). O endereço do servidor já vem no app e
@@ -132,6 +140,12 @@ só ela permite criar uma senha nova (**Entrar › Esqueci a senha**) sem perder
 A sessão fica no cofre de senhas do sistema; a versão web não sincroniza.
 
 **Conta única:** a conta de sincronização é o perfil. Basta criar a conta ou entrar em **Configurações › Conta e sincronização** ([ADR 0031](docs/adr/0031-conta-unica-sem-perfis.md)).
+
+**Sincronização compartilhada.** A nota aberta é consultada ao sincronizar, quando está visível e sem edição em andamento. Use **Atualizar nota** para consultar antes. Em caso de conflito, copie o rascunho antes de cancelar. O texto ainda não enviado fica guardado no aparelho e segue sozinho quando a conexão volta; o selo **Não enviada** marca essas notas. Sair da conta o apaga ([ADR 0063](docs/adr/0063-rascunhos-compartilhados-no-aparelho.md)). A edição preserva anexos existentes e não envia novos arquivos locais. Aplique a migração 0009 antes de atualizar o Worker para as permissões por nota, e a 0010 para manter os espaços ao redefinir a senha ([ADR 0064](docs/adr/0064-copia-de-recuperacao-da-chave-privada.md)).
+
+**Dispositivos.** Cada novo pareamento de conta por QR cria uma sessão independente. Aparelhos que usavam a mesma sessão precisam entrar novamente para aparecer separados. A lista depende da migração 0008 e do servidor com a rota de sessões.
+
+**Telemetria beta.** No gráfico do painel de administração, escolha Requisições, Erros ou Latência e selecione um minuto para consultar o valor. A janela mostra até 15 minutos da instância atual, com o último minuto ainda em andamento. O painel de administração agrega contas com solicitações autenticadas nos últimos 15 minutos (até 500 por instância), consultas de notas, gravações compartilhadas, conflitos, recusas de acesso, erros HTTP e respostas de pelo menos um segundo. Os contadores ficam em memória por instância do Worker. Eles reiniciam com ela e não representam totais globais. Nenhum conteúdo de nota é enviado à telemetria.
 
 **Administração:** `node server/admin.js` (sem painel web; usa o login do `wrangler`):
 `convite` cria um código e já o grava no servidor (cada código cria uma conta), `convites` e
@@ -198,12 +212,11 @@ A pasta `site/` tem a página de apresentação e venda da sincronização. O wo
 - [Arquitetura](docs/architecture.md)
 - [Recursos, comportamento e atalhos](docs/RECURSOS.md)
 - [Desenvolvimento, testes e releases](docs/DESENVOLVIMENTO.md)
+- [Assinatura do APK Android](docs/android-assinatura.md)
 - [Prioridades e próxima etapa](docs/plans/prioridades.md)
 - [Roteiro do projeto](docs/ROADMAP.md)
 
-Novidades no desktop abre uma nota Markdown pelo menu principal ou por Configurações → Novidades.
-A nota usa os modos normais de leitura, edição e código. Abrir novamente reutiliza a cópia se ela
-continuar igual ao changelog da versão instalada; uma cópia editada não é sobrescrita.
+Novidades no desktop abre uma aba dedicada pelo menu principal ou por Configurações → Novidades, lendo diretamente `CHANGELOG.md` e `changelog/X.Y.Z.md`.
 
 O empacotamento MSIX para a Microsoft Store está descrito em [Desenvolvimento](docs/DESENVOLVIMENTO.md). Consulte também a [política de privacidade](docs/PRIVACIDADE.md).
 
