@@ -313,7 +313,7 @@ class TaskDateWidget extends WidgetType {
   }
   eq(other) {
     return (
-      this.stamp.iso === other.stamp.iso &&
+      this.stamp.value === other.stamp.value &&
       this.stamp.kind === other.stamp.kind &&
       this.stamp.closed === other.stamp.closed
     )
@@ -340,8 +340,8 @@ class TaskDateWidget extends WidgetType {
     }
     badge.dataset.kind = this.stamp.kind
     if (this.stamp.kind === 'due' && !this.stamp.closed)
-      badge.dataset.state = taskDueState(this.stamp.iso)
-    badge.dateTime = this.stamp.iso
+      badge.dataset.state = taskDueState(this.stamp.value)
+    badge.dateTime = this.stamp.value
     badge.title = taskDateLabel(this.stamp)
     badge.setAttribute('aria-label', badge.title)
     badge.textContent = taskStampText(this.stamp)

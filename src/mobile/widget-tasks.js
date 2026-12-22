@@ -79,6 +79,7 @@ export function parsePendingWidgetToggles(raw) {
       line,
       text,
       targetStatus,
+      ...(item.exact === true && { exact: true }),
     })
   }
   return result
@@ -108,7 +109,7 @@ export function applyWidgetToggles(document, rawToggles, options = taskSettings)
         (task) => task.line === toggle.line && (!toggle.text || task.text === toggle.text),
       ) ??
       (toggle.text ? tasks.find((task) => task.text === toggle.text) : null) ??
-      tasks.find((task) => task.line === toggle.line)
+      (toggle.exact ? null : tasks.find((task) => task.line === toggle.line))
 
     if (!match) {
       ackIds.push(toggle.id)

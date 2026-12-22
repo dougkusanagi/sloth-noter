@@ -1,6 +1,5 @@
 const RECURRENCE_RE =
   /🔁\s*(?:(di[aá]ria|daily|semanal|weekly|mensal|monthly|anual|yearly)|(?:a cada|every|tod[oa])\s+(?:(\d+)\s+)?(dias?|days?|semanas?|weeks?|m[eê]s(?:es)?|months?|anos?|years?)(?!\p{L}))/iu
-const REMINDER_RE = /⏰\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/
 // Dates that move together with the task: due, scheduled, start and reminder.
 const MOVING_DATE_RE = /([📅⏳🛫⏰]\s*)(\d{4}-\d{2}-\d{2})/gu
 const LIST_ITEM_RE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)[^\]](?=\])/
@@ -31,14 +30,6 @@ export function parseTaskRecurrence(line) {
           ? 'year'
           : 'month'
   return { interval, unit }
-}
-
-/** Parses an inline local reminder (`⏰ YYYY-MM-DD HH:MM`). */
-export function parseTaskReminder(line) {
-  const match = REMINDER_RE.exec(String(line ?? ''))
-  if (!match) return null
-  const [, date, time] = match
-  return { date, time, iso: `${date}T${time}:00` }
 }
 
 const utc = (iso) => Date.parse(`${iso}T00:00:00Z`)
@@ -158,24 +149,4 @@ export function extractCompletionHistory(body) {
     })
   })
   return entries.sort((a, b) => b.date.localeCompare(a.date))
-}
-
-/** Finds open tasks whose local reminder (`⏰`) is due at or before `nowIso`. */
-export function dueReminders(notes, nowIso) {
-  const due = []
-  for (const note of notes ?? []) {
-    const lines = String(note?.body ?? '').split('\n')
-    lines.forEach((line, index) => {
-      if (!/^\s*(?:[-*+]|\d+[.)])\s+\[ \]/.test(line)) return
-      const reminder = parseTaskReminder(line)
-      if (!reminder || reminder.iso > nowIso) return
-      due.push({
-        noteId: note.id,
-        line: index + 1,
-        reminder,
-        text: line.replace(/^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s*/, '').trim(),
-      })
-    })
-  }
-  return due
 }

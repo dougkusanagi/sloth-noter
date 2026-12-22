@@ -17,4 +17,8 @@
     <string name="widget_pinned_tasks_description">Exibe e permite marcar tarefas de uma nota fixada sem abrir o app.</string>
     <string name="widget_pinned_tasks_empty_no_pinned">Fixe uma nota com tarefas no Sloth Note.</string>
     <string name="widget_pinned_tasks_empty_no_tasks">Nenhuma tarefa na nota fixada.</string>
+    <string name="reminder_channel">Lembretes de tarefas</string>
+    <string name="reminder_hidden">Lembrete de tarefa</string>
+    <string name="reminder_done">Concluir</string>
+    <string name="reminder_snooze">Adiar 10 min</string>
 </resources>

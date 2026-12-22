@@ -1,6 +1,6 @@
 import { frontmatterEnd } from './frontmatter.js'
 import { t } from './i18n.js'
-import { taskDate } from './task-dates.js'
+import { stripTaskDates } from './task-dates.js'
 
 const LEADING = [
   /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX-]\]\s*)?/, // list and task markers
@@ -60,7 +60,7 @@ export function notePreview(body, limit = 96) {
       .replace(/[*_~`]+/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-    const text = taskDate(clean)?.text ?? clean
+    const text = stripTaskDates(clean)
     if (/[\p{L}\p{N}]/u.test(text)) return text.length > limit ? `${text.slice(0, limit)}…` : text
   }
   return ''

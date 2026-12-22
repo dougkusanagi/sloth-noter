@@ -38,11 +38,25 @@ Clique com o botão direito numa tarefa (ou mantenha-a pressionada, no celular) 
 
 No computador, `Shift` + clique direito, ou o clique direito sobre texto selecionado, abre o menu do sistema. No calendário, as setas mudam o dia e `Page Up`/`Page Down` mudam o mês. No arquivo, as datas são texto (`📅 AAAA-MM-DD`, `⏳` e `🛫`) e também podem ser digitadas.
 
+Cada data aceita um horário: digite-o (`14:30`, `1430` ou `9h30`), use os botões de 15 minutos ou escolha um dos comuns. Escolher o dia salva a data com o horário do campo; mudar só o horário mostra o botão **Salvar**. No arquivo, o horário vem antes da data: `🕒 14:30 📅 AAAA-MM-DD`.
+
+### Lembretes
+
+**Lembrete**, no menu da tarefa, define quando o app avisa. Os atalhos dependem da tarefa: se ela tem um horário, aparecem **Na hora marcada**, **10 minutos antes** e **1 hora antes**. No arquivo, o lembrete é `⏰ AAAA-MM-DD HH:MM`. Tarefas feitas, canceladas ou arquivadas não avisam. O aviso permite abrir a tarefa ou adiar 10 minutos; no Android, também concluir.
+
+| Aparelho            | App aberto                 | App fechado                                       |
+| ------------------- | -------------------------- | ------------------------------------------------- |
+| Android             | Notificação                | Notificação, também depois de reiniciar o celular |
+| Windows (instalado) | Notificação e aviso no app | Notificação, até um minuto depois                 |
+| Linux               | Notificação e aviso no app | Aviso ao abrir o app                              |
+
+Cada aparelho avisa por conta própria, com os lembretes que conhecia na última vez em que o app esteve aberto. Lembretes perdidos há mais de 7 dias não aparecem mais. Desligue os avisos de um aparelho em **Configurações → Editor**. Detalhes no [ADR 0065](adr/0065-horario-e-lembretes-de-tarefas.md).
+
 ### Tarefas recorrentes
 
 Escreva `🔁` e o intervalo no texto da tarefa: `🔁 diária`, `🔁 semanal`, `🔁 mensal`, `🔁 anual`, `🔁 toda semana` ou `🔁 a cada 3 dias` (em inglês, `daily`, `weekly`, `monthly`, `yearly`, `every week`, `every 3 days`). Ao concluir a tarefa em qualquer modo, na aba Tarefas ou no widget do Android, a próxima ocorrência aparece logo abaixo, com as subtarefas desmarcadas. A tarefa concluída fica como registro.
 
-A próxima data parte do prazo `📅` e é sempre posterior ao dia da conclusão; períodos perdidos não se acumulam. Início `🛫`, agendamento `⏳` e lembrete `⏰` andam junto com o prazo. Sem nenhuma data, a tarefa recebe um prazo contado a partir do dia da conclusão. Num mês sem o dia 31, vale o último dia. Reabrir a tarefa retira a próxima ocorrência, se ela não tiver mudado. Marcar uma seção inteira pela caixa do título não gera ocorrências. O app ainda não mostra notificações para `⏰`. Detalhes no [ADR 0062](adr/0062-recorrencia-ao-concluir-tarefas.md).
+A próxima data parte do prazo `📅` e é sempre posterior ao dia da conclusão; períodos perdidos não se acumulam. Início `🛫`, agendamento `⏳` e lembrete `⏰` andam junto com o prazo. Sem nenhuma data, a tarefa recebe um prazo contado a partir do dia da conclusão. Num mês sem o dia 31, vale o último dia. Reabrir a tarefa retira a próxima ocorrência, se ela não tiver mudado. Marcar uma seção inteira pela caixa do título não gera ocorrências. Detalhes no [ADR 0062](adr/0062-recorrencia-ao-concluir-tarefas.md).
 
 ### Seções
 

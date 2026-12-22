@@ -6,7 +6,7 @@ import { noteTitleImage } from '../note-icon.js'
 import { ConflictBanner, InlineConflictReview } from '../components/conflict-diff.jsx'
 import { resolveSyncConflict } from '../sync/document.js'
 import { ensureTitle } from '../title.js'
-import { EditorToggleSettings } from '../components/settings-sections.jsx'
+import { EditorToggleSettings, ReminderSettings } from '../components/settings-sections.jsx'
 import { noteCover } from '../note-cover.js'
 import {
   applyNoteCover,
@@ -157,6 +157,7 @@ import { frontmatterEnd, titleEnd } from '../frontmatter.js'
 import { FONT_SIZE } from '../storage.js'
 import { useInsets, useKeyboardOpen } from './use-insets.js'
 import { useSystemBars } from './use-system-bars.js'
+import { useTaskReminders } from '../hooks/use-task-reminders.js'
 import { useNativeActions } from './use-native-actions.js'
 import { canShareFile, shareFile } from './share.js'
 import { useNavigation } from './use-navigation.js'
@@ -915,6 +916,20 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     const snapshot = buildPinnedTasksWidgetSnapshot(store.document)
     window.SlothSystem.syncWidgetSnapshot(JSON.stringify(snapshot))
   }, [store.document, blocked])
+  function jumpToTask(id, offset) {
+    const note = current.current.notes.find((item) => item.id === id)
+    if (note && Number.isInteger(offset)) {
+      const end = note.body.indexOf('\n', offset)
+      taskJump.current = { id, offset, line: note.body.slice(offset, end < 0 ? undefined : end) }
+    }
+    openNote(id)
+  }
+  useTaskReminders({
+    notes: data.notes,
+    ready: !blocked,
+    onOpen: jumpToTask,
+    onShowTasks: () => dispatch({ type: 'tab', name: 'tasks' }),
+  })
   useNativeActions(
     {
       newNote: () => createNote(),
@@ -2175,18 +2190,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             notes={data.notes}
             query={taskQuery}
             filters={taskFilters}
-            onJump={(id, offset) => {
-              const note = current.current.notes.find((item) => item.id === id)
-              if (note && Number.isInteger(offset)) {
-                const end = note.body.indexOf('\n', offset)
-                taskJump.current = {
-                  id,
-                  offset,
-                  line: note.body.slice(offset, end < 0 ? undefined : end),
-                }
-              }
-              openNote(id)
-            }}
+            onJump={jumpToTask}
             onDate={
               blocked
                 ? undefined
@@ -2519,6 +2523,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           <section className="mobile-settings" aria-label={t('settings.editor')}>
             <div className="settings-card">
               <EditorToggleSettings prefs={prefs} onChange={updatePrefs} variant="mobile" />
+              <ReminderSettings variant="mobile" />
             </div>
           </section>
         )}

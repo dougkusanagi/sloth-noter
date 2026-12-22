@@ -111,7 +111,7 @@ export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, o
   const [collapsed, setCollapsed] = useState(new Set())
   const groups = useMemo(() => {
     const needle = query.trim()
-    const dueIso = (text) => taskDates(text).find((stamp) => stamp.kind === 'due')?.iso ?? null
+    const dueIso = (text) => taskDates(text).find((stamp) => stamp.kind === 'due')?.value ?? null
     const matchesDue = (text) => {
       if (dueFilter === 'all') return true
       const iso = dueIso(text)

@@ -66,6 +66,7 @@ import { useTabs } from './components/tabs.jsx'
 import { NoteViewport } from './components/note-viewport.jsx'
 import { useNotesStore } from './hooks/use-notes-store.js'
 import { useNoteActions } from './hooks/use-note-actions.js'
+import { useTaskReminders } from './hooks/use-task-reminders.js'
 import { usePrefs } from './hooks/use-prefs.js'
 import { ImageLibrary } from './components/image-library.jsx'
 import { readNoteFile, splitDrop } from './note-drop.js'
@@ -552,6 +553,18 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     editorRef,
     visualRef,
     setSidebarSection,
+  })
+  useTaskReminders({
+    notes: data.notes,
+    ready: !blocked,
+    onOpen: (id, offset) => {
+      setDesk(null)
+      setReleaseDoc(null)
+      setChangelogTab('closed')
+      setAdminTab('closed')
+      jumpToTask(id, offset)
+    },
+    onShowTasks: () => showSection('tasks'),
   })
   async function copyNotePath(id) {
     const note = current.current.notes.find((item) => item.id === id)

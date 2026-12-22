@@ -8,6 +8,7 @@ import {
 } from '../task-dates.js'
 import { triggerHaptic } from '../mobile/haptics.js'
 import { taskIcon } from './task-icons.js'
+import { allowReminders } from '../reminder-notifications.js'
 import { DATE_KINDS, renderDatePicker } from './task-date-picker.js'
 import { t } from '../i18n.js'
 
@@ -32,7 +33,8 @@ const plainText = (text) =>
 /**
  * Small menu with the five task statuses and the task dates, opened at the pointer (right
  * click, long press or the menu key). Arrow keys move, Enter picks, Escape closes; focus
- * returns to `restoreFocus`. `dates` is `{ text, onChange(kind, iso | null) }`; with `dateKind`
+ * returns to `restoreFocus`. `dates` is `{ text, onChange(kind, value | null) }`; with
+ * `dateKind`
  * the calendar of that date opens at once. On mobile the menu is a sheet at the bottom.
  */
 export function openTaskMenu({
@@ -98,10 +100,12 @@ export function openTaskMenu({
     element.append(caption, ...rows)
     return element
   }
-  const run = (action) => () => {
-    close()
-    action()
-  }
+  const run =
+    (action) =>
+    (...args) => {
+      close()
+      action(...args)
+    }
 
   function dateRows() {
     const stamps = taskDates(dates.text)
@@ -110,9 +114,9 @@ export function openTaskMenu({
       const line = document.createElement('div')
       line.className = 'task-date-line'
       line.setAttribute('role', 'none')
-      const value = span(stamp ? taskDayText(stamp.iso) : t('task.dateSet'), 'task-date-value')
+      const value = span(stamp ? taskDayText(stamp.value) : t('task.dateSet'), 'task-date-value')
       if (stamp) value.dataset.set = ''
-      if (kind === 'due' && stamp && !stamp.closed && taskDueState(stamp.iso) === 'overdue')
+      if (kind === 'due' && stamp && !stamp.closed && taskDueState(stamp.value) === 'overdue')
         value.dataset.overdue = ''
       const item = row(
         'task-date-row',
@@ -202,9 +206,14 @@ export function openTaskMenu({
     menu.dataset.view = 'date'
     renderDatePicker(menu, {
       kind,
-      value: taskDates(dates.text).find((stamp) => stamp.kind === kind)?.iso ?? null,
-      onPick: (iso) => run(() => dates.onChange(kind, iso))(),
+      value: taskDates(dates.text).find((stamp) => stamp.kind === kind)?.value ?? null,
+      text: dates.text,
+      onPick: run((value) => {
+        dates.onChange(kind, value)
+        if (kind === 'reminder' && value) void allowReminders()
+      }),
       onBack: goBack ?? undefined,
+      onResize: place,
     })
     menu.scrollTop = 0
     place()
@@ -238,7 +247,9 @@ export function openTaskMenu({
       back()
     } else if (event.key === 'Tab') {
       // Focus stays in the menu while it is open.
-      const stops = [...menu.querySelectorAll('button')].filter((item) => item.tabIndex >= 0)
+      const stops = [...menu.querySelectorAll('button, input')].filter(
+        (item) => item.tabIndex >= 0 && !item.disabled && !item.hidden,
+      )
       const at = stops.indexOf(document.activeElement)
       event.preventDefault()
       stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()

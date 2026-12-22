@@ -60,13 +60,7 @@ import { taskIcons } from '../editor/task-icons.js'
 import { DATE_KINDS } from '../editor/task-date-picker.js'
 import { plain } from './tasks-library.jsx'
 import { TaskDateBadge } from './task-date-badge.jsx'
-import {
-  setTaskDate,
-  stripTaskDates,
-  taskDates,
-  taskStampText,
-  withTaskDate,
-} from '../task-dates.js'
+import { setTaskDate, stripTaskDates, taskDates, taskDayText, withTaskDate } from '../task-dates.js'
 import { taskSettings } from '../tasks.js'
 import { currentLanguage, t } from '../i18n.js'
 import {
@@ -445,8 +439,8 @@ function CardDetailModal({ card, onSave, onClose }) {
   // The dates have their own buttons, so their codes stay out of the text field.
   const initial = useMemo(() => {
     const dates = {}
-    for (const { kind, iso } of taskDates(card.text))
-      if (DATE_KINDS.includes(kind)) dates[kind] ??= iso
+    for (const { kind, value } of taskDates(card.text))
+      if (DATE_KINDS.includes(kind)) dates[kind] ??= value
     const text = DATE_KINDS.reduce((value, kind) => withTaskDate(value, kind, null), card.text)
     return { ...extractCardTags(text), dates }
   }, [card.text])
@@ -651,7 +645,7 @@ function CardDetailModal({ card, onSave, onClose }) {
           </span>
           <div className="board-modal-dates">
             {DATE_KINDS.map((kind) => {
-              const iso = dates[kind]
+              const value = dates[kind]
               return (
                 <button
                   key={kind}
@@ -659,7 +653,7 @@ function CardDetailModal({ card, onSave, onClose }) {
                   className="board-date-button"
                   aria-haspopup="dialog"
                   data-date-kind={kind}
-                  data-set={iso ? '' : undefined}
+                  data-set={value ? '' : undefined}
                   title={t(`task.dateHint.${kind}`)}
                   onClick={(event) => {
                     const opener = event.currentTarget
@@ -669,9 +663,13 @@ function CardDetailModal({ card, onSave, onClose }) {
                       y: box.bottom + 4,
                       dateKind: kind,
                       dates: {
-                        text: iso ? withTaskDate('', kind, iso) : '',
-                        onChange: (_, value) =>
-                          setDates((previous) => ({ ...previous, [kind]: value ?? undefined })),
+                        text: DATE_KINDS.reduce(
+                          (line, item) =>
+                            dates[item] ? withTaskDate(line, item, dates[item]) : line,
+                          '',
+                        ),
+                        onChange: (_, next) =>
+                          setDates((previous) => ({ ...previous, [kind]: next ?? undefined })),
                       },
                       restoreFocus: () => opener.focus(),
                     })
@@ -684,7 +682,7 @@ function CardDetailModal({ card, onSave, onClose }) {
                   />
                   <span>
                     <small>{t(`task.dateKind.${kind}`)}</small>
-                    {iso ? taskStampText({ kind, iso, closed: true }) : t('task.dateSet')}
+                    {value ? taskDayText(value) : t('task.dateSet')}
                   </span>
                 </button>
               )

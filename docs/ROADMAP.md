@@ -72,7 +72,7 @@ Ideias avaliadas contra o contrato acima, para avaliação após as prioridades 
 ### Tarefas, sincronização e mobile
 
 Checkboxes Markdown, biblioteca de tarefas e histórico local de versões já existem. Listas dedicadas,
-histórico de conclusão, recorrência, lembretes e sincronização abaixo continuam planejados. Android
+histórico de conclusão, recorrência e sincronização abaixo continuam planejados. Android
 offline já está em andamento, independente dessas capacidades futuras. A ordem dos incrementos
 Android é a do plano de execução; esta lista não a substitui. Todas essas entregas têm prioridade
 sobre IA local, sem substituir os complementos de edição e distribuição acima.
@@ -92,7 +92,7 @@ em raias e grupos para subtítulos H3 ou mais fundos.
 
 1. **Notas do tipo lista de tarefas e histórico de conclusão.** Criar listas com título e itens na mesma biblioteca, com identificação e filtro por tipo para não misturar com notas comuns. Checkboxes continuam disponíveis no Markdown das notas comuns. Registrar a tarefa, a ocorrência quando houver e a data/hora da conclusão; permitir desfazer a conclusão e consultar “Concluídas hoje” e o histórico por dia. O histórico registra ações do usuário, sem depender do histórico de commits do provedor de armazenamento.
 2. **Recorrência.** Começar com repetição diária e por dias da semana. Cada período tem sua própria ocorrência: uma tarefa diária concluída ontem aparece pendente hoje, mantendo a conclusão anterior. A virada é à meia-noite no fuso definido para a recorrência, sem exigir o app aberto nesse horário; reconciliar as ocorrências ao reabrir. Definir antes da implementação como apresentar períodos não concluídos e como mudanças de fuso afetam a agenda.
-3. **Data, hora e lembretes no desktop.** Separar prazo de conclusão e horário do lembrete; ambos são opcionais. Começar com notificações do sistema e som opcional. Definir o comportamento com app fechado, computador suspenso e lembrete vencido; alarmes persistentes entram em etapa própria, após validar o suporte de cada plataforma.
+3. **Data, hora e lembretes.** Entregue na 0.112.0 ([ADR 0065](adr/0065-horario-e-lembretes-de-tarefas.md)). Continua aberto: aviso no Linux com o app fechado.
 4. **Backup remoto e sincronização opcionais.** Manter os dados locais e o funcionamento offline. Planejar GitHub como um provedor e avaliar uma alternativa gratuita que dispense conta no GitHub, preferencialmente aproveitando uma conta que a pessoa já tenha. Tratar backup e sincronização como funções distintas: restaurar uma cópia não equivale a reconciliar dispositivos. Sincronização deve cobrir notas, imagens, exclusões, metadados das tarefas e histórico de conclusão, preservar conflitos e evitar duplicar conclusões. O histórico local de versões permanece fora da rede e do backup exportado conforme ADR 0002; mudar isso exige nova decisão aprovada. A proposta de GitHub está em [IA e sync](IA-E-SYNC.md#6-sincronização-opcional-e-provedor-github).
 5. **Evolução mobile após Android offline.** A plataforma desta entrega já é Android/Tauri; não reabrir a escolha entre web instalável e app nativo em cada etapa. Sincronização com desktop, notificações e alarmes são entregas futuras independentes da casca atual. Validar permissões e execução em segundo plano antes de prometer avisos no horário exato com o app fechado. Oferecer a casca mobile na web de produção permanece fora desta entrega.
 
@@ -101,7 +101,6 @@ Decisões de base antes de implementar:
 - Definir IDs estáveis para listas, tarefas, ocorrências e eventos do histórico, independentes do título e da posição no texto.
 - Definir o formato portável das listas e onde ficam prazo, recorrência e histórico, mantendo os `.md` comuns como fonte de verdade e sem reescritas silenciosas. Incluir esses dados no backup/exportação e prever migração dos formatos existentes.
 - Avaliar o provedor alternativo por gratuidade e limites vigentes, privacidade, autenticação simples e suporte às plataformas; hospedagem própria e custos operacionais ainda não estão aprovados.
-- Definir permissões e comportamento de notificações por plataforma, incluindo se o lembrete deve tocar em todos os dispositivos ou somente em um.
 
 ## Verificação
 

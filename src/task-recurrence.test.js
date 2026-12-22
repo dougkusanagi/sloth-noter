@@ -2,11 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildNextRecurringTaskLine,
-  dueReminders,
   extractCompletionHistory,
   nextRecurrenceDate,
   parseTaskRecurrence,
-  parseTaskReminder,
 } from './task-recurrence.js'
 import { applyTaskStatusChange, moveCardToColumn, moveTasksToSection } from './task-note.js'
 import { toggleTask } from './tasks.js'
@@ -14,7 +12,7 @@ import { toggleTask } from './tasks.js'
 const localIso = (date = new Date()) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 
-test('C4: parses recurrence, computes next occurrence, history, and due reminders', () => {
+test('C4: parses recurrence, computes next occurrence and history', () => {
   assert.deepEqual(parseTaskRecurrence('- [ ] Pagar conta 🔁 mensal 📅 2026-11-26'), {
     interval: 1,
     unit: 'month',
@@ -36,23 +34,6 @@ test('C4: parses recurrence, computes next occurrence, history, and due reminder
   )
   assert.equal(history.length, 2)
   assert.equal(history[0].date, '2026-11-26')
-
-  assert.deepEqual(parseTaskReminder('- [ ] Ligar ⏰ 2026-11-26 14:30'), {
-    date: '2026-11-26',
-    time: '14:30',
-    iso: '2026-11-26T14:30:00',
-  })
-  const reminders = dueReminders(
-    [
-      {
-        id: 'n1',
-        body: '# Hoje\n- [ ] Ligar ⏰ 2026-11-26 10:00\n- [ ] Futuro ⏰ 2026-11-26 18:00\n- [x] Feito ⏰ 2026-11-26 09:00\n',
-      },
-    ],
-    '2026-11-26T13:00:00',
-  )
-  assert.equal(reminders.length, 1)
-  assert.equal(reminders[0].noteId, 'n1')
 })
 
 test('next dates keep the month end, skip periods already over and accept every unit', () => {

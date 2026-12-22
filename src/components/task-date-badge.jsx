@@ -10,7 +10,7 @@ export function TaskDateBadge({ text, closed, onEdit }) {
   return taskDates(text).map((found) => {
     const stamp = closed ? { ...found, closed } : found
     const label = taskDateLabel(stamp)
-    const state = stamp.kind === 'due' && !stamp.closed ? taskDueState(stamp.iso) : undefined
+    const state = stamp.kind === 'due' && !stamp.closed ? taskDueState(stamp.value) : undefined
     const props = {
       key: `${stamp.kind}-${stamp.index}`,
       className: 'task-date',
@@ -34,7 +34,7 @@ export function TaskDateBadge({ text, closed, onEdit }) {
     )
     if (!onEdit || !DATE_KINDS.includes(stamp.kind))
       return (
-        <time key={key} {...rest} dateTime={stamp.iso}>
+        <time key={key} {...rest} dateTime={stamp.value}>
           {content}
         </time>
       )
