@@ -1,3 +1,4 @@
+import { markdownTree } from '../markdown-model.js'
 import { blockColorMetadata } from '../document-colors.js'
 import { EditorSelection } from '@codemirror/state'
 import { codeCopyHandler } from './code-copy.js'
@@ -198,4 +199,39 @@ export function addBlockBelow(view, lastLine) {
   // The block menu belongs to the note's editor; in a column the new line is only made ready.
   if (!view.state.facet(embeddedDocument))
     requestAnimationFrame(() => view.dom.dispatchEvent(new CustomEvent(OPEN_INSERT_EVENT)))
+}
+
+export function listTableChange(doc, line, headings) {
+  const list = markdownTree(doc.toString()).children.find(
+    (node) =>
+      node.type === 'list' && node.position.start.line <= line && line <= node.position.end.line,
+  )
+  if (!list || list.children.length < 2) return null
+  const rows = []
+  for (const item of list.children) {
+    const [paragraph] = item.children
+    if (
+      item.checked != null ||
+      item.children.length !== 1 ||
+      paragraph.type !== 'paragraph' ||
+      item.position.start.line !== item.position.end.line
+    )
+      return null
+    const last = paragraph.children.at(-1)
+    const start = paragraph.position.start.offset
+    const split =
+      last?.type === 'inlineCode' ? last.position.start.offset : paragraph.position.end.offset
+    const label = doc.sliceString(start, split).trimEnd()
+    const status = doc.sliceString(split, paragraph.position.end.offset)
+    if (!label || /(?<!\\)\|/.test(label + status)) return null
+    rows.push([label, status])
+  }
+  if (!rows.some((row) => row[1])) return null
+  return {
+    from: doc.line(list.position.start.line).from,
+    to: list.position.end.offset,
+    insert: [headings, ['---', '---'], ...rows]
+      .map((row) => '| ' + row.join(' | ') + ' |')
+      .join('\n'),
+  }
 }

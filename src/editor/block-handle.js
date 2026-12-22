@@ -10,6 +10,7 @@ import { blockIconMarkup, gripMarkup } from './block-icons.js'
 import { openPopupMenu } from './popup-menu.js'
 import {
   HEADING_LEVELS,
+  listTableChange,
   TURN_INTO_MENU,
   addBlockBelow,
   calloutTypeOf,
@@ -232,6 +233,21 @@ function blockMenu(view, block, anchor, onClose) {
           separator(),
         )
       if (isList) {
+        const table = listTableChange(view.state.doc, block.first, [
+          t('block.itemColumn'),
+          t('block.statusColumn'),
+        ])
+        if (table)
+          menu.append(
+            item(blockIconMarkup.table, t('block.listTable'), () => {
+              view.dispatch({
+                changes: table,
+                selection: { anchor: table.from },
+                userEvent: 'formatacao',
+              })
+              view.focus()
+            }),
+          )
         const indent = (outdent) => () => {
           const doc = view.state.doc
           const from = doc.line(
@@ -421,7 +437,12 @@ export const blockHandle = ViewPlugin.fromClass(
       const block = blocksOf(view.state).find((item) => line >= item.first && line <= item.last)
       if (!block || block.kind === 'table') return false
       this.show(block)
-      if (this.handle.hidden) return false
+      if (this.handle.hidden) {
+        const anchor = view.domAtPos(view.state.selection.main.head).node
+        const element = anchor.nodeType === 1 ? anchor : anchor.parentElement
+        blockMenu(view, block, element.closest('.cm-line') ?? view.contentDOM, () => view.focus())
+        return true
+      }
       this.openMenu()
       return true
     }

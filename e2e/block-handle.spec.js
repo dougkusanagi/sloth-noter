@@ -182,6 +182,20 @@ test('the menu of an alert turns it into another block and changes its type', as
   await source(page, '# Nota\n\nCuidado aqui\n\nOutro')
 })
 
+test('list conversion keeps inline status and can be undone in a narrow window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 720 })
+  const original = '# Estoque\n\n- 101 `Sem imagem`\n- 112\n\nFim'
+  await fill(page, original)
+  await page.locator('.cm-line', { hasText: '112' }).click()
+  await page.keyboard.press('Control+/')
+  await page.getByText('Converter lista em tabela', { exact: true }).click()
+  await expect(page.locator('.cm-md-table-cell', { hasText: 'Sem imagem' })).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await source(page, original)
+})
+
 test('arrows entering inline code place the caret against the text', async ({ page }) => {
   await fill(page, '# Nota\n\n- 410 `Exemplo`')
   const token = page.locator('.cm-md-inline-code')

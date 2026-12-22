@@ -6,6 +6,7 @@ import {
   calloutTypeOf,
   isMenuEntryCurrent,
   menuKind,
+  listTableChange,
   turnIntoChange,
 } from './editor/block-actions.js'
 import { documentBlocks } from './block-move.js'
@@ -51,4 +52,15 @@ test('the heading entry keeps the current level', () => {
   assert.equal(menuKind('list', 'h4'), 'list')
   assert.equal(isMenuEntryCurrent('heading', 'h3'), true)
   assert.equal(isMenuEntryCurrent('heading', 'p'), false)
+})
+
+test('list table preserves inline code and rejects complex lists', () => {
+  const convert = (text) => listTableChange(Text.of(text.split('\n')), 2, ['Item', 'Situação'])
+  assert.equal(
+    convert('- 001 `Sem imagem`\n- 002').insert,
+    '| Item | Situação |\n| --- | --- |\n| 001 | `Sem imagem` |\n| 002 |  |',
+  )
+  assert.equal(convert('- 001 `OK`\n  - 002'), null)
+  assert.equal(convert('- 001 `OK`\n- 002 | 003'), null)
+  assert.equal(convert('- 001\n- 002'), null)
 })
