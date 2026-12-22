@@ -6,7 +6,7 @@ export function TaskDateBadge({ text }) {
   if (!stamps.length) return null
   return stamps.map((stamp) => {
     const label = taskDateLabel(stamp)
-    const state = stamp.kind === 'due' ? taskDueState(stamp.iso) : undefined
+    const state = stamp.kind === 'due' && !stamp.closed ? taskDueState(stamp.iso) : undefined
     return (
       <time
         key={`${stamp.kind}-${stamp.index}`}

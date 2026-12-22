@@ -1,3 +1,4 @@
+import { matchesTaskFilter, parseBoard } from './task-board.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -80,4 +81,36 @@ test('taskDates extracts due, scheduled, start and closing stamps', () => {
   assert.equal(taskStampText({ kind: 'due', iso: '2026-11-26' }, now, 'pt-BR'), 'vence amanhã')
   assert.equal(taskStampText({ kind: 'due', iso: '2026-11-28' }, now, 'pt-BR'), 'vence em 3 dias')
   assert.equal(taskStampText({ kind: 'scheduled', iso: '2026-11-22' }, now, 'pt-BR'), '22/11/2026')
+})
+
+test('a closed task keeps its due date without urgency', () => {
+  const now = new Date(2026, 10, 25, 12, 0)
+  for (const line of ['- [x] Pagar 📅 2026-11-23', 'Pagar 📅 2026-11-23 ✅ 2026-11-24']) {
+    const [due] = taskDates(line)
+    assert.equal(due.closed, true)
+    assert.equal(taskStampText(due, now, 'pt-BR'), '23/11/2026')
+  }
+  assert.equal(taskDates('- [ ] Pagar 📅 2026-11-23')[0].closed, undefined)
+})
+
+test('the today/overdue filter reads the due date of the card and of its open subtasks', () => {
+  const day = (days) => {
+    const date = new Date()
+    date.setDate(date.getDate() + days)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+  const body = [
+    `- [ ] Hoje 📅 ${day(0)}`,
+    `- [ ] Atrasada 📅 ${day(-9)}`,
+    `- [ ] Futura 📅 ${day(5)}`,
+    '- [ ] Sem prazo',
+    `- [x] Feita 📅 ${day(-1)}`,
+    '- [ ] Mãe',
+    `    - [ ] Filha 📅 ${day(0)}`,
+  ].join('\n')
+  const cards = parseBoard(body).lanes[0].cards
+  const names = (filter) =>
+    cards.filter((card) => matchesTaskFilter(card, filter)).map((card) => card.text.split(' ')[0])
+  assert.deepEqual(names({ onlyDue: true }), ['Hoje', 'Atrasada', 'Mãe'])
+  assert.deepEqual(names({ hideDone: true, query: 'f' }), ['Futura', 'Mãe'])
 })

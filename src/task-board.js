@@ -9,6 +9,7 @@ import {
   tidy,
   trimBlank,
 } from './task-archive.js'
+import { isTaskDue } from './task-dates.js'
 import { CHAR_BY_STATUS, applyStatus, changeTaskStatus, taskStatus } from './tasks.js'
 
 /** Board columns, in order. Canceled cards sit in the "done" column. */
@@ -70,6 +71,24 @@ export function parseBoard(body) {
   const all = lanes.filter((lane) => lane.heading >= 0 || lane.cards.length)
   if (!all.length) all.push(lanes[0])
   return { lanes: all, hasSections: lanes.some((lane) => lane.heading >= 0) }
+}
+
+/** Whether a card passes the filters shown above the note and on the board. */
+export function matchesTaskFilter(card, { query = '', onlyDue = false, hideDone = false } = {}) {
+  if (hideDone && columnOf(card.status) === 'done') return false
+  if (onlyDue) {
+    // A subtask of a finished card no longer asks for attention.
+    const open = columnOf(card.status) === 'done' ? [] : [card, ...card.children]
+    if (!open.some((task) => isTaskDue(task))) return false
+  }
+  const needle = query.trim().toLowerCase()
+  return (
+    !needle ||
+    [card.text, ...card.children.map((child) => child.text)]
+      .join(' ')
+      .toLowerCase()
+      .includes(needle)
+  )
 }
 
 /** Index where a block added to `laneTitle` goes: after its last non-blank line. */

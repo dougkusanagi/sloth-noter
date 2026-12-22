@@ -303,13 +303,18 @@ class TaskDateWidget extends WidgetType {
     this.stamp = stamp
   }
   eq(other) {
-    return this.stamp.iso === other.stamp.iso && this.stamp.kind === other.stamp.kind
+    return (
+      this.stamp.iso === other.stamp.iso &&
+      this.stamp.kind === other.stamp.kind &&
+      this.stamp.closed === other.stamp.closed
+    )
   }
   toDOM() {
     const badge = document.createElement('time')
     badge.className = 'task-date'
     badge.dataset.kind = this.stamp.kind
-    if (this.stamp.kind === 'due') badge.dataset.state = taskDueState(this.stamp.iso)
+    if (this.stamp.kind === 'due' && !this.stamp.closed)
+      badge.dataset.state = taskDueState(this.stamp.iso)
     badge.dateTime = this.stamp.iso
     badge.title = taskDateLabel(this.stamp)
     badge.setAttribute('aria-label', badge.title)

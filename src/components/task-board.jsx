@@ -42,7 +42,7 @@ import {
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { addBoardTask, setCardStatus, setCardText } from '../task-board.js'
+import { addBoardTask, matchesTaskFilter, setCardStatus, setCardText } from '../task-board.js'
 import {
   addBoardColumn,
   applyTaskStatusChange,
@@ -56,7 +56,7 @@ import { archiveClosedTasks } from '../task-archive.js'
 import { openTaskMenu } from '../editor/task-menu.js'
 import { plain } from './tasks-library.jsx'
 import { TaskDateBadge } from './task-date-badge.jsx'
-import { taskDate, taskDueState } from '../task-dates.js'
+import { taskDate } from '../task-dates.js'
 import { taskSettings } from '../tasks.js'
 import { currentLanguage, t } from '../i18n.js'
 import {
@@ -743,22 +743,12 @@ export function TaskBoard({
   const isVirtual = rawColumns.every((column) => column.virtual)
 
   const columns = useMemo(() => {
-    const q = query.trim().toLowerCase()
     return rawColumns
       .filter((col) => !(hideDone && col.status === 'done'))
       .map((col) => {
-        const filtered = col.cards.filter((card) => {
-          if (hideDone && (card.status === 'done' || card.status === 'canceled')) return false
-          if (onlyDue) {
-            const due = taskDueState(card.text)
-            if (due !== 'today' && due !== 'overdue') return false
-          }
-          if (q) {
-            const hay = [card.text, ...card.children.map((c) => c.text)].join(' ').toLowerCase()
-            if (!hay.includes(q)) return false
-          }
-          return true
-        })
+        const filtered = col.cards.filter((card) =>
+          matchesTaskFilter(card, { query, onlyDue, hideDone }),
+        )
         return { ...col, cards: filtered }
       })
   }, [rawColumns, query, onlyDue, hideDone])

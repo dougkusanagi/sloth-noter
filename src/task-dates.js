@@ -12,9 +12,15 @@ const DAY = 24 * 60 * 60 * 1000
 
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 
-/** All task date stamps in a line (`due`, `scheduled`, `start`, `done`, `canceled`). */
+const CLOSED_BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[[xX-]\]/
+
+/**
+ * All task date stamps in a line (`due`, `scheduled`, `start`, `done`, `canceled`). `closed`
+ * marks the dates of a finished or canceled task: its due date is no longer urgent.
+ */
 export function taskDates(text) {
   const result = []
+  const closed = CLOSED_BOX.test(text) || /[✅❌][ \t]+\d{4}-\d{2}-\d{2}/u.test(text)
   for (const match of text.matchAll(ANY_STAMP)) {
     const [, mark, year, month, day] = match
     result.push({
@@ -23,9 +29,18 @@ export function taskDates(text) {
       mark,
       kind: KINDS[mark],
       iso: `${year}-${month}-${day}`,
+      ...(closed && { closed }),
     })
   }
   return result
+}
+
+/** Whether an open task (`{ text, status }`) is due today or earlier. */
+export function isTaskDue({ text, status }, now = new Date()) {
+  if (status === 'done' || status === 'canceled') return false
+  return taskDates(text).some(
+    ({ kind, iso }) => kind === 'due' && ['today', 'overdue'].includes(taskDueState(iso, now)),
+  )
 }
 
 /** Removes all task date stamps from a task text for clean display. */
@@ -50,7 +65,7 @@ export function taskDueState(iso, now = new Date()) {
 
 /** Short visible text for a task date chip (relative for due dates, formatted otherwise). */
 export function taskStampText(stamp, now = new Date(), language = currentLanguage()) {
-  if (stamp.kind === 'due') {
+  if (stamp.kind === 'due' && !stamp.closed) {
     const [year, month, day] = stamp.iso.split('-').map(Number)
     const target = new Date(year, month - 1, day)
     if (target.getMonth() === month - 1) {
