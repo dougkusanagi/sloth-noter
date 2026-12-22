@@ -14,6 +14,7 @@ async function openSharedNote(keys, id, envelope) {
   throw new SyncError('failed')
 }
 
+const PARALLEL_READS = 6
 const asset = /^assets\/[A-Za-z0-9_%-][A-Za-z0-9._%-]*$/
 
 async function imageBytes(body, readImage) {
@@ -73,17 +74,24 @@ export async function listSharedNotes({ client, key, previousKeys = [] }) {
     if (!page.hasMore) break
     cursor = page.cursor
   }
+  const waiting = [...revisions.values()].filter(({ deleted }) => !deleted).map(({ id }) => id)
   const notes = []
-  for (const [id, revision] of revisions) {
-    if (revision.deleted) continue
-    const remote = await client.getNote(id)
-    if (!remote || remote.deleted) continue
-    const {
-      note: { name, trashed },
-    } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
-    if (!trashed) notes.push({ id, name })
+  async function read() {
+    for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
+      const remote = await client.getNote(id)
+      if (!remote || remote.deleted) continue
+      try {
+        const { note } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
+        if (!note.trashed) notes.push({ id, name: note.name })
+      } catch {
+        // One note this device cannot open must not hide the others.
+        notes.push({ id, name: null })
+      }
+    }
   }
-  return notes.sort((a, b) => a.name.localeCompare(b.name))
+  await Promise.all(Array.from({ length: PARALLEL_READS }, read))
+  // Notes that cannot be opened go last.
+  return notes.sort((a, b) => !a.name - !b.name || (a.name ?? '').localeCompare(b.name ?? ''))
 }
 
 export async function readSharedNote({ client, key, previousKeys = [], id, cached }) {

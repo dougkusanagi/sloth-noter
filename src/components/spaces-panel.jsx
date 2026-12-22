@@ -234,15 +234,7 @@ export function SpacesPanel({ sync, onOpenShared }) {
     try {
       const keys = sync.accountKeys()
       if (!keys) throw new Error('noKeys')
-      const detail = await client.getSpace(spaceId)
-      const previous = await client.keyContext(spaceId, detail.wrappedSpaceKey, keys.privateKey)
-      await client.removeMember(spaceId, accountId)
-      await client.rotateSpaceKey(
-        spaceId,
-        detail.members.filter((member) => member.accountId !== accountId),
-        previous,
-        detail.keyVersion,
-      )
+      await client.removeMemberAndRotate(spaceId, accountId, keys.privateKey)
       await loadDetail(spaceId)
       await refresh()
     } catch (err) {

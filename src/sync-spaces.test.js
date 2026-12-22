@@ -295,3 +295,59 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
   )
   await assert.rejects(() => carolSyncClient.getBlob(rotatedContext.history), { code: 'forbidden' })
 })
+
+test('convite pendente recebe a chave nova quando um membro sai, e uma nota ilegível não esconde as outras', async () => {
+  const directory = memoryDirectory()
+  const stores = new Map()
+  const storeFor = (id) => stores.get(id) ?? stores.set(id, memoryStore()).get(id)
+  const handler = createServer({
+    directory,
+    spaces: memorySpaces(directory),
+    storeFor,
+    spaceStoreFor: storeFor,
+  })
+  const server = 'https://sync.example.test'
+  const fetch = (url, init) => handler(new Request(url, init))
+  const people = {}
+  for (const [index, name] of ['ana', 'bruno', 'carla'].entries()) {
+    const invite = `AAAA-BBBB-CCCC-DDD${index}`
+    await directory.addInvite(invite)
+    const email = `${name}@example.com`
+    const session = await signUp({
+      server,
+      fetch,
+      email,
+      name,
+      password: 'senha forte 123',
+      invite,
+    })
+    const client = createSpacesClient({ server, token: session.token, fetch })
+    people[name] = { ...session, email, client }
+  }
+  const { ana, bruno, carla } = people
+  const space = await ana.client.createSpace({ name: 'Casa', ownerPublicKey: ana.publicKey })
+  const invite = { spaceId: space.id, role: 'editor', spaceKey: space.spaceKey }
+  for (const { email } of [bruno, carla]) await ana.client.inviteMember({ ...invite, email })
+  const [brunoInvite] = await bruno.client.listInvites()
+  await bruno.client.acceptInvite(brunoInvite.id)
+
+  const sync = ({ token }) => createSpaceSyncClient({ server, token, spaceId: space.id, fetch })
+  const publish = (key, id) =>
+    publishSharedNote({ client: sync(ana), key, note: { id, name: `${id}.md`, body: `# ${id}` } })
+  await publish(space.spaceKey, 'antiga')
+  const detail = await ana.client.getSpace(space.id)
+  const { accountId } = detail.members.find(({ email }) => email === bruno.email)
+  const rotated = await ana.client.removeMemberAndRotate(space.id, accountId, ana.privateKey)
+  await publish(rotated.spaceKey, 'nova')
+  await publish(new Uint8Array(32).fill(7), 'alheia')
+
+  const [carlaInvite] = await carla.client.listInvites()
+  await carla.client.acceptInvite(carlaInvite.id)
+  const { wrappedSpaceKey } = await carla.client.getSpace(space.id)
+  const keys = await carla.client.keyContext(space.id, wrappedSpaceKey, carla.privateKey)
+  assert.deepEqual(await listSharedNotes({ client: sync(carla), ...keys }), [
+    { id: 'antiga', name: 'antiga.md' },
+    { id: 'nova', name: 'nova.md' },
+    { id: 'alheia', name: null },
+  ])
+})

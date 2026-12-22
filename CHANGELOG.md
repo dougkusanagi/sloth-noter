@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.109.2] — 2026-12-22
+
+Convites pendentes continuam válidos quando alguém sai do espaço, e uma nota ilegível não esconde as outras. Veja os [detalhes da versão](changelog/0.109.2.md).
+
 ## [0.109.1] — 2026-12-22
 
 Manutenção interna dos testes automáticos, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.109.1.md).

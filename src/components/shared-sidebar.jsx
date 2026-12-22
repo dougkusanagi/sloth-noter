@@ -58,12 +58,13 @@ function SpaceFolder({ space, sync, initiallyOpen, onOpen, selected }) {
               <button
                 type="button"
                 className="note-item shared-sidebar-note"
-                title={displayName(note.name)}
+                title={note.name ? displayName(note.name) : t('shared.unreadable')}
+                disabled={!note.name}
                 aria-current={isOpen(note) ? 'page' : undefined}
                 onClick={() => onOpen(space, note)}
               >
                 <FileSymlink size={15} aria-hidden="true" />
-                <span>{displayName(note.name)}</span>
+                <span>{note.name ? displayName(note.name) : t('shared.unreadable')}</span>
                 {!isOpen(note) && sync.sharedDrafts.get(sync.sharedDraftKey(space.id, note.id)) && (
                   <small className="shared-pending">{t('shared.pending')}</small>
                 )}

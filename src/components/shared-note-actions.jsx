@@ -164,11 +164,11 @@ export function SharedNotes({ sync, space, onOpen }) {
               <button
                 type="button"
                 className="button"
-                disabled={busy}
+                disabled={busy || !name}
                 onClick={() => onOpen(space, { id, name })}
               >
                 <FileSymlink size={15} aria-hidden="true" />
-                {displayName(name)}
+                {name ? displayName(name) : t('shared.unreadable')}
               </button>
             </li>
           ))}

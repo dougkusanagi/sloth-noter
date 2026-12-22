@@ -215,7 +215,26 @@ export function createSpacesClient({ server, token, fetch = globalThis.fetch }) 
           body: { keys, expectedVersion },
         }),
       )
-      return { keyVersion: res.keyVersion, spaceKey: newSpaceKey }
+      return { keyVersion: res.keyVersion, spaceKey: newSpaceKey, history }
+    },
+    /**
+     * Removes a member and changes the space key. Pending invites carry the old key, which would
+     * not open what is written from now on: they are issued again, or canceled if that fails.
+     */
+    async removeMemberAndRotate(spaceId, accountId, privateKey) {
+      const detail = await this.getSpace(spaceId)
+      const previous = await this.keyContext(spaceId, detail.wrappedSpaceKey, privateKey)
+      await this.removeMember(spaceId, accountId)
+      const members = detail.members.filter((member) => member.accountId !== accountId)
+      const rotated = await this.rotateSpaceKey(spaceId, members, previous, detail.keyVersion)
+      for (const { id, email, role } of detail.invites ?? []) {
+        try {
+          await this.inviteMember({ spaceId, email, role, ...rotated })
+        } catch {
+          await this.cancelInvite(spaceId, id)
+        }
+      }
+      return rotated
     },
     async unwrapKey(wrappedSpaceKey, privateKeyPkcs8) {
       return unwrapSpaceKey(wrappedSpaceKey, privateKeyPkcs8)
