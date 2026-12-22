@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.99.2] — 2026-12-22
+
+Ao entrar no código em linha com as setas, o cursor fica junto ao texto. Veja os [detalhes da versão](changelog/0.99.2.md).
+
 ## [0.99.1] — 2026-12-16
 
 Corrigimos a sombra quadrada no botão de atualização. Veja os [detalhes da versão](changelog/0.99.1.md).

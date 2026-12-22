@@ -181,3 +181,30 @@ test('the menu of an alert turns it into another block and changes its type', as
   await menu.getByRole('menuitemradio', { name: 'Parágrafo', exact: true }).click()
   await source(page, '# Nota\n\nCuidado aqui\n\nOutro')
 })
+
+test('arrows entering inline code place the caret against the text', async ({ page }) => {
+  await fill(page, '# Nota\n\n- 410 `Exemplo`')
+  const token = page.locator('.cm-md-inline-code')
+  await token.click()
+  await page.keyboard.press('End')
+  for (const [arrow, edge] of [
+    ['ArrowLeft', 'right'],
+    ['ArrowRight', 'left'],
+  ]) {
+    if (edge === 'left') {
+      await page.keyboard.press('End')
+      for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft')
+    }
+    await page.keyboard.press(arrow)
+    await expect
+      .poll(async () => {
+        const x = await token.evaluate((el, side) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return range.getBoundingClientRect()[side]
+        }, edge)
+        return Math.abs((await page.locator('.cm-cursor-primary').first().boundingBox()).x - x)
+      })
+      .toBeLessThan(2)
+  }
+})

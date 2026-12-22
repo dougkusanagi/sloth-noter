@@ -199,6 +199,27 @@ const blockGroups = [
 
 const searchText = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
+function enterInlineCode(view, forward) {
+  const { doc, selection } = view.state
+  if (!selection.main.empty || selection.ranges.length !== 1) return false
+  const { head } = selection.main
+  const line = doc.lineAt(head)
+  const offset = head - line.from
+  if (line.text[offset - (forward ? 0 : 1)] !== '`' || insideCodeBlock(view.state, line))
+    return false
+  const code = inlineSyntax(line.text).find(
+    (token) => token.kind === 'code' && (forward ? token.start : token.end) === offset,
+  )
+  if (!code) return false
+  const pos = line.from + (forward ? code.contentStart : code.contentEnd)
+  view.dispatch({
+    selection: EditorSelection.create([EditorSelection.cursor(pos, forward ? 1 : -1)]),
+    scrollIntoView: true,
+    userEvent: 'select',
+  })
+  return true
+}
+
 /** The groups and entries that match the search; an entry found by a variant runs that variant. */
 function filterBlockGroups(query) {
   const wanted = searchText(query.trim())
@@ -859,6 +880,8 @@ function EditorContent({
         { key: 'ArrowDown', run: (view) => moveTable(view, 'down') },
         { key: 'ArrowLeft', run: (view) => moveTable(view, 'left') },
         { key: 'ArrowRight', run: (view) => moveTable(view, 'right') },
+        { key: 'ArrowLeft', run: (view) => enterInlineCode(view, false) },
+        { key: 'ArrowRight', run: (view) => enterInlineCode(view, true) },
         { key: 'Home', run: (view) => moveTable(view, 'home') },
         { key: 'End', run: (view) => moveTable(view, 'end') },
         { key: 'Backspace', run: (view) => moveTable(view, 'backspace') },
