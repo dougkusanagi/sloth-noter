@@ -123,6 +123,8 @@ import {
   isMenuEntryCurrent,
   menuKind,
   turnBlocksInto,
+  listTableChange,
+  applyListTable,
 } from './editor/block-actions.js'
 import { blockGaps } from './editor/block-gaps.js'
 
@@ -386,6 +388,7 @@ function EditorContent({
       below: start.top <= 55,
       inCode,
       kind,
+      canConvertList: !inCode && Boolean(selectionTable(view)),
       colors: selectedColors(text, selection.from, selection.to),
       blockColors: blocks.length
         ? blockColorMetadata(view.state.doc.line(blocks[0].first).text) || {}
@@ -415,6 +418,16 @@ function EditorContent({
   }, [toolbar])
 
   // The blocks the selection touches, for "Turn into".
+  function selectionTable(view) {
+    const { doc, selection } = view.state
+    const { from, to } = selection.main
+    if (selection.ranges.length !== 1 || from === to) return null
+    const first = doc.lineAt(from).number
+    const last = doc.lineAt(to - 1).number
+    if (first === last) return null
+    return listTableChange(doc, first, [t('block.itemColumn'), t('block.statusColumn')], last)
+  }
+
   function selectedBlocks(view) {
     const { from, to } = view.state.selection.main
     const doc = view.state.doc
@@ -1697,6 +1710,19 @@ function EditorContent({
                   />
                 </div>
               </details>
+              {toolbar.canConvertList && (
+                <ShortcutButton
+                  type="button"
+                  label={t('block.listTable')}
+                  onClick={() => {
+                    const view = viewRef.current
+                    const change = view && selectionTable(view)
+                    if (change) applyListTable(view, change)
+                  }}
+                >
+                  <TableIcon size={16} aria-hidden="true" />
+                </ShortcutButton>
+              )}
               {!toolbar.inCode && toolbar.kind && (
                 <>
                   <button

@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.103.0] — 2026-12-22
+
+Converta os itens selecionados de uma lista em tabela pelo menu flutuante. Veja os [detalhes da versão](changelog/0.103.0.md).
+
 ## [0.102.1] — 2026-12-22
 
 Com as abas ocultas, o menu e os controles da janela continuam visíveis ao rolar a nota. Veja os [detalhes da versão](changelog/0.102.1.md).

@@ -11,6 +11,7 @@ import { openPopupMenu } from './popup-menu.js'
 import {
   HEADING_LEVELS,
   listTableChange,
+  applyListTable,
   TURN_INTO_MENU,
   addBlockBelow,
   calloutTypeOf,
@@ -239,14 +240,7 @@ function blockMenu(view, block, anchor, onClose) {
         ])
         if (table)
           menu.append(
-            item(blockIconMarkup.table, t('block.listTable'), () => {
-              view.dispatch({
-                changes: table,
-                selection: { anchor: table.from },
-                userEvent: 'formatacao',
-              })
-              view.focus()
-            }),
+            item(blockIconMarkup.table, t('block.listTable'), () => applyListTable(view, table)),
           )
         const indent = (outdent) => () => {
           const doc = view.state.doc

@@ -201,14 +201,26 @@ export function addBlockBelow(view, lastLine) {
     requestAnimationFrame(() => view.dom.dispatchEvent(new CustomEvent(OPEN_INSERT_EVENT)))
 }
 
-export function listTableChange(doc, line, headings) {
+export function listTableChange(doc, line, headings, lastLine) {
   const list = markdownTree(doc.toString()).children.find(
     (node) =>
       node.type === 'list' && node.position.start.line <= line && line <= node.position.end.line,
   )
-  if (!list || list.children.length < 2) return null
+  if (!list) return null
+  const items =
+    lastLine == null
+      ? list.children
+      : list.children.filter(
+          (item) => item.position.start.line >= line && item.position.end.line <= lastLine,
+        )
+  if (
+    items.length < 2 ||
+    (lastLine != null &&
+      (items[0].position.start.line !== line || items.at(-1).position.end.line !== lastLine))
+  )
+    return null
   const rows = []
-  for (const item of list.children) {
+  for (const item of items) {
     const [paragraph] = item.children
     if (
       item.checked != null ||
@@ -228,10 +240,16 @@ export function listTableChange(doc, line, headings) {
   }
   if (!rows.some((row) => row[1])) return null
   return {
-    from: doc.line(list.position.start.line).from,
-    to: list.position.end.offset,
-    insert: [headings, ['---', '---'], ...rows]
-      .map((row) => '| ' + row.join(' | ') + ' |')
-      .join('\n'),
+    from: doc.line(items[0].position.start.line).from,
+    to: items.at(-1).position.end.offset,
+    insert:
+      (items[0] === list.children[0] ? '' : '\n') +
+      [headings, ['---', '---'], ...rows].map((row) => '| ' + row.join(' | ') + ' |').join('\n') +
+      (items.at(-1) === list.children.at(-1) ? '' : '\n'),
   }
+}
+
+export function applyListTable(view, changes) {
+  view.dispatch({ changes, selection: { anchor: changes.from }, userEvent: 'formatacao' })
+  view.focus()
 }

@@ -222,3 +222,24 @@ test('arrows entering inline code place the caret against the text', async ({ pa
       .toBeLessThan(2)
   }
 })
+for (const width of [390, 1280])
+  test('floating toolbar converts only selected list items at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 })
+    await page.goto('/')
+    await fill(
+      page,
+      '# Estoque\n\nLista de produtos\n\n- 100\n- 101 `Em revisão`\n- 102 `Sem imagem`\n- 103\n\nFim',
+    )
+    await page.locator('.cm-line', { hasText: '102' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.keyboard.press('Shift+Home')
+    const toolbar = page.locator('.format-toolbar')
+    await expect(toolbar).toBeVisible()
+    await toolbar.getByRole('button', { name: 'Converter lista em tabela' }).click()
+    await expect(page.locator('.cm-md-table-cell', { hasText: '101' })).toBeVisible()
+    await source(
+      page,
+      '# Estoque\n\nLista de produtos\n\n- 100\n\n| Item | Situação |\n| --- | --- |\n| 101 | `Em revisão` |\n| 102 | `Sem imagem` |\n\n- 103\n\nFim',
+    )
+  })
