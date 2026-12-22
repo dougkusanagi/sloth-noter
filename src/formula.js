@@ -28,7 +28,7 @@ export function isFormula(text) {
 }
 
 // Removes simple Markdown emphasis so "**10**" still counts as a number.
-function plainText(text) {
+export function plainText(text) {
   return String(text ?? '')
     .replace(/<br\s*\/?\s*>/gi, ' ')
     .replace(/(\*\*|__|~~|\*|_|`)(.+?)\1/g, '$2')

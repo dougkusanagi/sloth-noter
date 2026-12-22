@@ -8,11 +8,11 @@ const markdown = async (page) => {
   await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
   return value
 }
-async function setup(page) {
+async function setup(page, content = source) {
   await page.setViewportSize({ width: 1100, height: 760 })
   await page.goto('/')
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
-  await page.locator('textarea').fill(source)
+  await page.locator('textarea').fill(content)
   await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
 }
 
@@ -380,4 +380,18 @@ test('Ctrl+Shift+Z redoes in a cell being edited on Windows', async ({ page }) =
   await expect(editing).not.toContainText('XYZ')
   await page.keyboard.press('Control+Shift+z')
   await expect(editing).toContainText('AbcXYZ')
+})
+
+test('sorting from the column menu moves entire rows and supports undo', async ({ page }) => {
+  const original =
+    '# Estoque\n\n| Item | Situação |\n| --- | --- |\n| 112 | Em revisão |\n| 9 | Sem imagem |\n|  |  |'
+  await setup(page, original)
+  await rows(page).first().hover()
+  await page.locator('.cm-table-column-segment').first().click()
+  await page.getByRole('menuitem', { name: 'Ordenar por' }).click()
+  await page.getByRole('menuitem', { name: 'Crescente', exact: true }).click()
+  await expect(rows(page).nth(1)).toContainText('Sem imagem')
+  await page.keyboard.press('Control+z')
+  await expect(rows(page).nth(1)).toContainText('Em revisão')
+  expect(await markdown(page)).toBe(original)
 })

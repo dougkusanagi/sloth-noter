@@ -1,3 +1,4 @@
+import { evaluateTable, parseNumber, plainText, translateFormula } from './formula.js'
 // Spreadsheet-style operations on the lines of a Markdown table. Rows are
 // counted like the table shows them: row 0 is the header, row 1 the first body
 // row (the divider line is skipped).
@@ -212,4 +213,55 @@ export function rememberCopiedCells(text, top, left) {
 export function copiedCellsOffset(text, top, left) {
   if (!copiedCells || copiedCells.text !== text) return null
   return { row: top - copiedCells.top, column: left - copiedCells.left }
+}
+
+export function sortTableRows(lines, flags, column, direction, language) {
+  const values = tableValues(lines)
+  const results = evaluateTable(values)
+  const collator = new Intl.Collator(language, { numeric: true, sensitivity: 'base' })
+  const order = values.map((cells, row) => {
+    const raw = plainText(decodeCell(cells[column]))
+    const result = results[row]?.[column]
+    const key = result ? (result.error ?? result.value ?? '') : (parseNumber(raw) ?? raw)
+    return { row, key }
+  })
+  const header = flags.headerRow ? order.shift() : null
+  order.sort((a, b) => {
+    if (a.key === '' || b.key === '') return Number(a.key === '') - Number(b.key === '')
+    const numericA = typeof a.key === 'number',
+      numericB = typeof b.key === 'number'
+    const delta =
+      numericA !== numericB
+        ? Number(numericB) - Number(numericA)
+        : numericA
+          ? a.key - b.key
+          : collator.compare(a.key, b.key)
+    return direction * delta
+  })
+  if (header) order.unshift(header)
+  const next = [...lines]
+  const positions = []
+  order.forEach(({ row }, index) => {
+    positions[row] = index
+    let line = lines[tableLineIndex(row)]
+    if (index !== row && line.includes('=')) {
+      for (const cell of parseTableLine(line).cells.reverse()) {
+        const translated = translateFormula(cell.value, index - row, 0)
+        if (translated !== cell.value)
+          line = line.slice(0, cell.from) + translated + line.slice(cell.to)
+      }
+    }
+    next[tableLineIndex(index)] = line
+  })
+  const moved = { ...flags }
+  for (const name of ['colors', 'textColors', 'halign', 'valign']) {
+    moved[name] = Object.fromEntries(
+      Object.entries(flags[name]).map(([key, value]) => {
+        const [row, col] = key.split(':')
+        return [`${positions[row] ?? row}:${col}`, value]
+      }),
+    )
+  }
+  if (flags.heights.length) moved.heights = order.map(({ row }) => flags.heights[row] ?? 0)
+  return { lines: next, flags: moved }
 }

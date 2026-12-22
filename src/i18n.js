@@ -1461,6 +1461,9 @@ const messages = {
     'columns.pasteInterrupted':
       'O texto não foi colado porque a coluna mudou. Cole novamente no local desejado.',
     'table.menu.colors': 'Cores',
+    'table.menu.sort': 'Ordenar por',
+    'table.menu.asc': 'Crescente',
+    'table.menu.desc': 'Decrescente',
     'table.menu.align': 'Alinhamento',
     'table.menu.horizontal': 'Horizontal',
     'table.menu.vertical': 'Vertical',
@@ -3027,6 +3030,9 @@ const messages = {
     'columns.pasteInterrupted':
       'The text was not pasted because the column changed. Paste again at the desired position.',
     'table.menu.colors': 'Colors',
+    'table.menu.sort': 'Sort by',
+    'table.menu.asc': 'Ascending',
+    'table.menu.desc': 'Descending',
     'table.menu.align': 'Alignment',
     'table.menu.horizontal': 'Horizontal',
     'table.menu.vertical': 'Vertical',

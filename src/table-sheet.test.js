@@ -5,6 +5,7 @@ import {
   encodeCell,
   parseTsv,
   rangeCells,
+  sortTableRows,
   tableClearCells,
   tableToggleCellsWrap,
   tableValues,
@@ -71,4 +72,32 @@ test('TSV round trips quotes, tabs and line breaks', () => {
     ['3', '4'],
   ])
   assert.deepEqual(parseTsv('só um'), [['só um']])
+})
+
+const flags = {
+  headerRow: true,
+  colors: { '1:0': 'blue' },
+  textColors: {},
+  halign: {},
+  valign: {},
+  heights: [32, 40, 50],
+}
+test('sorting by numeric formula moves styles and translates relative references', () => {
+  const data = [...lines.slice(0, 2), '| 112 | =A2+$A$1 |', '| 9 | =A3+$A$1 |', '|  |  |']
+  data[0] = '| 1 | Total |'
+  const sorted = sortTableRows(data, flags, 1, 1, 'pt-BR')
+  assert.deepEqual(sorted.lines, [
+    data[0],
+    data[1],
+    '| 9 | =A2+$A$1 |',
+    '| 112 | =A3+$A$1 |',
+    data[4],
+  ])
+  assert.deepEqual(sorted.flags.colors, { '2:0': 'blue' })
+  assert.deepEqual(sorted.flags.heights, [32, 50, 40, 0])
+})
+test('descending text sort includes the first row without a header, keeps ties stable and blanks last', () => {
+  const data = ['| 1 | `Água` |', lines[1], '| 2 |  |', '| 3 | Zebra |', '| 4 | água |']
+  const sorted = sortTableRows(data, { ...flags, headerRow: false }, 1, -1, 'pt-BR')
+  assert.deepEqual(sorted.lines, [data[3], data[1], data[0], data[4], data[2]])
 })

@@ -14,6 +14,7 @@ import {
   decodeCell,
   normalizeRange,
   rememberCopiedCells,
+  sortTableRows,
   tableCellsWrapped,
   tableClearCells,
   tableToggleCellsWrap,
@@ -189,6 +190,9 @@ function sizeColumnGuides(root, tableKey) {
 
 const menuIcons = {
   ...blockIconMarkup,
+  sort: iconMarkup('<path d="M3 5h9M3 10h6M3 15h3M15 4v12m-3-3 3 3 3-3"/>'),
+  asc: iconMarkup('<path d="M10 16V4m-5 5 5-5 5 5"/>'),
+  desc: iconMarkup('<path d="M10 4v12m-5-5 5 5 5-5"/>'),
   headerRow: iconMarkup(
     '<rect x="3.5" y="4" width="13" height="12" rx="1.5" /><path d="M3.5 8h13" stroke-width="3" /><path d="M3.5 12h13M8 8v8M12 8v8" />',
   ),
@@ -342,6 +346,21 @@ export function openTableMenu(view, tableFirst, anchor, options = {}) {
       setTableCellsAlign(view, tableFirst, cells, 'halign', null)
     } else setTableCellsAlign(view, tableFirst, cells, 'halign', next)
   }
+  const sort = (direction) => {
+    const sorted = sortTableRows(lines, flags, box.left, direction, currentLanguage())
+    const doc = view.state.doc
+    const meta = tableFlagsLine(doc, table)
+    const from = meta?.from ?? doc.line(table.first).from
+    const comment = meta ? flagsComment(sorted.flags) : ''
+    const prefix = comment ? comment + '\n' : ''
+    view.dispatch({
+      changes: { from, to: doc.line(table.last).to, insert: prefix + sorted.lines.join('\n') },
+      selection: { anchor: from + prefix.length },
+      effects: clearAxis(),
+      userEvent: 'formatacao',
+    })
+    view.focus()
+  }
   const danger = (button) => {
     const on = (value) => view.contentDOM.classList.toggle('cm-table-danger', value)
     button.addEventListener('mouseenter', () => on(true))
@@ -377,6 +396,16 @@ export function openTableMenu(view, tableFirst, anchor, options = {}) {
           { checked: flags.headerColumn },
         ),
         separator(),
+        ...(box.kind === 'column' && box.left === box.right && rows > (flags.headerRow ? 2 : 1)
+          ? [
+              submenu(menuIcons.sort, t('table.menu.sort'), (panel) =>
+                panel.append(
+                  item(menuIcons.asc, t('table.menu.asc'), () => sort(1)),
+                  item(menuIcons.desc, t('table.menu.desc'), () => sort(-1)),
+                ),
+              ),
+            ]
+          : []),
         submenu(menuIcons.palette, t('table.menu.colors'), (panel) =>
           panel.append(
             colorPalettePanel({
@@ -988,11 +1017,7 @@ export function isTableFlagsLine(doc, number) {
   return tableAt(doc, number + 1)?.first === number + 1
 }
 
-export function setTableFlags(view, tableFirst, change) {
-  const doc = view.state.doc
-  const table = tableAt(doc, tableFirst)
-  if (!table) return false
-  const flags = { ...tableFlags(doc, table), ...change }
+function flagsComment(flags) {
   const words = [
     ...cellColorWord('colors', flags.colors),
     ...cellColorWord('text', flags.textColors),
@@ -1003,7 +1028,15 @@ export function setTableFlags(view, tableFirst, change) {
     ...(flags.headerRow ? [] : ['no-header-row']),
     ...(flags.headerColumn ? ['header-column'] : []),
   ]
-  const comment = words.length ? `<!-- sloth:table ${words.join(' ')} -->` : ''
+  return words.length ? `<!-- sloth:table ${words.join(' ')} -->` : ''
+}
+
+export function setTableFlags(view, tableFirst, change) {
+  const doc = view.state.doc
+  const table = tableAt(doc, tableFirst)
+  if (!table) return false
+  const flags = { ...tableFlags(doc, table), ...change }
+  const comment = flagsComment(flags)
   const current = tableFlagsLine(doc, table)
   const lineBreak = view.state.lineBreak
   const changes = current
