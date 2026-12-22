@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.110.0] — 2026-12-22
+
+Mude o tamanho do texto com Ctrl e a roda do mouse. Veja os [detalhes da versão](changelog/0.110.0.md).
+
 ## [0.109.3] — 2026-12-22
 
 Redefinir a senha com a chave de recuperação mantém o acesso aos espaços compartilhados, com o servidor atualizado. Veja os [detalhes da versão](changelog/0.109.3.md).

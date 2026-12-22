@@ -122,6 +122,7 @@ O menu **Atalhos de teclado** (e **Configurações → Atalhos**) lista as combi
 | Bloco de código                                   | Ctrl+Shift+crase                |
 | Ajuda de atalhos                                  | Ctrl+Shift+/                    |
 | Tamanho de texto: aumentar / diminuir / restaurar | Ctrl++ / Ctrl+- / Ctrl+0        |
+| Tamanho de texto pelo mouse (sobre a nota)        | Ctrl + rolagem                  |
 
 Os novos atalhos de títulos H2–H4, tabela, imagem, lista numerada e bloco de código funcionam nos modos Padrão e Código. No macOS, use **Cmd+Option+Shift** com a mesma tecla, preservando os atalhos do sistema para capturas. Títulos e listas se aplicam às linhas selecionadas; um título já no mesmo nível volta a ser texto. Tabela preserva o parágrafo selecionado e bloco de código envolve o texto selecionado. No título principal da nota, um novo bloco é inserido abaixo dele. Imagem abre o painel de inserção no Padrão e o seletor de arquivos no Código.
 

@@ -70,7 +70,7 @@ import { usePrefs } from './hooks/use-prefs.js'
 import { ImageLibrary } from './components/image-library.jsx'
 import { readNoteFile, splitDrop } from './note-drop.js'
 import { externalNote, isExternalNote } from './external-notes.js'
-import { appShortcut } from './shortcuts.js'
+import { appShortcut, wheelSteps } from './shortcuts.js'
 import { setShortcutOverrides, shortcutKeys } from './shortcut-registry.js'
 import { blockShortcut, formatShortcut, shortcutEdit } from './editor-shortcuts.js'
 import { blockEdit } from './insert-block.js'
@@ -514,6 +514,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   function updatePrefs(change) {
     savePrefs('wrapLines' in change ? { ...change, wrapLinesByNote: {} } : change)
   }
+  const updatePrefsRef = useRef(updatePrefs)
+  updatePrefsRef.current = updatePrefs
   const {
     previewId,
     setPreviewId,
@@ -2346,6 +2348,24 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
   })
+
+  // Ctrl+scroll over the note changes the text size, like Ctrl++ and Ctrl+-.
+  useEffect(() => {
+    const steps = wheelSteps()
+    const onWheel = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+      if (!event.target.closest?.('.editor-shell')) return
+      event.preventDefault()
+      const step = steps(event)
+      if (!step) return
+      const size = current.current.preferences.fontSize
+      const fontSize = Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, size + step))
+      if (fontSize !== size) updatePrefsRef.current({ fontSize })
+    }
+    // React listens to the wheel passively, where preventDefault has no effect.
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [current])
 
   /** Replaces the active note with `next` as one undo step, touching only what changed. */
   function replaceActiveBody(next) {

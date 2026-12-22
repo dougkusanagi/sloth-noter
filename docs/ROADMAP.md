@@ -66,7 +66,6 @@ Ideias avaliadas contra o contrato acima, para avaliação após as prioridades 
 
 - **Nota nova ao abrir** (opção): o app já abre na última nota; quem quer anotar rápido prefere uma página em branco.
 - **Quebra de linha opcional** no editor.
-- **Zoom com Ctrl+rolagem** além de Ctrl++/−.
 - **Atalho global** para trazer o app (plugin `global-shortcut` do Tauri; só vale se não pesar).
 - Fora de escopo: temas personalizados e plugins.
 
