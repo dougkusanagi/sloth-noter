@@ -28,6 +28,7 @@ import { FoldToggleWidget, foldField, foldRange, isFolded } from './folding.js'
 import { codeTokens, syntaxRanges } from '../syntax-highlight.js'
 import {
   sectionProgress,
+  noteTasks,
   resolvedTasks,
   sectionChecklists,
   sectionTaskChanges,
@@ -36,7 +37,15 @@ import {
 } from '../tasks.js'
 import { Facet, StateEffect } from '@codemirror/state'
 import { progressBadge } from '../progress-badge.js'
-import { taskDateLabel, taskDates, taskDueState, taskStampText } from '../task-dates.js'
+import {
+  setTaskDate,
+  taskDateLabel,
+  taskDates,
+  taskDueState,
+  taskStampText,
+} from '../task-dates.js'
+import { taskIcon } from './task-icons.js'
+import { DATE_KINDS } from './task-date-picker.js'
 import { onLongPress, openTaskMenu } from './task-menu.js'
 import { unarchiveTask } from '../task-archive.js'
 import { documentChanges } from '../search-scope.js'
@@ -309,9 +318,26 @@ class TaskDateWidget extends WidgetType {
       this.stamp.closed === other.stamp.closed
     )
   }
-  toDOM() {
+  toDOM(view) {
     const badge = document.createElement('time')
     badge.className = 'task-date'
+    if (!view.state.facet(staticDocument) && DATE_KINDS.includes(this.stamp.kind)) {
+      badge.dataset.editable = ''
+      badge.addEventListener('mousedown', (event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.stopPropagation()
+      })
+      badge.addEventListener('click', (event) => {
+        event.stopPropagation()
+        const box = badge.getBoundingClientRect()
+        openLineTaskMenu(view, view.posAtDOM(badge), {
+          x: box.left,
+          y: box.bottom + 4,
+          dateKind: this.stamp.kind,
+        })
+      })
+    }
     badge.dataset.kind = this.stamp.kind
     if (this.stamp.kind === 'due' && !this.stamp.closed)
       badge.dataset.state = taskDueState(this.stamp.iso)
@@ -319,6 +345,7 @@ class TaskDateWidget extends WidgetType {
     badge.title = taskDateLabel(this.stamp)
     badge.setAttribute('aria-label', badge.title)
     badge.textContent = taskStampText(this.stamp)
+    if (DATE_KINDS.includes(this.stamp.kind)) badge.prepend(taskIcon(this.stamp.kind))
     return badge
   }
   ignoreEvent() {
@@ -352,6 +379,46 @@ export function dispatchTaskStatus(view, mark, status) {
   return true
 }
 
+/**
+ * Opens the menu of the task on the line at `pos` (status and dates). False when that line is
+ * not a task. `dateKind` opens the calendar of one date at once.
+ */
+export function openLineTaskMenu(view, pos, { x, y, dateKind } = {}) {
+  const line = view.state.doc.lineAt(pos)
+  const tasks = noteTasks(view.state.doc.toString())
+  const task = tasks.find((item) => item.offset === line.from)
+  if (!task || view.state.facet(staticDocument)) return false
+  const coords = view.coordsAtPos(line.from)
+  const box = view.domAtPos(line.from).node
+  const row = (box.nodeType === 1 ? box : box.parentElement)?.closest('.cm-line')
+  const change = (edit) => {
+    const text = view.state.doc.toString()
+    const next = edit(text)
+    if (next !== text)
+      view.dispatch({
+        changes: documentChanges(text, next),
+        annotations: isolateHistory.of('full'),
+        userEvent: 'tarefa',
+      })
+  }
+  openTaskMenu({
+    x: x ?? coords?.left ?? 0,
+    y: y ?? (coords?.bottom ?? 0) + 4,
+    current: task.status,
+    // A checklist linked to other tasks has an automatic status.
+    statuses: !row?.querySelector('.task-checkbox:disabled'),
+    dateKind,
+    dates: {
+      text: task.text,
+      onChange: (kind, iso) => change((text) => setTaskDate(text, task.mark, kind, iso)),
+    },
+    restoreFocus: () => view.focus(),
+    onUnarchive: task.archived ? () => change((text) => unarchiveTask(text, task.mark)) : undefined,
+    onSelect: (status) => dispatchTaskStatus(view, task.mark, status),
+  })
+  return true
+}
+
 class TaskWidget extends WidgetType {
   constructor(checked, at, partial, automatic, status, archived, readOnly) {
     super()
@@ -381,26 +448,8 @@ class TaskWidget extends WidgetType {
     input.className = 'task-checkbox cm-task-checkbox'
     input.addEventListener('mousedown', (event) => event.preventDefault())
     const openMenu = (x, y) => {
-      if (input.disabled) return
-      const mark = Number(input.dataset.mark)
-      openTaskMenu({
-        x,
-        y,
-        current: input.dataset.status,
-        restoreFocus: () => view.focus(),
-        onUnarchive:
-          input.dataset.archived === undefined
-            ? undefined
-            : () => {
-                const text = view.state.doc.toString()
-                const next = unarchiveTask(text, mark)
-                if (next !== text)
-                  view.dispatch({ changes: documentChanges(text, next), userEvent: 'tarefa' })
-              },
-        onSelect: (status) => {
-          dispatchTaskStatus(view, mark, status)
-        },
-      })
+      if (!view.state.facet(staticDocument))
+        openLineTaskMenu(view, Number(input.dataset.mark), { x, y })
     }
     input.addEventListener('contextmenu', (event) => {
       event.preventDefault()
@@ -950,7 +999,16 @@ export function decorationsFor(view, displaySelection = view.state.selection) {
               ),
             }).range(line.from, line.from + task[0].length),
           )
-        const stamps = active ? [] : taskDates(line.text)
+        // A date stays a chip while its task is edited, until the cursor goes into or after it.
+        const stamps = taskDates(line.text).filter(
+          (stamp) =>
+            !active ||
+            !view.state.selection.ranges.some(
+              (range) =>
+                range.to > line.from + stamp.index &&
+                range.from <= line.from + stamp.index + stamp.length,
+            ),
+        )
         for (const stamp of stamps)
           ranges.push(
             Decoration.replace({ widget: new TaskDateWidget(stamp) }).range(

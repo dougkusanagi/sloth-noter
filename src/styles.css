@@ -354,7 +354,7 @@ textarea:focus-visible {
     background 0.1s var(--ease),
     transform var(--fast) var(--ease);
 }
-.document-color-menu > summary:is(:hover,:focus-visible),
+.document-color-menu > summary:is(:hover, :focus-visible),
 .format-toolbar button:hover,
 .format-toolbar button:focus-visible {
   background: var(--hover);
@@ -3462,49 +3462,130 @@ body.cm-section-dragging * {
   background: var(--hover);
 }
 
-/* Task status menu (right click, long press or menu key on a task checkbox). */
+/* Task menu (right click, long press or menu key on a task): dates, status and other actions. */
 .task-status-menu {
   position: fixed;
   z-index: 60;
-  display: grid;
-  min-width: 190px;
-  padding: 4px;
-  border-radius: var(--radius);
-  background: var(--panel, var(--bg));
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 10px 28px rgb(0 0 0 / 0.28);
+  box-sizing: border-box;
+  width: 272px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--popover);
+  box-shadow: var(--bevel), var(--shadow-pop);
+  color: var(--ink);
   font: 13px/1.3 var(--ui);
+  transform-origin: top left;
 }
-.task-status-item {
-  display: grid;
-  grid-template-columns: 18px 1fr auto;
+.task-menu-title {
+  display: none;
+}
+.task-menu-group + .task-menu-group {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.task-menu-caption {
+  display: block;
+  padding: 5px 10px 3px;
+  color: var(--muted);
+  font: 600 11px/1.3 var(--ui);
+}
+.task-menu-icon {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 8px;
+  justify-content: center;
+}
+.task-status-item,
+.task-date-option,
+.task-date-remove,
+.task-date-nav,
+.task-date-day {
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 7px;
   background: transparent;
   color: var(--ink);
-  text-align: left;
+  font: 13px var(--ui);
   cursor: pointer;
+  transition: background 0.08s var(--ease);
 }
-.task-status-item:hover,
-.task-status-item:focus-visible {
-  background: var(--control);
+.task-status-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 10px;
+  text-align: left;
+}
+.task-status-item > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-status-item > .task-menu-icon,
+.task-date-option > .task-menu-icon {
+  color: var(--muted);
+}
+:is(.task-status-item, .task-date-option, .task-date-remove, .task-date-nav, .task-date-day):is(
+  :hover,
+  :focus-visible
+) {
+  background: var(--hover);
   outline: none;
 }
+/* Opened by pointer, the focused item is only tinted; the ring comes with the keyboard. */
+.task-status-menu[data-keyboard]
+  :is(
+    .task-status-item,
+    .task-date-option,
+    .task-date-remove,
+    .task-date-nav,
+    .task-date-day
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .task-status-item[aria-checked='true'] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   font-weight: 600;
 }
 .task-status-item kbd {
   color: var(--muted);
   font: 11px var(--ui);
 }
+.task-date-line {
+  display: flex;
+  align-items: center;
+}
+.task-date-value {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.task-date-value[data-set] {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.task-date-value[data-overdue] {
+  color: var(--danger);
+}
+.task-date-line:has(.task-date-value[data-set]) .task-date-row > .task-menu-icon {
+  color: var(--accent);
+}
+.task-status-item.task-date-clear {
+  flex: none;
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+}
 .task-status-dot {
-  width: 14px;
-  height: 14px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   box-sizing: border-box;
   border: 1.5px solid var(--muted);
   border-radius: 50%;
@@ -3522,7 +3603,147 @@ body.cm-section-dragging * {
   background: var(--accent);
 }
 .task-status-item[data-status='canceled'] .task-status-dot {
-  opacity: 0.55;
+  background: linear-gradient(
+    45deg,
+    transparent 45%,
+    var(--muted) 45%,
+    var(--muted) 55%,
+    transparent 55%
+  );
+}
+
+/* Calendar of one task date. */
+.task-status-menu[data-view='date'] {
+  padding: 8px;
+}
+.task-date-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 8px;
+}
+.task-date-header > .task-menu-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.task-date-header :is(strong, small) {
+  display: block;
+}
+.task-date-header strong {
+  font: 600 14px/1.3 var(--ui);
+}
+.task-date-header small {
+  color: var(--muted);
+  font: 12px/1.35 var(--ui);
+}
+.task-date-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  text-align: left;
+}
+.task-date-option > span:nth-child(2) {
+  flex: 1;
+}
+.task-date-option small {
+  color: var(--muted);
+  font: 12px var(--ui);
+}
+.task-date-calendar {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.task-date-month {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+.task-date-month > span {
+  flex: 1;
+  font-weight: 600;
+  text-align: center;
+}
+.task-date-nav {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+.task-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  justify-items: center;
+}
+.task-date-grid abbr {
+  padding: 4px 0;
+  color: var(--muted);
+  font: 11px var(--ui);
+  text-decoration: none;
+}
+.task-date-day {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.task-date-day[data-outside] {
+  color: var(--muted);
+}
+.task-date-day[aria-current='date'] {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.task-date-day[aria-current='date']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  translate: -50% 0;
+}
+.task-date-day[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 700;
+}
+.task-date-option[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
+}
+.task-date-option[aria-pressed='true'] > .task-menu-icon {
+  color: var(--accent);
+}
+.task-date-remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  margin-top: 6px;
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task-status-menu {
+    animation: pop-in 0.18s var(--ease) both;
+  }
 }
 
 /* The YAML block (properties) at the top of a note: plain text in a quiet box. */
@@ -3654,6 +3875,7 @@ body.cm-section-dragging * {
 .task-date {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   margin-inline-start: 0.5em;
   padding: 1px 7px;
   border-radius: 999px;
@@ -3666,6 +3888,24 @@ body.cm-section-dragging * {
   text-decoration: none;
   vertical-align: 0.1em;
   white-space: nowrap;
+}
+button.task-date,
+.task-date[data-editable] {
+  position: relative;
+  border: 0;
+  cursor: pointer;
+}
+button.task-date:hover,
+.task-date[data-editable]:hover {
+  box-shadow: 0 0 0 1px var(--edge-strong);
+}
+button.task-date:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.task-date svg {
+  width: 12px;
+  height: 12px;
 }
 .task-date[data-kind='canceled'] {
   opacity: 0.8;

@@ -135,6 +135,8 @@ import {
   TaskFilterChips,
   TaskFilterMenu,
 } from '../components/library-menus.jsx'
+import { backInTaskMenu } from '../editor/task-menu.js'
+import { setTaskDate } from '../task-dates.js'
 import { TasksLibrary } from '../components/tasks-library.jsx'
 import { ChangelogPanel } from '../components/changelog-panel.jsx'
 import { AndroidUpdateRow, useAndroidUpdates } from './android-update-row.jsx'
@@ -458,6 +460,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       },
     })
     const guardedBack = () => {
+      if (backInTaskMenu()) return true
       const move = document.querySelector('.space-move-dialog[open]')
       if (move) {
         move.querySelector('button[type="button"]')?.click()
@@ -2184,6 +2187,16 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               }
               openNote(id)
             }}
+            onDate={
+              blocked
+                ? undefined
+                : (id, mark, kind, iso) => {
+                    const note = current.current.notes.find((item) => item.id === id)
+                    const updated = note && setTaskDate(note.body, mark, kind, iso)
+                    if (note && updated !== note.body)
+                      commit(updateMobileNote(current.current, id, updated), 'tarefa')
+                  }
+            }
             onToggle={(id, mark) => {
               if (!blocked) {
                 triggerHaptic('task-done')

@@ -10,6 +10,14 @@ const ANY_STAMP = /(?:^|[ \t]+)([📅⏳🛫✅❌])[ \t]+(\d{4})-(\d{2})-(\d{2}
 const KINDS = { '📅': 'due', '⏳': 'scheduled', '🛫': 'start', '✅': 'done', '❌': 'canceled' }
 const DAY = 24 * 60 * 60 * 1000
 
+/** `2026-12-28` for a local date. */
+export const isoDate = (date) =>
+  [
+    String(date.getFullYear()).padStart(4, '0'),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-')
+
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 
 const CLOSED_BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[[xX-]\]/
@@ -33,6 +41,35 @@ export function taskDates(text) {
     })
   }
   return result
+}
+
+/**
+ * Sets, replaces or (with `iso` null) removes one date of a task text. A new date goes to the
+ * end of the text, before the closing date (`✅`/`❌`), which must stay last.
+ */
+export function withTaskDate(text, kind, iso) {
+  const mark = Object.keys(KINDS).find((key) => KINDS[key] === kind)
+  const stamps = taskDates(text).filter((stamp) => stamp.kind === kind)
+  let result = text
+  // From the last to the first, so the earlier positions stay valid. Repeated dates are merged.
+  for (let i = stamps.length - 1; i >= 0; i--) {
+    const { index, length } = stamps[i]
+    const lead = /^[ \t]*/.exec(result.slice(index))[0]
+    const value = iso && i === 0 ? `${lead}${mark} ${iso}` : ''
+    result = result.slice(0, index) + value + result.slice(index + length)
+  }
+  if (stamps.length || !iso) return result
+  const at = taskDate(result)?.index ?? result.trimEnd().length
+  return `${result.slice(0, at)} ${mark} ${iso}${result.slice(at)}`
+}
+
+/** `withTaskDate` for the task of a note whose box sits at `mark`. */
+export function setTaskDate(body, mark, kind, iso) {
+  if (body[mark - 1] !== '[' || body[mark + 1] !== ']') return body
+  const from = mark + 2
+  const end = body.indexOf('\n', from)
+  const to = end < 0 ? body.length : body[end - 1] === '\r' ? end - 1 : end
+  return body.slice(0, from) + withTaskDate(body.slice(from, to), kind, iso) + body.slice(to)
 }
 
 /** Whether an open task (`{ text, status }`) is due today or earlier. */
@@ -63,20 +100,49 @@ export function taskDueState(iso, now = new Date()) {
   return 'future'
 }
 
-/** Short visible text for a task date chip (relative for due dates, formatted otherwise). */
+/** `19/12`, with the year only when it is not the current one. */
+function shortTaskDate(date, now, language) {
+  return new Intl.DateTimeFormat(language, {
+    day: '2-digit',
+    month: '2-digit',
+    ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+  }).format(date)
+}
+
+/**
+ * Short visible text for a task date chip: what the date means and when it is ("vence amanhã",
+ * "fazer hoje", "começa em 26/12"). Closing dates and closed tasks show the plain date.
+ */
 export function taskStampText(stamp, now = new Date(), language = currentLanguage()) {
-  if (stamp.kind === 'due' && !stamp.closed) {
-    const [year, month, day] = stamp.iso.split('-').map(Number)
-    const target = new Date(year, month - 1, day)
-    if (target.getMonth() === month - 1) {
-      const days = Math.round((startOfDay(target) - startOfDay(now)) / DAY)
-      if (days < 0) return t('task.overdue', { count: Math.abs(days) })
-      if (days === 0) return t('task.dueToday')
-      if (days === 1) return t('task.dueTomorrow')
-      if (days <= 7) return t('task.dueIn', { count: days })
-    }
+  const [year, month, day] = stamp.iso.split('-').map(Number)
+  const target = new Date(year, month - 1, day)
+  const open = !stamp.closed && ['due', 'scheduled', 'start'].includes(stamp.kind)
+  if (!open || target.getMonth() !== month - 1) return formatTaskDate(stamp.iso, language)
+  const days = Math.round((startOfDay(target) - startOfDay(now)) / DAY)
+  const date = shortTaskDate(target, now, language)
+  if (stamp.kind === 'due') {
+    if (days < 0) return t('task.overdue', { count: Math.abs(days) })
+    if (days === 0) return t('task.dueToday')
+    if (days === 1) return t('task.dueTomorrow')
+    if (days <= 7) return t('task.dueIn', { count: days })
+    return t('task.dueUntil', { date })
   }
-  return formatTaskDate(stamp.iso, language)
+  const near = { '-1': 'yesterday', 0: 'today', 1: 'tomorrow' }[days]
+  const when = near ? t(`task.day.${near}`) : t('task.day.on', { date })
+  const key = stamp.kind === 'start' && days < 0 ? 'started' : stamp.kind
+  return t(`task.fromDay.${key}`, { day: when })
+}
+
+/** Only the day of a date, for a row that already says what it means: "hoje", "sáb, 19/12". */
+export function taskDayText(iso, now = new Date(), language = currentLanguage()) {
+  const [year, month, day] = iso.split('-').map(Number)
+  const target = new Date(year, month - 1, day)
+  if (target.getMonth() !== month - 1) return iso
+  const days = Math.round((startOfDay(target) - startOfDay(now)) / DAY)
+  const near = { '-1': 'yesterday', 0: 'today', 1: 'tomorrow' }[days]
+  if (near) return t(`task.day.${near}`)
+  const weekday = new Intl.DateTimeFormat(language, { weekday: 'short' }).format(target)
+  return `${weekday.replace('.', '')}, ${shortTaskDate(target, now, language)}`
 }
 
 /** Splits a task text into the text before the stamp and the stamp itself. */

@@ -536,6 +536,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     purgeNote,
     emptyTrash,
     toggleNoteTask,
+    setNoteTaskDate,
     jumpToTask,
   } = useNoteActions({
     data,
@@ -3141,6 +3142,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       query={sidebarQuery}
                       filters={taskFilters}
                       onToggle={toggleNoteTask}
+                      onDate={setNoteTaskDate}
                       onJump={jumpToTask}
                       onTrash={deleteNote}
                     />

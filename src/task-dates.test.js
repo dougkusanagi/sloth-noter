@@ -1,15 +1,19 @@
 import { matchesTaskFilter, parseBoard } from './task-board.js'
+import { quickDates } from './editor/task-date-picker.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   formatTaskDate,
+  setTaskDate,
   stripTaskDates,
   taskDate,
   taskDateQuery,
   taskDates,
+  taskDayText,
   taskDueState,
   taskMatches,
   taskStampText,
+  withTaskDate,
 } from './task-dates.js'
 import { setLanguage } from './i18n.js'
 import { noteSearchResult } from './note-search.js'
@@ -80,7 +84,16 @@ test('taskDates extracts due, scheduled, start and closing stamps', () => {
   assert.equal(taskStampText({ kind: 'due', iso: '2026-11-25' }, now, 'pt-BR'), 'vence hoje')
   assert.equal(taskStampText({ kind: 'due', iso: '2026-11-26' }, now, 'pt-BR'), 'vence amanhã')
   assert.equal(taskStampText({ kind: 'due', iso: '2026-11-28' }, now, 'pt-BR'), 'vence em 3 dias')
-  assert.equal(taskStampText({ kind: 'scheduled', iso: '2026-11-22' }, now, 'pt-BR'), '22/11/2026')
+  const text = (kind, iso) => taskStampText({ kind, iso }, now, 'pt-BR')
+  assert.equal(taskDayText('2026-11-26', now, 'pt-BR'), 'amanhã')
+  assert.equal(taskDayText('2026-11-28', now, 'pt-BR'), 'sáb, 28/11')
+  assert.equal(text('due', '2026-12-28'), 'até 28/12')
+  assert.equal(text('due', '2027-01-05'), 'até 05/01/2027')
+  assert.equal(text('scheduled', '2026-11-22'), 'fazer em 22/11')
+  assert.equal(text('scheduled', '2026-11-25'), 'fazer hoje')
+  assert.equal(text('start', '2026-11-26'), 'começa amanhã')
+  assert.equal(text('start', '2026-11-24'), 'começou ontem')
+  assert.equal(text('done', '2026-11-25'), '25/11/2026')
 })
 
 test('a closed task keeps its due date without urgency', () => {
@@ -113,4 +126,43 @@ test('the today/overdue filter reads the due date of the card and of its open su
     cards.filter((card) => matchesTaskFilter(card, filter)).map((card) => card.text.split(' ')[0])
   assert.deepEqual(names({ onlyDue: true }), ['Hoje', 'Atrasada', 'Mãe'])
   assert.deepEqual(names({ hideDone: true, query: 'f' }), ['Futura', 'Mãe'])
+})
+
+test('a task date is added, replaced and removed without touching the rest', () => {
+  assert.equal(withTaskDate('Pagar', 'due', '2026-12-28'), 'Pagar 📅 2026-12-28')
+  assert.equal(withTaskDate('Pagar  ', 'due', '2026-12-28'), 'Pagar 📅 2026-12-28  ')
+  assert.equal(
+    withTaskDate('Pagar 📅 2026-12-01 #casa', 'due', '2026-12-28'),
+    'Pagar 📅 2026-12-28 #casa',
+  )
+  assert.equal(withTaskDate('Pagar 📅 2026-12-01 #casa', 'due', null), 'Pagar #casa')
+  assert.equal(withTaskDate('Pagar', 'due', null), 'Pagar')
+  assert.equal(
+    withTaskDate('Pagar 📅 2026-12-01', 'start', '2026-11-30'),
+    'Pagar 📅 2026-12-01 🛫 2026-11-30',
+  )
+  // The closing date stays last, and a repeated date is merged into the first one.
+  assert.equal(
+    withTaskDate('Pagar ✅ 2026-12-20', 'due', '2026-12-28'),
+    'Pagar 📅 2026-12-28 ✅ 2026-12-20',
+  )
+  assert.equal(
+    withTaskDate('A 📅 2026-01-01 📅 2026-01-02', 'due', '2026-12-28'),
+    'A 📅 2026-12-28',
+  )
+})
+
+test('setting a date changes only the task at the given box, keeping CRLF', () => {
+  const body = '- [ ] A\r\n- [ ] B\r\n'
+  const mark = body.indexOf('[', 5) + 1
+  assert.equal(setTaskDate(body, mark, 'due', '2026-12-28'), '- [ ] A\r\n- [ ] B 📅 2026-12-28\r\n')
+  assert.equal(setTaskDate(body, 0, 'due', '2026-12-28'), body)
+  assert.equal(setTaskDate('- [ ] A', 3, 'scheduled', '2026-12-28'), '- [ ] A ⏳ 2026-12-28')
+})
+
+test('quick dates: today, tomorrow and the next Monday, also across the year', () => {
+  const dates = (...now) => quickDates(new Date(...now)).map(({ iso }) => iso)
+  assert.deepEqual(dates(2026, 11, 22), ['2026-12-22', '2026-12-23', '2026-12-28'])
+  assert.deepEqual(dates(2026, 11, 28), ['2026-12-28', '2026-12-29', '2027-01-04'])
+  assert.deepEqual(dates(2026, 11, 27), ['2026-12-27', '2026-12-28', '2026-12-28'])
 })

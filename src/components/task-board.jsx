@@ -26,6 +26,7 @@ import { CSS } from '@dnd-kit/utilities'
 import {
   Archive,
   CalendarClock,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   Columns3,
@@ -54,10 +55,18 @@ import {
   saveCard,
 } from '../task-note.js'
 import { archiveClosedTasks } from '../task-archive.js'
-import { openTaskMenu } from '../editor/task-menu.js'
+import { openTaskMenu, taskMenuProps } from '../editor/task-menu.js'
+import { taskIcons } from '../editor/task-icons.js'
+import { DATE_KINDS } from '../editor/task-date-picker.js'
 import { plain } from './tasks-library.jsx'
 import { TaskDateBadge } from './task-date-badge.jsx'
-import { taskDate } from '../task-dates.js'
+import {
+  setTaskDate,
+  stripTaskDates,
+  taskDates,
+  taskStampText,
+  withTaskDate,
+} from '../task-dates.js'
 import { taskSettings } from '../tasks.js'
 import { currentLanguage, t } from '../i18n.js'
 import {
@@ -153,7 +162,7 @@ function CardBody({
   onStartEdit,
   onOpenMenu,
 }) {
-  const text = taskDate(card.text)?.text ?? card.text
+  const text = stripTaskDates(card.text)
   const { clean: textWithoutTags, tags } = extractCardTags(text)
   const label = plain(textWithoutTags)
   const closed = card.children.filter(
@@ -173,7 +182,18 @@ function CardBody({
           />
         )}
         <CardContent text={textWithoutTags} />
-        <TaskDateBadge text={card.text} />
+        <TaskDateBadge
+          text={card.text}
+          closed={card.status === 'done' || card.status === 'canceled'}
+          onEdit={
+            onOpenMenu && !readOnly
+              ? (kind, element) => {
+                  const box = element.getBoundingClientRect()
+                  onOpenMenu(card, column, box.left, box.bottom + 4, element, kind)
+                }
+              : undefined
+          }
+        />
         {tags.length > 0 && (
           <span className="board-card-tags">
             {tags.map((tag) => (
@@ -278,6 +298,11 @@ function SortableCard({
     id: cardId(card.mark),
     disabled: compact || readOnly,
   })
+  const menuProps = taskMenuProps(
+    readOnly ? undefined : (x, y, element) => onOpenMenu(card, column, x, y, element),
+  )
+  // Outside the compact board a long press starts dragging, so only the right click opens it.
+  const pressProps = compact ? menuProps : { onContextMenu: menuProps.onContextMenu }
   const sortableAttrs = { ...attributes }
   delete sortableAttrs.role
   delete sortableAttrs['aria-disabled']
@@ -296,16 +321,7 @@ function SortableCard({
       data-dragged={isDragging || undefined}
       {...sortableAttrs}
       {...listeners}
-      onContextMenu={(event) => {
-        if (
-          readOnly ||
-          event.defaultPrevented ||
-          event.target.closest('a,button:not(.board-edit-hit),input')
-        )
-          return
-        event.preventDefault()
-        onOpenMenu(card, column, event.clientX, event.clientY, event.currentTarget)
-      }}
+      {...pressProps}
       onTouchStart={(event) => {
         if (!compact || readOnly) return
         if (event.touches.length !== 1) return
@@ -426,18 +442,29 @@ function joinCardTags(text, tags) {
 
 /** Edits one card. Nothing reaches the note until "Salvar", so cancelling discards everything. */
 function CardDetailModal({ card, onSave, onClose }) {
-  const initial = useMemo(() => extractCardTags(card.text), [card.text])
+  // The dates have their own buttons, so their codes stay out of the text field.
+  const initial = useMemo(() => {
+    const dates = {}
+    for (const { kind, iso } of taskDates(card.text))
+      if (DATE_KINDS.includes(kind)) dates[kind] ??= iso
+    const text = DATE_KINDS.reduce((value, kind) => withTaskDate(value, kind, null), card.text)
+    return { ...extractCardTags(text), dates }
+  }, [card.text])
   const dialog = useRef(null)
   const field = useRef(null)
   const [text, setText] = useState(initial.clean)
   const [tags, setTags] = useState(initial.tags)
+  const [dates, setDates] = useState(initial.dates)
   const [tagInput, setTagInput] = useState('')
   const [status, setStatus] = useState(card.status)
   const [children, setChildren] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const statuses = ['todo', 'doing', 'waiting', 'done', 'canceled']
-  const textChanged = text.trim() !== initial.clean || tags.join(' ') !== initial.tags.join(' ')
+  const textChanged =
+    text.trim() !== initial.clean ||
+    tags.join(' ') !== initial.tags.join(' ') ||
+    DATE_KINDS.some((kind) => dates[kind] !== initial.dates[kind])
   const changed =
     textChanged ||
     Boolean(tagInput.trim()) ||
@@ -505,7 +532,13 @@ function CardDetailModal({ card, onSave, onClose }) {
     const pending = normalizeTag(tagInput)
     const allTags = pending && !tags.includes(pending) ? [...tags, pending] : tags
     const saved = onSave({
-      text: textChanged || pending ? joinCardTags(text, allTags) : card.text,
+      text:
+        textChanged || pending
+          ? DATE_KINDS.reduce(
+              (value, kind) => (dates[kind] ? withTaskDate(value, kind, dates[kind]) : value),
+              joinCardTags(text, allTags),
+            )
+          : card.text,
       status,
       children,
     })
@@ -608,6 +641,54 @@ function CardDetailModal({ card, onSave, onClose }) {
                 + {item}
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="board-modal-section">
+          <span className="board-modal-label">
+            <CalendarDays size={13} aria-hidden="true" />
+            {t('task.dates')}
+          </span>
+          <div className="board-modal-dates">
+            {DATE_KINDS.map((kind) => {
+              const iso = dates[kind]
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className="board-date-button"
+                  aria-haspopup="dialog"
+                  data-date-kind={kind}
+                  data-set={iso ? '' : undefined}
+                  title={t(`task.dateHint.${kind}`)}
+                  onClick={(event) => {
+                    const opener = event.currentTarget
+                    const box = opener.getBoundingClientRect()
+                    openTaskMenu({
+                      x: box.left,
+                      y: box.bottom + 4,
+                      dateKind: kind,
+                      dates: {
+                        text: iso ? withTaskDate('', kind, iso) : '',
+                        onChange: (_, value) =>
+                          setDates((previous) => ({ ...previous, [kind]: value ?? undefined })),
+                      },
+                      restoreFocus: () => opener.focus(),
+                    })
+                  }}
+                >
+                  <span
+                    className="task-menu-icon"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: taskIcons[kind] }}
+                  />
+                  <span>
+                    <small>{t(`task.dateKind.${kind}`)}</small>
+                    {iso ? taskStampText({ kind, iso, closed: true }) : t('task.dateSet')}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -867,15 +948,24 @@ export function TaskBoard({
     if (clean && clean !== oldTitle) apply(renameBoardColumn(bodyRef.current, oldTitle, clean))
   }
 
-  function openMenu(card, column, x, y, opener) {
+  function openMenu(card, column, x, y, opener, dateKind) {
     openTaskMenu({
       x,
       y,
+      dateKind,
+      dates: readOnly
+        ? undefined
+        : {
+            text: card.text,
+            onChange: (kind, iso) => apply(setTaskDate(bodyRef.current, card.mark, kind, iso)),
+          },
       current: card.status,
       restoreFocus: () => opener?.focus(),
       onSelect: (status) => changeStatus(card, status),
       extra: [
-        ...(readOnly ? [] : [{ label: t('board.edit'), onSelect: () => setEditing(card) }]),
+        ...(readOnly
+          ? []
+          : [{ icon: 'edit', label: t('board.edit'), onSelect: () => setEditing(card) }]),
         ...rawColumns
           .filter((item) => item.title !== column.title)
           .map((item) => ({

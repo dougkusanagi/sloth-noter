@@ -35,6 +35,7 @@ import {
   emptyBodyLine,
   emptyNoteBody,
   liveMarkdown,
+  openLineTaskMenu,
   staticDocument,
   taskNotes,
 } from './editor/live-decorations.js'
@@ -1061,9 +1062,24 @@ function EditorContent({
           return true
         },
         contextmenu: (event, view) => {
-          if (view.state.readOnly) return false
           const cell = event.target.closest?.('.cm-md-table-cell')
-          if (!cell) return false
+          if (cell && view.state.readOnly) return false
+          if (!cell) {
+            // A long press keeps selecting text here; Shift keeps the system menu at hand.
+            if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen')
+              return false
+            if (view.dom.closest('.mobile-shell') || event.target.closest?.('a, img, button'))
+              return false
+            if (!event.target.closest?.('.cm-line')) return false
+            const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }, false)
+            const selected = view.state.selection.ranges.some(
+              (range) => !range.empty && range.from <= pos && pos <= range.to,
+            )
+            if (selected || !openLineTaskMenu(view, pos, { x: event.clientX, y: event.clientY }))
+              return false
+            event.preventDefault()
+            return true
+          }
           const from = Number(cell.dataset.cellFrom)
           if (!Number.isSafeInteger(from)) return false
           const line = view.state.doc.lineAt(from)

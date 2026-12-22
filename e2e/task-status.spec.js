@@ -66,7 +66,7 @@ test('o menu do clique direito troca o status e o progresso mostra os estados', 
 }) => {
   await page.locator('.cm-line', { hasText: 'Fim' }).click()
   await page.locator('.task-checkbox').first().click({ button: 'right' })
-  const menu = page.getByRole('menu', { name: 'Status da tarefa' })
+  const menu = page.getByRole('menu', { name: 'Opções da tarefa' })
   await expect(menu.getByRole('menuitemradio')).toHaveCount(5)
   await menu.getByRole('menuitemradio', { name: /Fazendo/ }).click()
   await expect(page.locator('.task-checkbox').first()).toHaveAttribute('data-status', 'doing')

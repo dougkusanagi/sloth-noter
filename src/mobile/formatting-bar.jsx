@@ -1,5 +1,6 @@
 import { ColorPalette } from '../components/color-palette.jsx'
 import { colorDocument, colorBlock } from '../editor/document-colors.js'
+import { openLineTaskMenu } from '../editor/live-decorations.js'
 import { documentBlocks } from '../block-move.js'
 import { setTableCellColor, tableFlags } from '../editor/table.js'
 import { blockColorMetadata, selectedColors } from '../document-colors.js'
@@ -10,6 +11,7 @@ import {
   ArrowDown,
   ArrowUp,
   Bold,
+  CalendarDays,
   CaseSensitive,
   ClipboardPaste,
   Code,
@@ -306,6 +308,16 @@ export function FormattingBar({ view, onHideKeyboard, onInsert }) {
         <ListChecks size={20} aria-hidden="true" />
       </Button>,
     )
+    if (/^\s*(?:[-*+]|\d+[.)])\s+\[.\]/.test(view.state.doc.lineAt(selection.head).text))
+      group.push(
+        <Button
+          key="dates"
+          label="task.dates"
+          onClick={() => !composing && openLineTaskMenu(view, view.state.selection.main.head)}
+        >
+          <CalendarDays size={20} aria-hidden="true" />
+        </Button>,
+      )
   } else if (context === 'text') {
     group.push(
       <Button key="styles" label="mobile.styles" onClick={() => setStyles(true)}>

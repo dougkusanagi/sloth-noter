@@ -13,6 +13,7 @@ import { createNoteDocument, renameNoteDocument } from '../document-mutations.js
 import { isExternalNote } from '../external-notes.js'
 import { documentChanges } from '../search-scope.js'
 import { resolvedTasks, toggleTask } from '../tasks.js'
+import { setTaskDate } from '../task-dates.js'
 
 // Note actions shared by the screens: open, create, close, rename, trash and jump to tasks.
 export function useNoteActions({
@@ -276,27 +277,28 @@ export function useNoteActions({
     )
   }
 
-  function toggleNoteTask(noteId, mark) {
+  function editNoteTask(noteId, edit) {
     const note = current.current.notes.find((item) => item.id === noteId)
-    if (!note) return
+    if (!note || edit(note.body) === note.body) return
     const view = visualRef.current
     if (mode === 'visual' && current.current.activeId === noteId && view) {
       view.dispatch({
-        changes: documentChanges(note.body, toggleTask(note.body, mark)),
+        changes: documentChanges(note.body, edit(note.body)),
         userEvent: 'tarefa',
       })
       return
     }
-    noteHistory.record(note, note.body, toggleTask(note.body, mark), 'tarefa')
+    noteHistory.record(note, note.body, edit(note.body), 'tarefa')
     commit({
       ...current.current,
       notes: current.current.notes.map((item) =>
-        item.id === noteId
-          ? { ...item, body: toggleTask(item.body, mark), revision: item.revision + 1 }
-          : item,
+        item.id === noteId ? { ...item, body: edit(item.body), revision: item.revision + 1 } : item,
       ),
     })
   }
+  const toggleNoteTask = (noteId, mark) => editNoteTask(noteId, (body) => toggleTask(body, mark))
+  const setNoteTaskDate = (noteId, mark, kind, iso) =>
+    editNoteTask(noteId, (body) => setTaskDate(body, mark, kind, iso))
   function jumpToTask(noteId, offset) {
     openNote(noteId)
     if (offset === null) return
@@ -334,6 +336,7 @@ export function useNoteActions({
     purgeNote,
     emptyTrash,
     toggleNoteTask,
+    setNoteTaskDate,
     jumpToTask,
   }
 }
