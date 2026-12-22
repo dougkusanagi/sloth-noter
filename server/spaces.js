@@ -31,6 +31,8 @@ function validWrapped(value) {
   return typeof value === 'string' && value.length >= 20 && value.length <= MAX_WRAPPED
 }
 
+export const validKeyBackup = (value) => validWrapped(value) && /^[A-Za-z0-9_-]+$/.test(value)
+
 function validPublicKey(value) {
   return typeof value === 'string' && value.length >= 40 && value.length <= MAX_WRAPPED
 }
@@ -59,11 +61,27 @@ export async function routeSpaces({
     const body = await readJson(request)
     if (!body || !validPublicKey(body.publicKey) || !validWrapped(body.wrappedPrivateKey))
       return fail(400, 'bad_request')
+    if (body.recoveryPrivateKey !== undefined && !validKeyBackup(body.recoveryPrivateKey))
+      return fail(400, 'bad_request')
     await directory.updateAccountKeys(accountId, {
       publicKey: body.publicKey,
       wrappedPrivateKey: body.wrappedPrivateKey,
+      recoveryPrivateKey: body.recoveryPrivateKey,
     })
     return json(200, { ok: true })
+  }
+
+  // Copy of the private key for a password reset (ADR 0064), sent by sessions without one
+  if (url.pathname === '/v1/accounts/me/keys/backup') {
+    if (request.method !== 'PUT') return fail(405, 'method_not_allowed')
+    const body = await readJson(request)
+    if (!body || !validPublicKey(body.publicKey) || !validKeyBackup(body.recoveryPrivateKey))
+      return fail(400, 'bad_request')
+    const saved = await directory.saveKeyBackup(accountId, {
+      publicKey: body.publicKey,
+      recoveryPrivateKey: body.recoveryPrivateKey,
+    })
+    return saved ? json(200, { ok: true }) : fail(409, 'account_key_changed')
   }
 
   // Lookup another account's public key by e-mail to send a space invite (P3)

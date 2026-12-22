@@ -203,6 +203,20 @@ export async function unwrapPrivateKey(wrapKey, wrapped, email) {
   return open(wrapKey, fromBase64Url(wrapped), `account-private-key:${email}`)
 }
 
+/**
+ * Copy of the private key that survives a password reset (ADR 0064): the note key, which the
+ * recovery key restores, opens it. The server never holds the note key.
+ */
+export async function sealKeyBackup(noteKey, privateKeyPkcs8, email) {
+  const key = await hkdf(noteKey, 'sloth-note private-key backup')
+  return toBase64Url(await seal(key, privateKeyPkcs8, `account-private-key-backup:${email}`))
+}
+
+export async function openKeyBackup(noteKey, sealed, email) {
+  const key = await hkdf(noteKey, 'sloth-note private-key backup')
+  return open(key, fromBase64Url(sealed), `account-private-key-backup:${email}`)
+}
+
 const SPACE_KEY_CONTEXT = 'sloth-note space-key'
 
 /** Wraps a 32-byte space AES key for a recipient's ECDH P-256 public key (JWK string). */

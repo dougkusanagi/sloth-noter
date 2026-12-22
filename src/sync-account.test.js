@@ -7,13 +7,15 @@ import {
   fetchSessions,
   pairSession,
   revokeSession,
+  fetchAccountProfile,
   recoverAccount,
+  saveKeyBackup,
   signIn,
   signOut,
   signUp,
 } from './sync/account.js'
 import { createClient } from './sync/client.js'
-import { accountKeys, unwrapNoteKey, wrapNoteKey } from './sync/crypto.js'
+import { accountKeys, generateAccountKeyPair, unwrapNoteKey, wrapNoteKey } from './sync/crypto.js'
 
 const SERVER = 'https://sync.test'
 const LEGACY = 'L'.repeat(40)
@@ -229,4 +231,74 @@ test('device listing distinguishes unsupported servers from an expired session a
       { code },
     )
   }
+})
+
+const NEW_PASSWORD = 'nova senha 1'
+const reset = (fetch, recovery) =>
+  recoverAccount({
+    server: SERVER,
+    email: 'ana@example.com',
+    recovery,
+    password: NEW_PASSWORD,
+    fetch,
+    iterations,
+  })
+const enter = (fetch, password = NEW_PASSWORD) =>
+  signIn({ server: SERVER, email: 'ana@example.com', password, fetch, iterations })
+
+test('redefinir a senha mantém o par de chaves dos espaços, também nos próximos logins', async () => {
+  const { fetch } = await setup()
+  const first = await account(fetch)
+  const recovered = await reset(fetch, first.recovery)
+  assert.deepEqual(recovered.privateKey, first.privateKey)
+  assert.equal(recovered.publicKey, first.publicKey)
+  const again = await enter(fetch)
+  assert.deepEqual(again.privateKey, first.privateKey)
+  assert.equal(again.publicKey, first.publicKey)
+})
+
+test('um app antigo que redefiniu a senha não faz o login seguinte trocar as chaves', async () => {
+  const { fetch } = await setup()
+  const first = await account(fetch)
+  // The old app stops after /v1/recover: the wrapped key still belongs to the old password.
+  await reset(
+    (url, init) =>
+      url.endsWith('/me/keys') ? Promise.reject(new Error('offline')) : fetch(url, init),
+    first.recovery,
+  )
+  assert.deepEqual((await enter(fetch)).privateKey, first.privateKey)
+})
+
+test('uma sessão anterior à cópia de recuperação cria a sua, só para o par atual', async () => {
+  const { fetch, directory } = await setup()
+  const first = await account(fetch)
+  const { id } = await directory.findAccount('ana@example.com')
+  await directory.saveKeyBackup(id, { publicKey: first.publicKey, recoveryPrivateKey: null })
+  const auth = { server: SERVER, token: first.token, fetch }
+  assert.equal((await fetchAccountProfile(auth)).keyBackup, false)
+
+  const other = await generateAccountKeyPair()
+  await assert.rejects(
+    saveKeyBackup({
+      ...first,
+      ...auth,
+      publicKey: other.publicKeyJwk,
+      privateKey: other.privateKeyPkcs8,
+    }),
+  )
+  assert.equal((await fetchAccountProfile(auth)).keyBackup, false)
+  await saveKeyBackup({ ...first, ...auth })
+  assert.equal((await fetchAccountProfile(auth)).keyBackup, true)
+  assert.deepEqual((await reset(fetch, first.recovery)).privateKey, first.privateKey)
+})
+
+test('sem cópia de recuperação, a senha é redefinida e o login cria um par novo', async () => {
+  const { fetch, directory } = await setup()
+  const first = await account(fetch)
+  const { id } = await directory.findAccount('ana@example.com')
+  await directory.saveKeyBackup(id, { publicKey: first.publicKey, recoveryPrivateKey: null })
+  assert.equal((await reset(fetch, first.recovery)).privateKey, undefined)
+  const again = await enter(fetch)
+  assert.ok(again.privateKey)
+  assert.notEqual(again.publicKey, first.publicKey)
 })

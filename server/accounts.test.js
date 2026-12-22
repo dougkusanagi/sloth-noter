@@ -205,3 +205,58 @@ test('lists active device sessions and allows signing out another device', async
   assert.equal(afterList.sessions.length, 1)
   assert.equal(afterList.sessions[0].current, true)
 })
+
+test('keeps the recovery copy of the private key with its own key pair only', async () => {
+  const { call, invite, signup } = await setup()
+  await invite('EEEEEEEEEE')
+  const { token } = await (await signup('eva@example.com', 'EEEEEEEEEE')).json()
+  const put = (path, body) => call(`/v1/accounts/me/keys${path}`, { method: 'PUT', token, body })
+  const backup = async () => (await (await call('/v1/account/me', { token })).json()).keyBackup
+  const pair = { publicKey: 'p'.repeat(60), wrappedPrivateKey: 'w'.repeat(60) }
+  const recoveryPrivateKey = 'c'.repeat(60)
+
+  assert.equal(await backup(), null)
+  assert.equal((await put('', pair)).status, 200)
+  assert.equal(await backup(), false)
+  assert.equal(
+    (await put('/backup', { publicKey: 'q'.repeat(60), recoveryPrivateKey })).status,
+    409,
+  )
+  assert.equal(
+    (await put('/backup', { publicKey: pair.publicKey, recoveryPrivateKey: '{}' })).status,
+    400,
+  )
+  assert.equal(
+    (await put('/backup', { publicKey: pair.publicKey, recoveryPrivateKey })).status,
+    200,
+  )
+  assert.equal(await backup(), true)
+
+  // Same pair without a copy (older app): the copy stays. New pair: it goes away.
+  assert.equal((await put('', pair)).status, 200)
+  assert.equal(await backup(), true)
+  const recovered = await call('/v1/recover', {
+    method: 'POST',
+    body: {
+      email: 'eva@example.com',
+      recoveryAuth: key('r'),
+      authKey: key('n'),
+      wrappedKey: 'v'.repeat(82),
+    },
+  })
+  const session = await recovered.json()
+  assert.equal(session.publicKey, pair.publicKey)
+  assert.equal(session.recoveryPrivateKey, recoveryPrivateKey)
+  const changed = await call('/v1/accounts/me/keys', {
+    method: 'PUT',
+    token: session.token,
+    body: { ...pair, publicKey: 'n'.repeat(60) },
+  })
+  assert.equal(changed.status, 200)
+  const me = await call('/v1/account/me', { token: session.token })
+  assert.equal((await me.json()).keyBackup, false)
+
+  // Other accounts can find the public key, never the copy.
+  const found = await call('/v1/accounts/lookup?email=eva@example.com', { token: session.token })
+  assert.deepEqual(Object.keys(await found.json()).sort(), ['email', 'id', 'name', 'publicKey'])
+})

@@ -4,7 +4,7 @@
 // SHA-256 of `authKey`, of the recovery proof and of each session token.
 import { CORS, createApi, rateLimiter, sha256Hex } from './api.js'
 import { routeAdmin } from './admin-routes.js'
-import { routeSpaces } from './spaces.js'
+import { routeSpaces, validKeyBackup } from './spaces.js'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const KEY = /^[A-Za-z0-9_-]{43}$/
@@ -143,6 +143,9 @@ export function createServer({
       typeof body.wrappedPrivateKey === 'string' && body.wrappedPrivateKey.length <= 2048
         ? body.wrappedPrivateKey
         : null
+    const recoveryPrivateKey = validKeyBackup(body.recoveryPrivateKey)
+      ? body.recoveryPrivateKey
+      : null
     const result = await directory.createAccount({
       id: crypto.randomUUID(),
       email,
@@ -153,6 +156,7 @@ export function createServer({
       wrappedKey: body.wrappedKey,
       publicKey,
       wrappedPrivateKey,
+      recoveryPrivateKey,
       sessionHash: await hash(token),
       ...parseDeviceMeta(body),
     })
@@ -180,6 +184,7 @@ export function createServer({
       wrappedKey: account.wrappedKey,
       publicKey: account.publicKey ?? null,
       wrappedPrivateKey: account.wrappedPrivateKey ?? null,
+      recoveryPrivateKey: account.recoveryPrivateKey ?? null,
     })
   }
 
@@ -207,7 +212,13 @@ export function createServer({
       sessionHash: await hash(token),
       ...parseDeviceMeta(body),
     })
-    return json(200, { token, name: account.name, wrappedKey: body.wrappedKey })
+    return json(200, {
+      token,
+      name: account.name,
+      wrappedKey: body.wrappedKey,
+      publicKey: account.publicKey ?? null,
+      recoveryPrivateKey: account.recoveryPrivateKey ?? null,
+    })
   }
 
   const pairings = new Map()
@@ -277,6 +288,8 @@ export function createServer({
             email: info.email,
             name: info.name,
             isAdmin: Boolean(adminEmails?.has(info.email.toLowerCase())),
+            // null: no shared-space keys yet, so there is nothing to copy.
+            keyBackup: info.publicKey ? Boolean(info.recoveryPrivateKey) : null,
             ...(settings
               ? {
                   syncConfig: {
@@ -388,6 +401,7 @@ export function d1Directory(db) {
       wrappedKey,
       publicKey = null,
       wrappedPrivateKey = null,
+      recoveryPrivateKey = null,
       sessionHash,
       sessionId = null,
       deviceName = null,
@@ -405,9 +419,9 @@ export function d1Directory(db) {
           // Inserts only while the invite is still unused, in the same transaction.
           db
             .prepare(
-              `INSERT INTO accounts (id, email, name, auth_hash, wrapped_key, recovery_hash, public_key, wrapped_private_key)
-               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
-               WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?9 AND used_by IS NULL)`,
+              `INSERT INTO accounts (id, email, name, auth_hash, wrapped_key, recovery_hash, public_key, wrapped_private_key, recovery_private_key)
+               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+               WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?10 AND used_by IS NULL)`,
             )
             .bind(
               id,
@@ -418,6 +432,7 @@ export function d1Directory(db) {
               recoveryHash,
               publicKey,
               wrappedPrivateKey,
+              recoveryPrivateKey,
               inviteHash,
             ),
           db
@@ -443,7 +458,7 @@ export function d1Directory(db) {
     async findAccount(email) {
       const row = await db
         .prepare(
-          'SELECT id, email, name, auth_hash, wrapped_key, recovery_hash, public_key, wrapped_private_key FROM accounts WHERE email = ?',
+          'SELECT id, email, name, auth_hash, wrapped_key, recovery_hash, public_key, wrapped_private_key, recovery_private_key FROM accounts WHERE email = ?',
         )
         .bind(email)
         .first()
@@ -457,12 +472,15 @@ export function d1Directory(db) {
           recoveryHash: row.recovery_hash,
           publicKey: row.public_key ?? null,
           wrappedPrivateKey: row.wrapped_private_key ?? null,
+          recoveryPrivateKey: row.recovery_private_key ?? null,
         }
       )
     },
     async findAccountById(accountId) {
       const row = await db
-        .prepare('SELECT id, email, name, public_key FROM accounts WHERE id = ?')
+        .prepare(
+          'SELECT id, email, name, public_key, recovery_private_key FROM accounts WHERE id = ?',
+        )
         .bind(accountId)
         .first()
       return (
@@ -471,14 +489,33 @@ export function d1Directory(db) {
           email: row.email,
           name: row.name,
           publicKey: row.public_key ?? null,
+          recoveryPrivateKey: row.recovery_private_key ?? null,
         }
       )
     },
-    async updateAccountKeys(accountId, { publicKey, wrappedPrivateKey }) {
+    async updateAccountKeys(
+      accountId,
+      { publicKey, wrappedPrivateKey, recoveryPrivateKey = null },
+    ) {
+      // An app from before the copy replaces the pair without one: the old copy goes away
+      // unless it belongs to the same pair.
       await db
-        .prepare('UPDATE accounts SET public_key = ?, wrapped_private_key = ? WHERE id = ?')
-        .bind(publicKey, wrappedPrivateKey, accountId)
+        .prepare(
+          `UPDATE accounts SET
+             recovery_private_key = CASE WHEN public_key = ?1 THEN COALESCE(?3, recovery_private_key) ELSE ?3 END,
+             public_key = ?1, wrapped_private_key = ?2
+           WHERE id = ?4`,
+        )
+        .bind(publicKey, wrappedPrivateKey, recoveryPrivateKey, accountId)
         .run()
+    },
+    /** Stores the copy only while the account still has this key pair. */
+    async saveKeyBackup(accountId, { publicKey, recoveryPrivateKey }) {
+      const result = await db
+        .prepare('UPDATE accounts SET recovery_private_key = ? WHERE id = ? AND public_key = ?')
+        .bind(recoveryPrivateKey, accountId, publicKey)
+        .run()
+      return result.meta.changes > 0
     },
     async createSession(
       accountId,
@@ -577,6 +614,7 @@ export function memoryDirectory() {
       wrappedKey,
       publicKey = null,
       wrappedPrivateKey = null,
+      recoveryPrivateKey = null,
       sessionHash,
       sessionId = null,
       deviceName = null,
@@ -593,6 +631,7 @@ export function memoryDirectory() {
         wrappedKey,
         publicKey,
         wrappedPrivateKey,
+        recoveryPrivateKey,
       })
       invites.set(inviteHash, id)
       const now = new Date().toISOString()
@@ -614,9 +653,24 @@ export function memoryDirectory() {
       const account = accounts.get(accountId)
       return account ? { ...account } : null
     },
-    async updateAccountKeys(accountId, { publicKey, wrappedPrivateKey }) {
+    async updateAccountKeys(
+      accountId,
+      { publicKey, wrappedPrivateKey, recoveryPrivateKey = null },
+    ) {
       const account = accounts.get(accountId)
-      if (account) Object.assign(account, { publicKey, wrappedPrivateKey })
+      if (!account) return
+      const kept = account.publicKey === publicKey ? account.recoveryPrivateKey : null
+      Object.assign(account, {
+        publicKey,
+        wrappedPrivateKey,
+        recoveryPrivateKey: recoveryPrivateKey ?? kept,
+      })
+    },
+    async saveKeyBackup(accountId, { publicKey, recoveryPrivateKey }) {
+      const account = accounts.get(accountId)
+      if (!account || account.publicKey !== publicKey) return false
+      account.recoveryPrivateKey = recoveryPrivateKey
+      return true
     },
     async createSession(
       accountId,

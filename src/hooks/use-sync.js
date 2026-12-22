@@ -18,6 +18,7 @@ import {
   revokeAccountSessions,
   revokeAdminInvite,
   revokeSession,
+  saveKeyBackup,
   signIn,
   signOut,
   signUp,
@@ -260,6 +261,12 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     void fetchAccountProfile({ server: saved.server, token: saved.token }).then((profile) => {
       if (cancelled) return
       setIsAdmin(Boolean(profile?.isAdmin))
+      if (profile?.keyBackup === false && saved.publicKey && saved.privateKey)
+        void saveKeyBackup({
+          ...saved,
+          key: fromBase64(saved.key),
+          privateKey: fromBase64(saved.privateKey),
+        }).catch(() => {})
       if (profile?.syncConfig) {
         setSyncConfig({
           debounceMs: Number(profile.syncConfig.debounceMs) || AFTER_EDIT,

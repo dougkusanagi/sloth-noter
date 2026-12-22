@@ -8,8 +8,10 @@ import {
   generateAccountKeyPair,
   generateKeyBytes,
   keyFromRecovery,
+  openKeyBackup,
   recoveryKey,
   recoveryProof,
+  sealKeyBackup,
   unwrapNoteKey,
   unwrapPrivateKey,
   wrapNoteKey,
@@ -123,6 +125,7 @@ export async function signUp({ server, name, email, password, invite, fetch, ite
       recoveryAuth: await recoveryProof(key),
       publicKey: publicKeyJwk,
       wrappedPrivateKey: await wrapPrivateKey(wrapKey, privateKeyPkcs8, email),
+      recoveryPrivateKey: await sealKeyBackup(key, privateKeyPkcs8, email),
       ...currentDeviceInfo(),
     },
     { fetch },
@@ -136,6 +139,35 @@ export async function signUp({ server, name, email, password, invite, fetch, ite
     privateKey: privateKeyPkcs8,
     recovery: await recoveryKey(key),
   }
+}
+
+/**
+ * The private key kept in the recovery copy, now wrapped by the new password; null when there is
+ * no copy (older server or session).
+ */
+async function restorePrivateKey({ server, email, key, wrapKey, result, fetch }) {
+  if (!result.publicKey || !result.recoveryPrivateKey) return null
+  let privateKey
+  try {
+    privateKey = await openKeyBackup(key, result.recoveryPrivateKey, email)
+  } catch {
+    return null
+  }
+  try {
+    await post(
+      server,
+      '/v1/accounts/me/keys',
+      {
+        publicKey: result.publicKey,
+        wrappedPrivateKey: await wrapPrivateKey(wrapKey, privateKey, email),
+        recoveryPrivateKey: result.recoveryPrivateKey,
+      },
+      { fetch, token: result.token, method: 'PUT' },
+    )
+  } catch {
+    // The copy is still there: the next sign-in restores it again.
+  }
+  return privateKey
 }
 
 export async function signIn({ server, email, password, fetch, iterations }) {
@@ -161,9 +193,10 @@ export async function signIn({ server, email, password, fetch, iterations }) {
     try {
       privateKey = await unwrapPrivateKey(wrapKey, result.wrappedPrivateKey, email)
     } catch {
-      publicKey = null
+      // Wrapped by the password from before a reset.
     }
   }
+  privateKey ??= await restorePrivateKey({ server, email, key, wrapKey, result, fetch })
   // Transparent migration for accounts created before shared spaces (ADR 0054).
   if (!publicKey || !privateKey) {
     try {
@@ -174,12 +207,14 @@ export async function signIn({ server, email, password, fetch, iterations }) {
         {
           publicKey: pair.publicKeyJwk,
           wrappedPrivateKey: await wrapPrivateKey(wrapKey, pair.privateKeyPkcs8, email),
+          recoveryPrivateKey: await sealKeyBackup(key, pair.privateKeyPkcs8, email),
         },
         { fetch, token: result.token, method: 'PUT' },
       )
       publicKey = pair.publicKeyJwk
       privateKey = pair.privateKeyPkcs8
     } catch {
+      publicKey = null
       // Older server without shared spaces support: sign-in still succeeds.
     }
   }
@@ -206,7 +241,24 @@ export async function recoverAccount({ server, email, recovery, password, fetch,
     },
     { fetch },
   )
-  return { token: result.token, name: result.name, email, key }
+  const privateKey = await restorePrivateKey({ server, email, key, wrapKey, result, fetch })
+  return {
+    token: result.token,
+    name: result.name,
+    email,
+    key,
+    ...(privateKey ? { publicKey: result.publicKey, privateKey } : {}),
+  }
+}
+
+/** Stores the recovery copy of the private key, for sessions created before it existed. */
+export async function saveKeyBackup({ server, token, email, key, publicKey, privateKey, fetch }) {
+  await post(
+    server,
+    '/v1/accounts/me/keys/backup',
+    { publicKey, recoveryPrivateKey: await sealKeyBackup(key, privateKey, email) },
+    { fetch, token, method: 'PUT' },
+  )
 }
 
 /** Ends the session on the server. Failing is fine: the device forgets it anyway. */
