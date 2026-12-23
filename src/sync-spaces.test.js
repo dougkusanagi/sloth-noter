@@ -11,13 +11,12 @@ import {
   wrapSpaceKey,
 } from './sync/crypto.js'
 import { emptyState, runSync } from './sync/engine.js'
+import { resolveImage } from './images.js'
 import {
   listSharedNotes,
   publishSharedNote,
   readSharedNote,
   saveSharedNote,
-  sharedDisplay,
-  sharedSource,
 } from './sync/shared-notes.js'
 import { createSpaceSyncClient, createSpacesClient } from './sync/spaces.js'
 
@@ -174,11 +173,9 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
   const bobContext = { client: bobSyncClient, key: bobSpaceKey }
   assert.ok((await listSharedNotes(bobContext)).some(({ id }) => id === moved.id))
   const opened = await readSharedNote({ ...bobContext, id: moved.id })
-  assert.match(opened.body, /data:image\/png;base64,AQID/)
-  // Edits made over the image previews are saved with the original asset path.
-  const typed = sharedDisplay(opened, opened.source + ' atualizado')
-  assert.equal(typed, opened.body + ' atualizado')
-  assert.equal(sharedSource(opened, typed), moved.body + ' atualizado')
+  // The text keeps the asset path; the decrypted image is found in memory by that path.
+  assert.equal(opened.body, moved.body)
+  assert.equal(await resolveImage('assets/a.png'), 'data:image/png;base64,AQID')
   const initialMembers = await aliceSpaces.getSpace(space.id)
   const target = initialMembers.members.find((m) => m.role === 'editor').accountId
   const edit = {
@@ -202,14 +199,32 @@ test('two accounts share a space E2EE, sync notes, enforce viewer read-only, and
     key: space.spaceKey,
     id: moved.id,
   })
-  assert.equal(updated.source, edit.body)
-  assert.match(updated.body, /AQID.*atualizado/)
+  assert.equal(updated.body, edit.body)
   // Sending the same text again (the first answer was lost) is not a conflict; another text is.
-  assert.equal(await saveSharedNote(edit), saved)
+  assert.equal((await saveSharedNote(edit)).revision, saved.revision)
   await assert.rejects(() => saveSharedNote({ ...edit, body: edit.body + '!' }), {
     code: 'conflict',
   })
-  await aliceSyncClient.putNote(moved.id, saved, {
+  // A new image comes from this device, and the name follows the title.
+  const illustrated = {
+    ...edit,
+    revision: saved.revision,
+    body: '# Fotos\n\n![Foto](assets/a.png)\n![Nova](assets/b.png)',
+  }
+  await assert.rejects(() => saveSharedNote(illustrated), { code: 'missing_image' })
+  const added = await saveSharedNote({ ...illustrated, readImage: () => Uint8Array.of(4, 5) })
+  assert.equal(added.name, 'Fotos.md')
+  await readSharedNote({ ...bobContext, id: moved.id })
+  assert.equal(await resolveImage('assets/b.png'), 'data:image/png;base64,BAU=')
+  // Deleted from the space it leaves the list; undoing brings it back.
+  const trash = { ...illustrated, revision: added.revision, trashed: true }
+  const gone = await saveSharedNote(trash)
+  const listed = async () => (await listSharedNotes(bobContext)).map(({ id }) => id)
+  assert.ok(!(await listed()).includes(moved.id))
+  await assert.rejects(() => readSharedNote({ ...bobContext, id: moved.id }), { code: 'not_found' })
+  const back = await saveSharedNote({ ...trash, revision: gone.revision, trashed: false })
+  assert.ok((await listed()).includes(moved.id))
+  await aliceSyncClient.putNote(moved.id, back.revision, {
     envelope: null,
     hash: '0'.repeat(64),
     deleted: true,
@@ -346,8 +361,8 @@ test('convite pendente recebe a chave nova quando um membro sai, e uma nota ileg
   const { wrappedSpaceKey } = await carla.client.getSpace(space.id)
   const keys = await carla.client.keyContext(space.id, wrappedSpaceKey, carla.privateKey)
   assert.deepEqual(await listSharedNotes({ client: sync(carla), ...keys }), [
-    { id: 'antiga', name: 'antiga.md' },
-    { id: 'nova', name: 'nova.md' },
+    { id: 'antiga', name: 'antiga.md', body: '# antiga' },
+    { id: 'nova', name: 'nova.md', body: '# nova' },
     { id: 'alheia', name: null },
   ])
 })

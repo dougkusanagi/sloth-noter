@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.115.0] — 2026-12-23
+
+Notas compartilhadas com a mesma tela e o mesmo menu das notas comuns, e uma só linha de botões no topo da nota. Veja os [detalhes da versão](changelog/0.115.0.md).
+
 ## [0.113.1] — 2026-12-22
 
 Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.113.1.md).

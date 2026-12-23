@@ -278,6 +278,7 @@ export function NoteHeader({
   onPanel,
   onCover,
   onIcon,
+  filterSlot,
 }) {
   const icon = useMemo(() => noteIcon(body), [body])
   const titleImage = useMemo(() => noteTitleImage(body), [body])
@@ -291,7 +292,13 @@ export function NoteHeader({
     if (restore) requestAnimationFrame(() => trigger?.focus())
   }
   const escape = usePopover(Boolean(panel), close, popover, anchor)
-  if (readOnly) return <div className="note-header" aria-hidden="true" />
+  if (readOnly && !actions?.length) {
+    return (
+      <div className="note-header">
+        <div className="note-header-filters" ref={filterSlot} />
+      </div>
+    )
+  }
   const toggle = (name) => onPanel(panel === name ? null : name)
   return (
     <div className="note-header" data-open={panel ? '' : undefined}>
@@ -308,31 +315,34 @@ export function NoteHeader({
         >
           <Ellipsis size={16} aria-hidden="true" />
         </button>
-        {!icon && !titleImage && (
+        {!readOnly && !icon && !titleImage && (
           <button
             ref={triggers.icon}
             type="button"
             className="note-header-button note-header-hint"
+            title={t('noteHeader.addIcon')}
             aria-expanded={panel === 'icon'}
             onClick={() => toggle('icon')}
           >
             <SmilePlus size={15} aria-hidden="true" />
-            {t('noteHeader.addIcon')}
+            <span>{t('noteHeader.addIcon')}</span>
           </button>
         )}
-        {!cover && (
+        {!readOnly && !cover && (
           <button
             ref={triggers.cover}
             type="button"
             className="note-header-button note-header-hint"
+            title={t('noteHeader.addCover')}
             aria-expanded={panel === 'cover'}
             onClick={() => toggle('cover')}
           >
             <ImagePlus size={15} aria-hidden="true" />
-            {t('noteHeader.addCover')}
+            <span>{t('noteHeader.addCover')}</span>
           </button>
         )}
       </div>
+      <div className="note-header-filters" ref={filterSlot} />
       {panel && (
         <div
           ref={popover}

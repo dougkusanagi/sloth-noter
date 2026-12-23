@@ -301,6 +301,7 @@ export function useTabs({
               label={tab.label}
               className={tab.active ? 'tab active' : 'tab'}
               onClick={tab.onSelect}
+              onContextMenu={tab.onContextMenu}
               onAuxClick={(event) => {
                 if (event.button === 1) {
                   event.preventDefault()
@@ -312,7 +313,7 @@ export function useTabs({
               }}
             >
               {tab.Icon && <tab.Icon size={13} className="tab-pin-icon" aria-hidden="true" />}
-              <span>{tab.label}</span>
+              <span>{tab.text ?? tab.label}</span>
             </ShortcutButton>
             <ShortcutButton
               className="tab-close"

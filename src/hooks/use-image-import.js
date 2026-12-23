@@ -15,6 +15,7 @@ export async function importImageFiles({
   invoke,
   insertMarkdown,
   importFile = importImage,
+  hasNote = (id) => current.current.notes?.some((entry) => entry.id === id),
   onStart,
   onComplete,
   onError,
@@ -30,8 +31,7 @@ export async function importImageFiles({
       })
       if (noteId && insertMarkdown) {
         nextPoint = insertMarkdown(markdownImage(file.name, src), nextPoint, noteId)
-        const note = current.current.notes?.find((entry) => entry.id === noteId)
-        if (!note) break
+        if (!hasNote(noteId)) break
       }
     }
     onComplete?.()
@@ -52,6 +52,7 @@ export function useImageImport({
   commit,
   invoke,
   insertMarkdown,
+  hasNote,
   onStart,
   onComplete,
   onError,
@@ -70,6 +71,7 @@ export function useImageImport({
         commit,
         invoke,
         insertMarkdown,
+        hasNote,
         onStart,
         onComplete,
         onError,

@@ -50,7 +50,7 @@ async function openSharedNote(page) {
   })
 
   const network = { online: true }
-  await page.context().route(`${SERVER}/**`, async (route) => {
+  network.answer = async (route) => {
     if (!network.online) return route.abort()
     const request = route.request()
     const response = await api(
@@ -67,7 +67,8 @@ async function openSharedNote(page) {
       headers: Object.fromEntries(response.headers),
       body: Buffer.from(await response.arrayBuffer()),
     })
-  })
+  }
+  await page.context().route(`${SERVER}/**`, network.answer)
   const base64 = (value) =>
     typeof value === 'string' ? value : Buffer.from(value).toString('base64')
   await page.addInitScript(
@@ -92,9 +93,9 @@ async function openSharedNote(page) {
   await page.goto('/')
   const folder = page.locator('.shared-sidebar')
   await folder.locator('summary').click()
-  await folder.getByRole('button', { name: 'Lista de materiais' }).click()
+  await folder.getByRole('button', { name: 'Lista de materiais', exact: true }).click()
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
-  const source = page.locator('.shared-document textarea')
+  const source = page.locator('.editor-pane-primary textarea')
   await expect(source).toHaveValue(/Tinta azul/)
   return { context, network, folder, source }
 }
@@ -109,7 +110,7 @@ test('o texto escrito sem conexão é enviado depois de reabrir o app', async ({
   network.online = true
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect
-    .poll(async () => (await readSharedNote(context)).source)
+    .poll(async () => (await readSharedNote(context)).body)
     .toBe('# Lista de materiais\n\nTinta verde')
 })
 
@@ -122,7 +123,7 @@ test('com a nota aberta, o texto é enviado sozinho quando a conexão volta', as
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(page.locator('.shared-save-state')).toHaveText('Salvo no espaço')
   await expect(page.locator('.shared-alert')).toHaveCount(0)
-  expect((await readSharedNote(context)).source).toBe('Tinta verde')
+  expect((await readSharedNote(context)).body).toBe('# Tinta verde')
 })
 
 test('um conflito fica guardado e sinalizado até a pessoa decidir', async ({ page }) => {
@@ -135,15 +136,48 @@ test('um conflito fica guardado e sinalizado até a pessoa decidir', async ({ pa
   network.online = true
   await page.reload()
   await folder.locator('summary').click()
-  const note = folder.getByRole('button', { name: 'Lista de materiais' })
+  const note = folder.getByRole('button', { name: 'Lista de materiais', exact: true })
   await expect(note).toContainText('Não enviada')
   await note.click()
   await expect(page.locator('.shared-alert')).toContainText('mudou em outro aparelho')
-  await expect(page.locator('.shared-document')).toContainText('Tinta verde')
-  expect((await readSharedNote(context)).source).toBe('Tinta roxa')
+  await expect(page.locator('.editor-pane-primary')).toContainText('Tinta verde')
+  expect((await readSharedNote(context)).body).toBe('Tinta roxa')
 
   await page.getByRole('button', { name: 'Abrir versão atual' }).click()
   await page.getByRole('dialog').getByRole('button').first().click()
-  await expect(page.locator('.shared-document')).toContainText('Tinta roxa')
+  await expect(page.locator('.editor-pane-primary')).toContainText('Tinta roxa')
   expect(await page.evaluate(() => Object.keys(localStorage).join())).not.toContain('shared-draft')
+})
+
+test('tentar abrir de novo uma nota sem conexão não descarta o texto pendente', async ({
+  page,
+}) => {
+  const { context, network, folder, source } = await openSharedNote(page)
+  network.online = false
+  await source.fill('# Lista de materiais\n\nTinta verde')
+  await expect(page.locator('.shared-alert')).toBeVisible()
+  network.online = true
+  // The list opens, but the notes cannot be read when the person clicks one.
+  await page
+    .context()
+    .route(`${SERVER}/**`, (route) =>
+      route.request().method() === 'PUT' ? route.abort() : route.fallback(),
+    )
+  await page.reload()
+  await folder.locator('summary').click()
+  const note = folder.getByRole('button', { name: 'Lista de materiais', exact: true })
+  await expect(note).toContainText('Não enviada')
+  network.online = false
+  await note.click()
+  await expect(page.getByText('continua guardado neste aparelho')).toBeVisible()
+  await page.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(page.getByText('continua guardado neste aparelho')).toBeVisible()
+  network.online = true
+  await page.context().unroute(`${SERVER}/**`)
+  await page.context().route(`${SERVER}/**`, network.answer)
+  await page.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(page.locator('.editor-pane-primary')).toContainText('Tinta verde')
+  await expect
+    .poll(async () => (await readSharedNote(context)).body)
+    .toBe('# Lista de materiais\n\nTinta verde')
 })

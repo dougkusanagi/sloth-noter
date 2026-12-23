@@ -69,6 +69,8 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await serve(desktopContext, api)
   const desktop = await desktopContext.newPage()
   await desktop.goto('/')
+  // The shortcut only exists once the app is mounted.
+  await expect(desktop.locator('.cm-content').first()).toBeVisible()
   await desktop.keyboard.press('Control+,')
   const desktopDialog = desktop.getByRole('dialog', { name: 'Configurações' })
   await desktopDialog.getByRole('button', { name: 'Conta e sincronização' }).click()
@@ -198,13 +200,13 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   }
   await sharedNote.click()
   // The owner edits directly: no separate edit mode, only Reading is read-only.
-  const sharedReader = desktop.locator('.shared-document .visual-editor')
+  const sharedReader = desktop.locator('.editor-pane-primary .visual-editor')
   await expect(desktop.getByRole('dialog')).toHaveCount(0)
   await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
   await expect(sharedReader).not.toHaveClass(/read-only/)
   await desktop.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
-  await expect(desktop.locator('.shared-document textarea')).toHaveValue(/Comprar tinta azul/)
-  await expect(desktop.locator('.shared-document textarea')).toBeEditable()
+  await expect(desktop.locator('.editor-pane-primary textarea')).toHaveValue(/Comprar tinta azul/)
+  await expect(desktop.locator('.editor-pane-primary textarea')).toBeEditable()
   await desktop.getByRole('radio', { name: 'Leitura', exact: true }).check({ force: true })
   await expect(sharedReader).toHaveClass(/read-only/)
   await desktop.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
@@ -212,26 +214,21 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await expect(editor).not.toContainText('Comprar tinta azul')
   await desktop.locator('.tab').filter({ hasText: 'Lista de materiais' }).click()
   await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
-  // Without tabs, the floating window header must not cover the note toolbar.
+  // Without tabs, the floating window header must not cover the note menu.
   const tabsSwitch = desktopDialog.getByRole('switch', { name: 'Mostrar abas', exact: false })
   await desktop.keyboard.press('Control+,')
   await tabsSwitch.uncheck()
   await desktop.keyboard.press('Escape')
-  const sharedToolbar = desktop.locator('.shared-origin')
-  const closeShared = sharedToolbar.getByRole('button', { name: 'Fechar nota' })
-  await expect(closeShared).toBeVisible()
-  for (const button of await sharedToolbar.getByRole('button').all()) {
-    const box = await button.boundingBox()
-    const point = [box.x + box.width / 2, box.y + 2]
-    expect(
-      await desktop.evaluate(
-        ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.shared-origin')),
-        point,
-      ),
-    ).toBe(true)
-  }
-  await closeShared.click()
-  await expect(sharedReader).toHaveCount(0)
+  const noteMenu = desktop.getByRole('button', { name: 'Ações da nota' })
+  const box = await noteMenu.boundingBox()
+  expect(
+    await desktop.evaluate(
+      ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.note-header')),
+      [box.x + box.width / 2, box.y + 2],
+    ),
+  ).toBe(true)
+  await desktop.keyboard.press('Control+w')
+  await expect(sharedReader).not.toContainText('Comprar tinta azul')
   await desktop.keyboard.press('Control+,')
   await tabsSwitch.check()
   await desktop.keyboard.press('Escape')
@@ -254,11 +251,13 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
 
   await mobile.getByRole('navigation').getByRole('button', { name: 'Notas' }).tap()
   const mobileFolder = mobile.getByRole('region', { name: 'Espaços compartilhados' })
-  await mobileFolder.getByRole('button', { name: 'Lista de materiais' }).tap()
+  await mobileFolder.getByRole('button', { name: 'Lista de materiais', exact: true }).tap()
   await expect(mobile.locator('.shared-body .visual-editor')).toContainText('Comprar tinta azul')
-  await expect(mobile.locator('.shared-origin')).toContainText('Projeto Casa')
+  await expect(mobile.locator('.shared-status')).toContainText('Projeto Casa')
   await mobile.getByRole('button', { name: 'Voltar', exact: true }).tap()
-  await expect(mobileFolder.getByRole('button', { name: 'Lista de materiais' })).toBeVisible()
+  await expect(
+    mobileFolder.getByRole('button', { name: 'Lista de materiais', exact: true }),
+  ).toBeVisible()
   await mobile.getByRole('button', { name: 'Mais opções' }).tap()
   await mobile.getByRole('button', { name: 'Configurações' }).tap()
   await mobile.getByRole('button', { name: /Conta e sincronização/ }).tap()
@@ -272,7 +271,8 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await desktopDialog.getByRole('button', { name: 'Lista de materiais' }).click()
   await expect(desktopDialog).toHaveCount(0)
   await expect(sharedReader.getByText('Comprar tinta azul')).toBeVisible()
-  await desktop.getByRole('button', { name: 'Permissões', exact: true }).click()
+  await noteMenu.click()
+  await desktop.getByRole('menuitem', { name: 'Permissões' }).click()
   const access = desktop.locator('.shared-access select')
   await expect(access).toHaveValue('editor')
 
@@ -280,29 +280,35 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await expect(access).toHaveValue('viewer')
   await mobile.bringToFront()
   await mobile.getByRole('navigation').getByRole('button', { name: 'Notas' }).tap()
-  await mobileFolder.getByRole('button', { name: 'Lista de materiais' }).tap()
-  await expect(mobile.locator('.shared-origin small')).toBeVisible()
+  await mobileFolder.getByRole('button', { name: 'Lista de materiais', exact: true }).tap()
+  await expect(mobile.locator('.shared-status small')).toBeVisible()
   await expect(mobile.locator('.mobile-reading-wrap')).toContainText('Comprar tinta azul')
   await expect(mobile.locator('.shared-body .visual-editor')).toHaveCount(0)
 
   await desktop.bringToFront()
   await access.selectOption('editor')
   await expect(access).toHaveValue('editor')
+  await desktop.keyboard.press('Escape')
+  await expect(access).toHaveCount(0)
   // Ana's edit cannot reach the server, so it stays as a draft of the old revision.
   await desktop.route(SERVER + '/**', (route) => route.abort())
   await desktop.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
-  const desktopSource = desktop.locator('.shared-document textarea')
+  const desktopSource = desktop.locator('.editor-pane-primary textarea')
   await desktopSource.fill('Outra alteração')
   await expect(desktop.locator('.shared-alert')).toBeVisible()
+  const refreshMobile = async () => {
+    await mobile.getByRole('button', { name: /^Ações de / }).tap()
+    await mobile.getByRole('menuitem', { name: 'Atualizar nota' }).tap()
+  }
   await mobile.bringToFront()
-  await mobile.getByRole('button', { name: 'Atualizar nota', exact: true }).tap()
+  await refreshMobile()
   const mobileEditor = mobile.locator('.shared-body .cm-content')
   await expect(mobileEditor).toContainText('Comprar tinta azul')
   await mobileEditor.getByText('azul').click()
   await mobile.keyboard.press('Control+a')
   await mobile.keyboard.type('Comprar tinta verde')
   await expect(mobile.locator('.shared-save-state')).toHaveText('Salvo no espaço')
-  await mobile.getByRole('button', { name: 'Atualizar nota', exact: true }).tap()
+  await refreshMobile()
   await expect(mobileEditor).toContainText('Comprar tinta verde')
   await mobile.getByRole('button', { name: 'Voltar', exact: true }).tap()
   await mobile.getByRole('button', { name: 'Mais opções' }).tap()
@@ -314,7 +320,7 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await desktop.unroute(SERVER + '/**')
   await desktop.locator('.shared-alert').getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(desktop.locator('.shared-alert')).toContainText('mudou em outro aparelho')
-  await expect(desktopSource).toHaveValue('Outra alteração')
+  await expect(desktopSource).toHaveValue('# Outra alteração')
   await expect(desktopSource).not.toBeEditable()
   await desktop.getByRole('button', { name: 'Abrir versão atual' }).click()
   await desktop.getByRole('dialog').getByRole('button').first().click()
@@ -323,7 +329,7 @@ test('two accounts create a shared space, invite, accept on mobile, change role,
   await desktop.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })
   await expect(sharedReader).toContainText('Comprar tinta verde')
   await desktop.keyboard.press('Control+w')
-  await expect(sharedReader).toHaveCount(0)
+  await expect(sharedReader).not.toContainText('Comprar tinta verde')
   await desktop.keyboard.press('Control+,')
   await desktopDialog.getByRole('button', { name: /Espaços/ }).click()
 

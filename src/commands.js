@@ -68,6 +68,9 @@ export function buildCommands(options) {
 }
 
 function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode, isAdmin }) {
+  // A shared note has no local history, sessions or template mark; some open without write access.
+  const personal = active && !active.shared
+  const locked = !active || Boolean(active.external) || Boolean(active.readOnly)
   const noFold = !active || mode === 'source'
   const language = LANGUAGES[prefs.language] ?? LANGUAGES['pt-BR']
   return [
@@ -81,13 +84,13 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode,
         ['spaces', 'desk.spaces', PanelsTopLeft],
         ['blocks', 'desk.blocks', Copy],
         ['ideas', 'desk.ideas', ScanSearch],
-        ['study', 'desk.study', BookOpen, undefined, !active],
-        ['timeline', 'desk.timeline', History, undefined, !active],
+        ['study', 'desk.study', BookOpen, undefined, !personal],
+        ['timeline', 'desk.timeline', History, undefined, !personal],
         ['findInNote', 'menu.findInNote', ScanSearch, 'F', !active],
-        ['replaceInNote', 'find.replace', Replace, 'H', !active],
-        ...(desktop ? [['history', 'history.title', History, 'Shift+H', !active, true]] : []),
-        ['rename', 'menu.rename', Pencil, 'F2', !active || Boolean(active.external)],
-        ['noteCover', 'cover.title', Image, undefined, !active || Boolean(active.external)],
+        ['replaceInNote', 'find.replace', Replace, 'H', !active || active.readOnly],
+        ...(desktop ? [['history', 'history.title', History, 'Shift+H', !personal, true]] : []),
+        ['rename', 'menu.rename', Pencil, 'F2', locked],
+        ['noteCover', 'cover.title', Image, undefined, locked],
         [
           'copyToNotes',
           'external.copy',
@@ -101,16 +104,10 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode,
           prefs.templateNotes?.[active?.id] ? 'menu.removeTemplate' : 'menu.useAsTemplate',
           FileText,
           undefined,
-          !active || Boolean(active.external),
+          !personal || locked,
         ],
-        [
-          'insertProperties',
-          'menu.insertProperties',
-          Braces,
-          undefined,
-          !active || Boolean(active.external),
-        ],
-        ['archiveTasks', 'tasks.archive', Archive, 'Shift+A', !active],
+        ['insertProperties', 'menu.insertProperties', Braces, undefined, locked],
+        ['archiveTasks', 'tasks.archive', Archive, 'Shift+A', !active || active.readOnly],
         ...(aiEnabled
           ? [
               ['aiSummarize', 'ai.summarize', Sparkles, undefined, !active],
@@ -122,7 +119,14 @@ function commandGroups({ active, activePinned, prefs, trashCount, desktop, mode,
         ['previousTab', 'tabs.previous', PanelsTopLeft, 'PageUp', !active],
         ['nextTab', 'tabs.next', PanelsTopLeft, 'PageDown', !active],
         ['closeTab', 'tabs.close', X, 'W', !active || activePinned],
-        ['trashMove', 'menu.trashMove', Trash2, 'Shift+Delete', !active, true],
+        [
+          'trashMove',
+          active?.shared ? 'shared.trash' : 'menu.trashMove',
+          Trash2,
+          'Shift+Delete',
+          !active || active.readOnly,
+          true,
+        ],
         ['undoDelete', 'menu.undoDelete', Undo2, undefined, !trashCount],
       ],
     ],

@@ -299,6 +299,10 @@ const messages = {
     'spaces.showNotes': 'Mostrar notas',
     'shared.refresh': 'Atualizar nota',
     'shared.permissions': 'Permissões',
+    'shared.trash': 'Excluir do espaço',
+    'shared.trashConfirm':
+      'Excluir “{name}” do espaço {space}? A nota deixa de aparecer para todas as pessoas do espaço e não vai para a sua lixeira.',
+    'shared.trashed': '“{name}” foi excluída do espaço.',
     'shared.accessHint':
       'Nesta nota, você pode restringir um editor à leitura. Para alterar o acesso ao espaço, use Espaços → Gerenciar.',
     'shared.noMembers': 'Só você participa deste espaço.',
@@ -2080,6 +2084,10 @@ const messages = {
     'spaces.showNotes': 'Show notes',
     'shared.refresh': 'Refresh note',
     'shared.permissions': 'Permissions',
+    'shared.trash': 'Delete from space',
+    'shared.trashConfirm':
+      'Delete “{name}” from the space {space}? The note disappears for everyone in the space and does not go to your Trash.',
+    'shared.trashed': '“{name}” was deleted from the space.',
     'shared.accessHint':
       'Restrict an editor to reading this note. Change space roles in Spaces → Manage.',
     'shared.noMembers': 'You are the only member.',

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SyncError, createClient } from '../sync/client.js'
 import { createSpacesClient, createSpaceSyncClient } from '../sync/spaces.js'
 import {
+  bySharedName,
   listSharedNotes,
   publishSharedNote,
   saveSharedNote,
@@ -28,6 +29,8 @@ import { createSharedDrafts, sharedDraftKey } from '../sync/shared-drafts.js'
 import { applySync, localNotes, syncState } from '../sync/document.js'
 import { platformVault, probeVault, readSyncSecrets, writeSyncSecrets } from '../sync/vault.js'
 import { t } from '../i18n.js'
+import { clearSharedImages } from '../images.js'
+import { sharedError } from '../sync/shared-errors.js'
 
 const INTERVAL = 5 * 60 * 1000
 const AFTER_EDIT = 3 * 1000
@@ -97,16 +100,50 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
   const vault = useRef(platformVault(globalThis))
   const secrets = useRef(null)
   const [drafts] = useState(() => createSharedDrafts(deviceStorage()))
+  // Open notes of the shared spaces, by note: text read and save state.
+  const shared = useRef({ notes: new Map(), states: new Map() })
+  // Notes shown under each space in the library: { [spaceId]: { items, error } }.
+  const [sharedLists, setSharedLists] = useState({})
+  function changeSharedList(spaceId, change) {
+    setSharedLists((lists) => ({ ...lists, [spaceId]: change(lists[spaceId] ?? {}) }))
+  }
+  function changeSharedItem(spaceId, note) {
+    changeSharedList(spaceId, (list) => {
+      if (!list.items) return list
+      const others = list.items.filter(({ id }) => id !== note.id)
+      const previous = list.items.find(({ id }) => id === note.id)
+      const items = note.trashed ? others : [...others, { ...previous, ...note }]
+      return { ...list, items: items.sort(bySharedName) }
+    })
+  }
   const running = useRef(false)
   const again = useRef(false)
   const retryUntil = useRef(0)
   const [status, setStatus] = useState({ state: 'checking' })
+  useEffect(() => {
+    for (const entries of Object.values(shared.current)) entries.clear()
+    clearSharedImages()
+    setSharedLists({})
+  }, [status.account?.email, status.server])
   // Latest values without re-creating `run` on every render.
   const live = useRef({})
   live.current = { ...live.current, commit, invoke, blocked, onImagesChanged }
 
-  function saveShared(spaceId, id, revision, body) {
-    return withSharedNotes(spaceId, (context) => saveSharedNote({ ...context, id, revision, body }))
+  /** Saves over the revision read and returns the new one; `trashed` takes it out of the space. */
+  async function saveShared(spaceId, id, { revision, body, trashed }) {
+    const adapter = imageAdapter(live.current.invoke)
+    const result = await withSharedNotes(spaceId, (context) =>
+      saveSharedNote({
+        ...context,
+        id,
+        revision,
+        body,
+        trashed,
+        readImage: (name) => adapter?.read(name),
+      }),
+    )
+    changeSharedItem(spaceId, { id, name: result.name, body, trashed })
+    return result
   }
 
   /** Sends what was left from shared notes that are closed now. */
@@ -117,7 +154,11 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       if (secrets.current !== saved) return
       if (key !== sharedDraftKey(saved.server, saved.email, spaceId, id)) continue
       try {
-        await drafts.send(key, ({ source, revision }) => saveShared(spaceId, id, revision, source))
+        await drafts.send(
+          key,
+          async ({ source, revision }) =>
+            (await saveShared(spaceId, id, { revision, body: source })).revision,
+        )
       } catch (error) {
         // The draft stays for the next sync; a conflict waits for the person.
         if (error?.code === 'offline') return
@@ -284,6 +325,8 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     sharedDrafts: drafts,
     sharedDraftKey: (spaceId, id) =>
       sharedDraftKey(status.server, status.account?.email, spaceId, id),
+    shared: shared.current,
+    sharedLists,
     isAdmin,
     run,
     /** Call when notes change; syncs once things are quiet for a while. */
@@ -338,6 +381,28 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
     listSharedNotes(spaceId) {
       return withSharedNotes(spaceId, listSharedNotes)
     },
+    /** Reads the notes of a space for the library; the previous list stays while it loads. */
+    async loadSharedNotes(spaceId) {
+      const saved = secrets.current
+      changeSharedList(spaceId, ({ items }) => ({ items }))
+      try {
+        const items = await withSharedNotes(spaceId, async (context) => {
+          const { role, readers } = context.space
+          const readOnly = (id) =>
+            role === 'viewer' || (role === 'editor' && readers?.some((r) => r.noteId === id))
+          const notes = await listSharedNotes(context)
+          return notes.map((note) => ({
+            ...note,
+            owner: role === 'owner',
+            readOnly: Boolean(readOnly(note.id)),
+          }))
+        })
+        changeSharedList(spaceId, () => ({ items }))
+      } catch (cause) {
+        if (secrets.current === saved)
+          changeSharedList(spaceId, ({ items }) => ({ items, error: sharedError(cause) }))
+      }
+    },
     readSharedNote(spaceId, id, cached) {
       return withSharedNotes(spaceId, async (context) => ({
         ...(await readSharedNote({ ...context, id, cached })),
@@ -351,12 +416,13 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       }))
     },
     saveSharedNote: saveShared,
-    publishSharedNote(spaceId, note) {
-      return withSharedNotes(spaceId, (context) => {
+    async publishSharedNote(spaceId, note) {
+      await withSharedNotes(spaceId, (context) => {
         if (!['owner', 'editor'].includes(context.space.role)) throw new SyncError('forbidden')
         const adapter = imageAdapter(live.current.invoke)
         return publishSharedNote({ ...context, note, readImage: (name) => adapter?.read(name) })
       })
+      changeSharedItem(spaceId, { id: note.id, name: note.name, body: note.body })
     },
     /** Returns an admin API client when signed in with an account, or null. */
     adminClient() {

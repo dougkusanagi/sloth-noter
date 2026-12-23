@@ -29,6 +29,11 @@ export function clearImageCache() {
   weights.clear()
   cacheSize = 0
 }
+// Decrypted images of the shared spaces, kept only in memory: asset path → data URL.
+const sharedImages = new Map()
+export const hasSharedImage = (src) => sharedImages.has(normalizeImageSource(src))
+export const addSharedImage = (src, url) => sharedImages.set(normalizeImageSource(src), url)
+export const clearSharedImages = () => sharedImages.clear()
 const mime = (name) =>
   ({ jpg: 'jpeg' })[name.split('.').at(-1).toLowerCase()] ?? name.split('.').at(-1).toLowerCase()
 export function bytesDataUrl(bytes, name) {
@@ -53,6 +58,12 @@ export async function resolveImage(src) {
   // Bundled release-note illustrations are app resources, not files in the user's vault.
   if (isChangelogImage(src)) return src
   if (/^https?:\/\//i.test(src) || IMAGE_DATA.test(src)) return src
+  const shared = sharedImages.get(src)
+  // The folder on this device comes first, so a space never replaces a personal image.
+  if (shared) return (await localImage(src).catch(() => null)) ?? shared
+  return localImage(src)
+}
+async function localImage(src) {
   if (cache.has(src)) return cache.get(src)
   const version = generation
   const pending = (async () => {

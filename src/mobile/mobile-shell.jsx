@@ -126,7 +126,12 @@ import { QrNoteDialog } from '../components/qr-note-dialog.jsx'
 import { decodeQrNotePayload } from '../qr-bridge.js'
 import { SyncPanel } from '../components/sync-panel.jsx'
 import { SharedSidebar } from '../components/shared-sidebar.jsx'
-import { MoveToSpaceDialog, SharedNoteContent } from '../components/shared-note-actions.jsx'
+import {
+  MoveToSpaceDialog,
+  SharedNoteMenu,
+  SharedNoteView,
+  useMobileShared,
+} from '../components/shared-note-actions.jsx'
 import { SpacesPanel } from '../components/spaces-panel.jsx'
 import { useSync } from '../hooks/use-sync.js'
 import { ImageThumbnail } from '../components/image-library.jsx'
@@ -705,10 +710,19 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   }
   const [noteToShare, setNoteToShare] = useState(null)
   const [lastSpace, setLastSpace] = useState(null)
-  function openShared(space, note) {
-    setLastSpace(space.id)
-    dispatch({ type: 'push', route: { name: 'shared', spaceId: space.id, id: note.id } })
+  function openShared({ spaceId, id }) {
+    setLastSpace(spaceId)
+    dispatch({ type: 'push', route: { name: 'shared', spaceId, id } })
   }
+  const sharedTarget = route.name === 'shared' ? { spaceId: route.spaceId, id: route.id } : null
+  const shared = useMobileShared({
+    sync,
+    target: sharedTarget,
+    onOpen: openShared,
+    onRemoved: (target) => {
+      if (sharedTarget?.id === target.id) back()
+    },
+  })
   function openGuide(id = 'start') {
     dispatch({ type: 'push', route: { name: 'guide', id } })
   }
@@ -1233,29 +1247,31 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     )
   const title = active
     ? displayName(active.name)
-    : route.name === 'note'
-      ? t('mobile.noteGone')
-      : t(
-          {
-            notes: 'menu.notes',
-            tasks: 'tasks.title',
-            images: 'images.title',
-            settings:
-              {
-                appearance: 'settings.appearance',
-                editor: 'settings.editor',
-                sync: 'settings.sync',
-                history: 'history.title',
-                data: 'settings.data',
-                system: 'mobile.systemSection',
-                about: 'settings.about',
-              }[route.id] ?? 'menu.settings',
-            shared: 'spaces.sharedNotes',
-            changelog: 'settings.changelog',
-            guide: route.id === 'tutorial' ? 'guide.tutorial' : 'menu.welcome',
-            trash: 'trash.title',
-          }[route.name] ?? 'menu.notes',
-        )
+    : shared.session.note
+      ? displayName(shared.session.note.name)
+      : route.name === 'note'
+        ? t('mobile.noteGone')
+        : t(
+            {
+              notes: 'menu.notes',
+              tasks: 'tasks.title',
+              images: 'images.title',
+              settings:
+                {
+                  appearance: 'settings.appearance',
+                  editor: 'settings.editor',
+                  sync: 'settings.sync',
+                  history: 'history.title',
+                  data: 'settings.data',
+                  system: 'mobile.systemSection',
+                  about: 'settings.about',
+                }[route.id] ?? 'menu.settings',
+              shared: 'spaces.sharedNotes',
+              changelog: 'settings.changelog',
+              guide: route.id === 'tutorial' ? 'guide.tutorial' : 'menu.welcome',
+              trash: 'trash.title',
+            }[route.name] ?? 'menu.notes',
+          )
   async function importNote(file) {
     if (!file || !beginTransfer(t('mobile.noteImportWorking'))) return
     try {
@@ -1641,6 +1657,13 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 {editing ? <Check size={22} /> : <Pencil size={22} />}
               </button>
             )}
+            {shared.session.note && (
+              <SharedNoteMenu
+                note={shared.session.note}
+                target={sharedTarget}
+                actions={shared.actions}
+              />
+            )}
             {active && editing && (
               <button
                 className="mobile-icon"
@@ -1799,6 +1822,8 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 key={JSON.stringify([sync.status.server, sync.status.account.email])}
                 sync={sync}
                 destination={lastSpace}
+                actions={shared.actions}
+                mobile
                 onOpen={openShared}
               />
             )}
@@ -2650,29 +2675,20 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         )}
         {route.name === 'changelog' && <ChangelogPanel />}
         {route.name === 'shared' && (
-          <SharedNoteContent
-            key={JSON.stringify([
-              sync.status.server,
-              sync.status.account?.email,
-              route.spaceId,
-              route.id,
-            ])}
-            sync={sync}
-            spaceId={route.spaceId}
-            id={route.id}
-            onCopy={copy}
-          >
-            {(note, edit) =>
-              edit ? (
+          <SharedNoteView session={shared.session} onCopy={copy}>
+            {(note) =>
+              !note.readOnly ? (
                 <div className="mobile-shared-editor">
                   <VisualEditor
-                    noteId={`shared:${route.spaceId}:${route.id}`}
-                    body={edit.body}
+                    key={note.id}
+                    noteId={note.id}
+                    notes={data.notes}
+                    body={note.body}
                     outline={false}
                     wrapLines={prefs.wrapLines !== false}
                     wrapPage={pageWrap}
                     onCopy={copy}
-                    onChange={(body) => edit.onBody(body)}
+                    onChange={shared.session.edit}
                     onReady={() => {}}
                   />
                 </div>
@@ -2688,7 +2704,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 </div>
               )
             }
-          </SharedNoteContent>
+          </SharedNoteView>
         )}
         {route.name === 'guide' && (
           <>
@@ -4127,6 +4143,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           }}
         />
       )}
+      {shared.dialogs}
       {qrNote && <QrNoteDialog note={qrNote} onClose={() => setQrNote(null)} />}
       {transferBusy && (
         <div className="mobile-transfer" role="status">

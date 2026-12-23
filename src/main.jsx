@@ -3,7 +3,10 @@ import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
 import { saveBeforeUpdate } from './app-updates.js'
 import { FileSymlink } from 'lucide-react'
-import { SharedNoteContent } from './components/shared-note-actions.jsx'
+import { SharedAccessDialog, SharedAlert, SharedStatus } from './components/shared-note-actions.jsx'
+import { ContextMenu } from './components/context-menu.jsx'
+import { sharedNoteId, useSharedNote } from './hooks/use-shared-note.js'
+import { useSharedActions } from './hooks/use-shared-actions.js'
 import { SharedSidebar } from './components/shared-sidebar.jsx'
 import { MoveToSpaceDialog } from './components/shared-note-actions.jsx'
 import { AiPreview } from './components/ai-preview.jsx'
@@ -23,7 +26,7 @@ import { createMiddleClickPasteGuard } from './middle-click-paste.js'
 import { createPasteIntentGuard } from './paste-intent.js'
 import { listenNativeImageDrops, routeNativeImageDrop } from './native-image-drop.js'
 import { ensureTitle, startsProperties, titlePosition, titleNavigationTarget } from './title.js'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { createRoot } from 'react-dom/client'
 import { Toaster, toast } from 'sonner'
@@ -159,6 +162,9 @@ import {
   FilePenLine,
   Shield,
   Sparkles,
+  RefreshCw,
+  UsersRound,
+  Copy,
   X,
 } from 'lucide-react'
 import { platform } from './platform.js'
@@ -289,11 +295,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const [qrOpen, setQrOpen] = useState(false)
   const [coverNoteId, setCoverNoteId] = useState(null)
   const [notePanel, setNotePanel] = useState(null)
-  const [panelKey, setPanelKey] = useState('')
-  if (panelKey !== `${data.activeId}:${mode}`) {
-    setPanelKey(`${data.activeId}:${mode}`)
-    if (notePanel) setNotePanel(null)
-  }
+  const [filterSlot, setFilterSlot] = useState(null)
   setTemplateProfile(sync.status.account?.name || sync.status.account?.email)
   const [commandsOpen, setCommandsOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
@@ -304,6 +306,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     commit,
     invoke: persistence.invoke,
     insertMarkdown,
+    hasNote: (id) => Boolean(noteById(id)),
     onStart: () => setImportError(''),
     onComplete: refreshImages,
     onError: (cause) => setImportError(String(cause.message ?? cause)),
@@ -415,7 +418,24 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   const accountKey = JSON.stringify([sync.status.server, sync.status.account?.email])
   const [sharedTabs, setSharedTabs] = useState([])
   const shared = sharedTabs.find((tab) => tab.key === releaseDoc && tab.account === accountKey)
-  const [sharedMode, setSharedMode] = useState('visual')
+  const sharedNote = useSharedNote(sync, shared)
+  // A shared note opens in the same screen as a personal one. The guide and the release notes
+  // are the documents that replace the note.
+  const panelDoc = shared ? null : releaseDoc
+  const sharedRef = useRef(null)
+  sharedRef.current = shared ? sharedNote : null
+  const sharedKey = useRef(null)
+  sharedKey.current = shared?.key
+  const openId = useCallback(() => sharedKey.current ?? current.current.activeId, [current])
+  const noteById = (id) =>
+    id === sharedKey.current
+      ? sharedRef.current.current()
+      : current.current.notes.find((note) => note.id === id)
+  const [panelKey, setPanelKey] = useState('')
+  if (panelKey !== `${shared?.key ?? data.activeId}:${mode}`) {
+    setPanelKey(`${shared?.key ?? data.activeId}:${mode}`)
+    if (notePanel) setNotePanel(null)
+  }
   useEffect(() => {
     setSharedTabs((tabs) => tabs.filter((tab) => tab.account === accountKey))
     setReleaseDoc((doc) => (doc?.startsWith('shared:') ? null : doc))
@@ -427,18 +447,12 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     setAdminTab((prev) => (prev === 'active' ? 'background' : prev))
     setChangelogTab((prev) => (prev === 'active' ? 'background' : prev))
     setReleaseDoc(tab.key)
+    if (mode === 'reading') setMode('visual')
     if (focusMode) setFocusSidebarOpen(false)
     else if (window.matchMedia('(max-width: 600px)').matches) updatePrefs({ sidebarVisible: false })
   }
-  function openShared(space, note) {
-    const tab = {
-      key: 'shared:' + JSON.stringify([space.id, note.id]),
-      account: accountKey,
-      spaceId: space.id,
-      spaceName: space.name,
-      id: note.id,
-      name: displayName(note.name),
-    }
+  function openShared(target) {
+    const tab = { ...target, key: sharedNoteId(target), account: accountKey }
     setSharedTabs((tabs) => (tabs.some((item) => item.key === tab.key) ? tabs : [...tabs, tab]))
     selectShared(tab)
   }
@@ -449,13 +463,36 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       setReleaseDoc(sharedTabs[index + 1]?.key ?? sharedTabs[index - 1]?.key ?? null)
     }
   }
-  const active = shared ? null : (data.notes.find((note) => note.id === data.activeId) ?? null)
+  // What only exists in the personal library (history, desk, templates) uses `personal`.
+  const personal = shared ? null : (data.notes.find((note) => note.id === data.activeId) ?? null)
+  const active = shared ? sharedNote.note : personal
+  const [sharedMenu, setSharedMenu] = useState(null)
+  const [accessKey, setAccessKey] = useState(null)
+  const sharedActions = useSharedActions({
+    sync,
+    session: sharedNote,
+    ask,
+    onOpen: openShared,
+    onRemoved: (target) => {
+      const tab = sharedTabs.find((item) => item.key === sharedNoteId(target))
+      if (tab) closeShared(tab)
+    },
+    onPermissions: (target) => {
+      openShared(target)
+      setAccessKey(sharedNoteId(target))
+    },
+  })
+  // The name follows the title, also in a tab in the background.
+  const sharedName = (tab) =>
+    (shared === tab && active?.name) ||
+    sync.sharedLists[tab.spaceId]?.items?.find(({ id }) => id === tab.id)?.name ||
+    tab.name
   useEffect(() => {
     if (
       !active?.id ||
       mode === 'source' ||
       mode === 'board' ||
-      releaseDoc ||
+      panelDoc ||
       changelogTab === 'active' ||
       adminTab === 'active'
     )
@@ -464,7 +501,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     let timer
     const remember = () => {
       const view = visualRef.current
-      if (!view || current.current.activeId !== id) return
+      if (!view || openId() !== id) return
       const offset = view.lineBlockAtHeight(Math.max(0, 90 - view.documentTop)).from
       bookmarks[id] = { offset, revision: current.current.notes.find((n) => n.id === id)?.revision }
       try {
@@ -484,7 +521,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('pagehide', remember)
     }
-  }, [active?.id, mode, bookmarks, current, releaseDoc, changelogTab, adminTab])
+  }, [active?.id, mode, bookmarks, current, openId, panelDoc, changelogTab, adminTab])
   const previousNote = useRef(data.activeId)
   useEffect(() => {
     if (previousNote.current === data.activeId) return
@@ -498,7 +535,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       document.querySelector('.release-doc')?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [releaseDoc, changelogTab, changelogDoc])
   const splitNote =
-    active && data.notes.find((note) => note.id === splitId && note.id !== data.activeId)
+    active && data.notes.find((note) => note.id === splitId && note.id !== active.id)
   const choices = useMemo(
     () => (palette ? quickOpenNotes(data.notes, data.openIds, query) : []),
     [palette, data.notes, data.openIds, query],
@@ -553,6 +590,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     editorRef,
     visualRef,
     setSidebarSection,
+    onOpen: () => setReleaseDoc(null),
   })
   useTaskReminders({
     notes: data.notes,
@@ -608,10 +646,27 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           id: tab.key,
           open: true,
           active: shared === tab,
-          label: tab.name + ' · ' + tab.spaceName,
+          text: displayName(sharedName(tab)),
+          label: displayName(sharedName(tab)) + ' · ' + tab.spaceName,
           Icon: FileSymlink,
           onSelect: () => selectShared(tab),
           onClose: () => closeShared(tab),
+          onContextMenu: (event) => {
+            event.preventDefault()
+            const listed = sync.sharedLists[tab.spaceId]?.items?.find(({ id }) => id === tab.id)
+            const open = shared === tab && active
+            const readOnly = (open || listed)?.readOnly ?? true
+            const owner = open ? open.shared.owner : listed?.owner
+            const target = { ...tab, name: sharedName(tab) }
+            setSharedMenu({
+              x: event.clientX,
+              y: event.clientY,
+              items: [
+                ...sharedActions.menu(target, { readOnly, owner }),
+                [X, t('tabs.close'), () => closeShared(tab)],
+              ],
+            })
+          },
         })),
       {
         id: 'admin',
@@ -659,7 +714,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     reopen: reopenNote,
     create: () => createNote(),
     split: (id) => {
-      if (id !== current.current.activeId) setSplitId(id)
+      if (id !== openId()) setSplitId(id)
     },
   })
   const sidebarVisible = focusMode
@@ -888,25 +943,31 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     body,
     editorChanges,
     readTransactions = () => [],
-    noteId = current.current.activeId,
+    noteId = openId(),
     newAsset,
   ) {
     const old = current.current
     // A file opened in place keeps its own first line.
-    const active = old.notes.find((note) => note.id === noteId)
-    if (!active) return
+    const active = noteById(noteId)
+    if (!active || active.readOnly) return
     if (!isExternalNote(active ?? {})) body = ensureTitle(body)
     const previousBody = active.body
-    const transactions = noteHistory.enabled ? readTransactions(previousBody, body) : []
-    if (previousBody !== body && noteId === old.activeId) {
+    const recorded = noteHistory.enabled && !active.shared
+    const transactions = recorded ? readTransactions(previousBody, body) : []
+    if (previousBody !== body && noteId === openId()) {
       const changes =
         editorChanges ?? pendingSearchChanges.current ?? documentChanges(previousBody, body)
       setFindOptions((options) =>
         options.scope ? { ...options, scope: mapSearchScope(options.scope, changes) } : options,
       )
     }
+    if (active.shared) {
+      if (newAsset) commit({ ...old, assets: [...(old.assets ?? []), newAsset] })
+      sharedRef.current.edit(body)
+      return
+    }
     if (noteId === previewId) setPreviewId(null)
-    for (const tr of noteHistory.enabled ? transactions : [])
+    for (const tr of transactions)
       noteHistory.record(
         { ...active, revision: active.revision + 1 },
         tr.before,
@@ -940,8 +1001,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }
 
   function applyCoverTo(noteId, image, imported) {
-    const note = current.current.notes.find((item) => item.id === noteId)
-    if (blocked || switching || !note || note.external) {
+    const note = noteById(noteId)
+    if (blocked || switching || !note || note.external || note.readOnly) {
       toast.error(t('cover.noteUnavailable'))
       return
     }
@@ -954,8 +1015,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     closeCover()
   }
   function applyIcon(noteId, icon, imported = false) {
-    const note = current.current.notes.find((item) => item.id === noteId)
-    if (blocked || switching || !note || note.external) {
+    const note = noteById(noteId)
+    if (blocked || switching || !note || note.external || note.readOnly) {
       toast.error(t('cover.noteUnavailable'))
       return
     }
@@ -1322,7 +1383,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         if (view) {
           const pos = view.posAtCoords({ x: point.x, y: point.y })
           if (pos != null) view.dispatch({ selection: { anchor: pos } })
-          void addColumnImages(files, view, current.current.activeId)
+          void addColumnImages(files, view, openId())
         } else
           addImages(
             files,
@@ -1364,13 +1425,13 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     imageInput.current?.click()
   }
   function insertMarkdown(text, point = insertionPoint(), noteId = active?.id) {
-    const note = current.current.notes.find((item) => item.id === noteId)
-    if (!note) return
+    const note = noteById(noteId)
+    if (!note || note.readOnly) return
     const titleEnd = noteTitleEnd(note.body)
     const from = Math.max(titleEnd, Math.min(point.from, note.body.length)),
       to = Math.max(from, Math.min(point.to, note.body.length))
     const insert = formatImageInsertion(note.body, from, to, text)
-    if (mode === 'visual' && current.current.activeId === noteId && visualRef.current) {
+    if (mode === 'visual' && openId() === noteId && visualRef.current) {
       visualRef.current.dispatch({
         changes: { from, to, insert },
         selection: { anchor: from + insert.length },
@@ -1378,7 +1439,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         scrollIntoView: true,
       })
       visualRef.current.focus()
-    } else if (mode === 'source' && current.current.activeId === noteId && editorRef.current) {
+    } else if (mode === 'source' && openId() === noteId && editorRef.current) {
       const field = editorRef.current
       field.focus()
       field.setSelectionRange(from, to)
@@ -1387,12 +1448,14 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       }
     } else {
       const next = note.body.slice(0, from) + insert + note.body.slice(to)
-      commit({
-        ...current.current,
-        notes: current.current.notes.map((item) =>
-          item.id === noteId ? { ...item, body: next, revision: item.revision + 1 } : item,
-        ),
-      })
+      if (note.shared) updateBody(next, undefined, undefined, noteId)
+      else
+        commit({
+          ...current.current,
+          notes: current.current.notes.map((item) =>
+            item.id === noteId ? { ...item, body: next, revision: item.revision + 1 } : item,
+          ),
+        })
       if (mode === 'source')
         setTimeout(() => {
           editorRef.current?.focus()
@@ -1411,7 +1474,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     try {
       for (const file of files) {
         const src = await importImage(file, persistence.invoke)
-        if (!view.dom.isConnected || current.current.activeId !== noteId)
+        if (!view.dom.isConnected || openId() !== noteId)
           throw new Error(t('columns.imageInterrupted'))
         commit({
           ...current.current,
@@ -1439,6 +1502,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       blocked ||
       switching ||
       !active ||
+      active.readOnly ||
       !document.hasFocus() ||
       document.visibilityState === 'hidden'
     )
@@ -1465,7 +1529,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       if (contents?.kind === 'image') {
         if (columnView) await addColumnImages(contents.files, columnView, noteId)
         else await addImages(contents.files, point, noteId)
-      } else if (contents?.kind === 'text' && current.current.activeId === noteId) {
+      } else if (contents?.kind === 'text' && openId() === noteId) {
         if (columnView) {
           if (!columnView.dom.isConnected) return
           if (columnView.state.doc.toString() !== columnSnapshot) {
@@ -1930,7 +1994,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     setFindIndex(safeIndex)
   }
   function replaceFind(all = false) {
-    if (!active) return
+    if (!active || active.readOnly) return
     const matches = currentMatches()
     if (!matches.length) return
     findNavigation.current = null
@@ -2042,18 +2106,13 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }
   // The task template marks the note it was applied to as a task note (ADR 0033).
   function markTaskNote() {
-    const note = current.current.notes.find((item) => item.id === current.current.activeId)
+    const note = noteById(openId())
     const next = note && makeTaskNote(note.body, { language: currentLanguage() })
     if (next && next !== note.body) updateBody(next, undefined, undefined, note.id)
   }
   // "Quadro" is remembered per note (prefs.boardNotes); the other modes stay global.
   const lastTextMode = useRef('visual')
   function changeMode(next) {
-    if (shared) {
-      if (next !== 'board') setSharedMode(next)
-      setMenuOpen(false)
-      return
-    }
     if (next !== 'board') lastTextMode.current = next
     if (active) {
       const boardNotes = { ...prefs.boardNotes }
@@ -2383,8 +2442,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
 
   /** Replaces the active note with `next` as one undo step, touching only what changed. */
   function replaceActiveBody(next) {
-    const note = current.current.notes.find((item) => item.id === current.current.activeId)
-    if (!note || note.body === next) return
+    const note = noteById(openId())
+    if (!note || note.readOnly || note.body === next) return
     const before = note.body
     let from = 0
     while (from < before.length && from < next.length && before[from] === next[from]) from++
@@ -2406,7 +2465,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }
 
   function archiveTasks() {
-    if (!active || guideId) return
+    if (!active || active.readOnly || guideId) return
     const { body, count } = archiveClosedTasks(active.body, t('tasks.archiveTitle'))
     if (!count) return toast(t('tasks.archiveNone'))
     replaceActiveBody(body)
@@ -2422,17 +2481,18 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       (active?.id !== aiRequest.noteId ||
         active.body !== aiRequest.baseBody ||
         mode !== aiRequest.mode ||
-        releaseDoc)
+        panelDoc)
     ) {
       setAiRequest(null)
       toast(t('ai.stale'))
     }
-  }, [active?.id, active?.body, mode, releaseDoc, aiRequest])
+  }, [active?.id, active?.body, mode, panelDoc, aiRequest])
   function runDesktopLocalAi(action, range) {
     if (!aiEnabled) return
     if (
       !active ||
-      releaseDoc ||
+      active.readOnly ||
+      panelDoc ||
       aiRequest ||
       blocked ||
       switching ||
@@ -2472,16 +2532,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
   }
   function acceptAi(text) {
     const { noteId, action, prefix, suffix } = aiRequest
-    const latest = current.current
     const applied = applyAiProposal(
       { ...aiRequest, suggestion: prefix + text + suffix },
       {
-        currentNoteId: latest.activeId,
-        currentBody: latest.notes.find((n) => n.id === latest.activeId)?.body ?? '',
+        currentNoteId: openId(),
+        currentBody: noteById(openId())?.body ?? '',
       },
     )
     setAiRequest(null)
-    if (!applied.ok || mode !== aiRequest.mode || releaseDoc) return toast(t('ai.stale'))
+    if (!applied.ok || mode !== aiRequest.mode || panelDoc) return toast(t('ai.stale'))
     if (action === 'summarize-line') generatedSummaries.current.set(noteId, text)
     replaceActiveBody(applied.body)
   }
@@ -2500,7 +2559,13 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     })
   }
   const noteEditable =
-    Boolean(active) && mode === 'visual' && !active.external && !guideId && !blocked && !switching
+    Boolean(active) &&
+    mode === 'visual' &&
+    !active.external &&
+    !active.readOnly &&
+    !guideId &&
+    !blocked &&
+    !switching
   function cycleTabs(direction) {
     if (!sharedTabs.length) return selectAdjacentTab(direction)
     const tabs = [...sharedTabs.map((tab) => tab.key), ...data.openIds]
@@ -2512,6 +2577,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       openNote(tabs[next])
     }
   }
+  const sharedTarget = shared && { ...shared, name: sharedName(shared) }
   const menuActions = {
     ...Object.fromEntries(
       ['desk', 'spaces', 'blocks', 'ideas', 'study', 'timeline'].map((id) => [
@@ -2542,11 +2608,12 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         },
       ]),
     ),
-    focus: () => (active || shared) && toggleFocusMode(),
+    focus: () => active && toggleFocusMode(),
     newNote: () => runMenu(() => createNote(), false),
     noteCover: () =>
       active &&
       !active.external &&
+      !active.readOnly &&
       !guideId &&
       !blocked &&
       !switching &&
@@ -2554,6 +2621,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     insertProperties: () =>
       !guideId &&
       active &&
+      !active.readOnly &&
       runMenu(() => {
         const start = frontmatterEnd(active.body)
         const field = '---\npropriedade: valor\n---\n'
@@ -2570,7 +2638,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       }, false),
     toggleTemplate: () =>
       !guideId &&
-      active &&
+      personal &&
       runMenu(() => {
         const templateNotes = { ...prefs.templateNotes }
         const marked = Boolean(templateNotes[active.id])
@@ -2583,7 +2651,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     searchAllNotes: () => runMenu(searchAllNotes, false),
     findInNote: () => !guideId && active && runMenu(openFind, false),
     replaceInNote: () => !guideId && active && runMenu(() => openFind(true), false),
-    rename: () => !guideId && active && runMenu(renameNote, false),
+    rename: () =>
+      !guideId &&
+      active &&
+      !active.readOnly &&
+      runMenu(() => (shared ? sharedActions.rename(sharedTarget) : renameNote()), false),
     copyToNotes: () => active?.external && runMenu(() => copyExternalToNotes(), false),
     reopenTab: () => runMenu(reopenTab, false),
     previousTab: () => runMenu(() => cycleTabs(-1), false),
@@ -2598,11 +2670,15 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             : guideId
               ? setReleaseDoc(null)
               : active && runMenu(() => closeTab(active.id)),
-    trashMove: () => !guideId && active && runMenu(deleteNote, false),
+    trashMove: () =>
+      !guideId &&
+      active &&
+      !active.readOnly &&
+      runMenu(() => (shared ? sharedActions.trash(sharedTarget) : deleteNote()), false),
     undoDelete: () =>
       data.trash.length && runMenu(() => restoreNote(data.trash.at(-1).note.id), false),
     images: () => runMenu(showImages, false),
-    addImage: () => !shared && runMenu(pickImages, false),
+    addImage: () => runMenu(pickImages, false),
     import: () => runMenu(() => importInput.current?.click(), false),
     export: () => active && runMenu(() => download(active.name, active.body)),
     shareQr: () => active && runMenu(() => setQrOpen(true)),
@@ -2750,6 +2826,35 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
     [selectedText, active?.id, mode],
   )
   // The note menu at the top of the note, in Padrão (see NoteHeader).
+  const sharedExtras = shared &&
+    active && [
+      {
+        id: 'copyPath',
+        label: t('library.copyPath'),
+        icon: Copy,
+        run: () => sharedActions.copyPath(sharedTarget),
+      },
+      {
+        id: 'refresh',
+        label: t('shared.refresh'),
+        icon: RefreshCw,
+        run: sharedActions.refresh,
+      },
+      ...(active.shared.owner
+        ? [
+            {
+              id: 'permissions',
+              label: t('shared.permissions'),
+              icon: UsersRound,
+              opensPanel: true,
+              run: () => {
+                setNotePanel(null)
+                setAccessKey(shared.key)
+              },
+            },
+          ]
+        : []),
+    ]
   const noteActions = noteEditable
     ? [
         {
@@ -2777,12 +2882,18 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               },
             ]),
         '-',
-        {
-          id: 'template',
-          label: t(prefs.templateNotes?.[active.id] ? 'menu.removeTemplate' : 'menu.useAsTemplate'),
-          icon: FileText,
-          run: menuActions.toggleTemplate,
-        },
+        ...(shared
+          ? []
+          : [
+              {
+                id: 'template',
+                label: t(
+                  prefs.templateNotes?.[active.id] ? 'menu.removeTemplate' : 'menu.useAsTemplate',
+                ),
+                icon: FileText,
+                run: menuActions.toggleTemplate,
+              },
+            ]),
         ...(/^[ \t]*[-*+] \[[xX-]\]/m.test(active.body)
           ? [
               {
@@ -2794,11 +2905,12 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             ]
           : []),
         { id: 'rename', label: t('menu.rename'), icon: Pencil, run: menuActions.rename },
-        ...(persistence.invoke
+        ...(sharedExtras || []),
+        ...(persistence.invoke && !shared
           ? [{ id: 'history', label: t('history.title'), icon: History, run: menuActions.history }]
           : []),
         { id: 'export', label: t('menu.export'), icon: FileOutput, run: menuActions.export },
-        ...(!active.external && !blocked && !switching
+        ...(!shared && !active.external && !blocked && !switching
           ? [
               {
                 id: 'moveToSpace',
@@ -2809,16 +2921,27 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             ]
           : []),
         '-',
-        { id: 'trash', label: t('menu.trashMove'), icon: Trash2, run: menuActions.trashMove },
+        {
+          id: 'trash',
+          label: t(shared ? 'shared.trash' : 'menu.trashMove'),
+          icon: Trash2,
+          run: menuActions.trashMove,
+        },
       ]
-    : []
+    : // Without write access the menu keeps what does not change the note.
+      active?.readOnly
+      ? [
+          ...sharedExtras,
+          { id: 'export', label: t('menu.export'), icon: FileOutput, run: menuActions.export },
+        ]
+      : []
   const formatCount = (count) => count.toLocaleString(prefs.language)
   const selectedCount = (key, count) =>
     t(count === 1 ? `${key}.one` : key, { count: formatCount(count) })
   return (
     <main
       className={focusMode ? 'app focus-mode' : 'app'}
-      data-scroll-panel={adminActive || changelogActive || releaseDoc ? '' : undefined}
+      data-scroll-panel={adminActive || changelogActive || panelDoc ? '' : undefined}
       data-native-window={persistence.invoke ? (mac ? 'mac' : 'other') : undefined}
       data-tabs-hidden={!prefs.tabsVisible ? '' : undefined}
       style={{
@@ -2888,7 +3011,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             <MainMenu
               firstRef={menuFirst}
               active={guideId ? null : active}
-              activePinned={data.pinnedIds?.includes(data.activeId)}
+              activePinned={!shared && data.pinnedIds?.includes(data.activeId)}
               prefs={prefs}
               sidebarVisible={sidebarVisible}
               trashCount={data.trash.length}
@@ -2962,6 +3085,16 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         />
       </header>
       {tabContextMenu}
+      {sharedMenu && (
+        <ContextMenu {...sharedMenu} label={t('tabs.menu')} onClose={() => setSharedMenu(null)} />
+      )}
+      {shared && active?.shared.owner && accessKey === shared.key && (
+        <SharedAccessDialog
+          note={active}
+          onRestrict={sharedNote.restrict}
+          onClose={() => setAccessKey(null)}
+        />
+      )}
       <div className="workspace-layout" inert={switching ? true : undefined}>
         {sidebarVisible && (
           <aside
@@ -3111,6 +3244,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                             sharedDestination?.noteId,
                           ])}
                           sync={sync}
+                          actions={sharedActions}
                           onOpen={openShared}
                           selected={shared}
                           destination={sharedDestination?.id}
@@ -3182,7 +3316,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       busy={imageBusy}
                       loading={imagesLoading}
                       active={active}
-                      activePinned={data.pinnedIds?.includes(data.activeId)}
+                      activePinned={!shared && data.pinnedIds?.includes(data.activeId)}
                       notes={data.notes}
                       selected={selectedImage}
                       onSelect={setSelectedImage}
@@ -3239,13 +3373,23 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           </aside>
         )}
         <section
-          className={releaseDoc || changelogActive ? 'editor-shell release-open' : 'editor-shell'}
+          className={panelDoc || changelogActive ? 'editor-shell release-open' : 'editor-shell'}
           tabIndex={-1}
           onMouseDownCapture={middleClickPasteGuard.mouse}
           onMouseUpCapture={middleClickPasteGuard.mouse}
           onAuxClickCapture={middleClickPasteGuard.mouse}
           onKeyDownCapture={(event) => {
-            if (shared) return
+            if (
+              shared &&
+              (event.ctrlKey || event.metaKey) &&
+              !event.shiftKey &&
+              !event.altKey &&
+              event.key.toLowerCase() === 's'
+            ) {
+              event.preventDefault()
+              void sharedNote.save()
+              return
+            }
             middleClickPasteGuard.keyboard()
             if (
               persistence.invoke &&
@@ -3263,11 +3407,6 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             }
           }}
           onPasteCapture={(event) => {
-            if (shared) {
-              if (event.target.closest('.shared-body')) return
-              event.preventDefault()
-              return
-            }
             if (middleClickPasteGuard.paste(event)) {
               pasteIntentGuard.reset()
               return
@@ -3288,7 +3427,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             pasteIntentGuard.paste(event)
           }}
           onPaste={(event) => {
-            if (shared || event.defaultPrevented) return
+            if (event.defaultPrevented) return
             const files = clipboardImageFiles(event.clipboardData)
             if (files.length) {
               event.preventDefault()
@@ -3298,7 +3437,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             }
           }}
         >
-          {active?.external && !releaseDoc && !adminActive && !changelogActive && (
+          {active?.external && !panelDoc && !adminActive && !changelogActive && (
             <div className="external-bar external-file" role="status">
               <FilePenLine size={18} aria-hidden="true" />
               <span className="external-path" title={active.external.path}>
@@ -3313,7 +3452,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           <div className={splitNote ? 'editor-panes split' : 'editor-panes'}>
             <div className="editor-pane-primary">
               {active &&
-                !releaseDoc &&
+                !panelDoc &&
                 !adminActive &&
                 !changelogActive &&
                 reviewingConflictId !== active.id &&
@@ -3353,6 +3492,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                       invoke={persistence.invoke}
                       panel={notePanel}
                       onPanel={setNotePanel}
+                      filterSlot={setFilterSlot}
                       actions={noteActions}
                       onCover={(image, imported) => applyCoverTo(active.id, image, imported)}
                       onIcon={(icon, imported) => applyIcon(active.id, icon, imported)}
@@ -3360,19 +3500,19 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                   </div>
                 )}
               {active &&
-                !releaseDoc &&
+                !panelDoc &&
                 !adminActive &&
                 !changelogActive &&
                 reviewingConflictId !== active.id &&
                 (mode === 'visual' || mode === 'reading') && (
                   <PropertiesDock
                     body={active.body}
-                    readOnly={mode === 'reading'}
+                    readOnly={mode === 'reading' || active.readOnly}
                     onApply={(body) => updateBody(body)}
                   />
                 )}
               {active &&
-              !releaseDoc &&
+              !panelDoc &&
               !adminActive &&
               !changelogActive &&
               reviewingConflictId === active.id &&
@@ -3431,43 +3571,39 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     onReady={() => {}}
                   />
                 </div>
-              ) : shared ? (
-                <div className="shared-document">
-                  <SharedNoteContent
-                    onClose={prefs.tabsVisible ? null : () => closeShared(shared)}
-                    key={shared.key}
-                    sync={sync}
-                    spaceId={shared.spaceId}
-                    id={shared.id}
-                    onCopy={copyCode}
-                  >
-                    {(note, edit) =>
-                      sharedMode === 'source' ? (
-                        <div className="source-editor-wrap">
-                          <textarea
-                            readOnly={!edit}
-                            wrap={pageWrap ? 'soft' : 'off'}
-                            aria-label={t('mode.sourceEditor')}
-                            value={edit ? edit.source : note.source}
-                            onChange={(event) => edit?.onSource(event.target.value)}
-                          />
-                        </div>
-                      ) : (
-                        <VisualEditor
-                          noteId={shared.key}
-                          body={edit ? edit.body : note.body}
-                          readOnly={!edit || sharedMode === 'reading'}
-                          wrapLines={prefs.wrapLines !== false}
-                          wrapPage={pageWrap}
-                          onCopy={copyCode}
-                          onChange={(body) => edit?.onBody(body)}
-                          onReady={() => {}}
-                        />
-                      )
-                    }
-                  </SharedNoteContent>
+              ) : shared && (sharedNote.error || !active) ? (
+                <div className="shared-load-error">
+                  {sharedNote.error ? (
+                    <>
+                      <p role="alert">{sharedNote.error}</p>
+                      <button className="button" type="button" onClick={sharedNote.retry}>
+                        {t('recovery.retry')}
+                      </button>
+                      {sharedNote.keptDraft && (
+                        <>
+                          <p>{t('shared.keptDraft')}</p>
+                          <button
+                            type="button"
+                            className="button"
+                            onClick={() => copyCode(sharedNote.keptDraft)}
+                          >
+                            {t('shared.copyDraft')}
+                          </button>
+                        </>
+                      )}
+                      <button
+                        className="button quiet"
+                        type="button"
+                        onClick={() => closeShared(shared)}
+                      >
+                        {t('spaces.closeNote')}
+                      </button>
+                    </>
+                  ) : (
+                    <p role="status">{t('spaces.loadingNotes')}</p>
+                  )}
                 </div>
-              ) : releaseDoc ? (
+              ) : panelDoc ? (
                 <div className="release-doc" data-tutorial={guideId === 'tutorial' || undefined}>
                   {guideId !== 'tutorial' && <GuideCover />}
                   {guideId === 'tutorial' && <TutorialVideo />}
@@ -3545,6 +3681,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     onOpenWiki={openWiki}
                     key={active.id}
                     body={active.body}
+                    readOnly={active.readOnly}
                     onChange={(next) => updateBody(next)}
                     onOpenCover={noteEditable ? () => setNotePanel('cover') : undefined}
                   />
@@ -3575,6 +3712,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                         key={active.id}
                         aria-label={t('mode.sourceEditor')}
                         spellCheck="false"
+                        readOnly={active.readOnly}
                         value={active.body}
                         onChange={changeSource}
                         onFocus={(event) => {
@@ -3623,6 +3761,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     <VisualEditor
                       hideProperties
                       starters
+                      filterSlot={filterSlot}
                       wrapLines={prefs.wrapLines !== false}
                       wrapPage={pageWrap}
                       notes={data.notes}
@@ -3634,9 +3773,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                         insertMarkdown(markdownImage('Imagem', url), point)
                       }
                       onOpenWiki={openWiki}
-                      key={`${active.id}:${prefs.language}`}
+                      key={`${active.id}:${prefs.language}:${Boolean(active.readOnly)}`}
                       noteId={active.id}
-                      readOnly={mode === 'reading'}
+                      readOnly={mode === 'reading' || active.readOnly}
+                      // Without write access, tasks cannot be marked while reading either.
+                      bundled={active.readOnly}
                       body={active.body}
                       onChange={updateBody}
                       onTransform={aiEnabled ? runDesktopLocalAi : undefined}
@@ -3706,8 +3847,14 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               </aside>
             )}
           </div>
-          {!adminActive && !changelogActive && !releaseDoc && (
+          {shared && !adminActive && !changelogActive && (
+            <div className="shared-alert-anchor">
+              <SharedAlert session={sharedNote} onCopy={copyCode} />
+            </div>
+          )}
+          {!adminActive && !changelogActive && !panelDoc && (
             <footer className="document-info">
+              {shared && active && <SharedStatus session={sharedNote} />}
               <span
                 className="save-status"
                 role="status"
@@ -3768,7 +3915,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
             </footer>
           )}
         </section>
-        {!adminActive && !changelogActive && (!releaseDoc || shared) && (
+        {!adminActive && !changelogActive && !panelDoc && (
           <fieldset className="mode-switch">
             <legend className="sr-only">{t('mode.legend')}</legend>
             <ShortcutButton
@@ -3786,25 +3933,23 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
               ['source', t('mode.source')],
               ['reading', t('mode.reading')],
               ['board', t('mode.board')],
-            ].map(([value, label], index) =>
-              shared && value === 'board' ? null : (
-                <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
-                  <label>
-                    <input
-                      type="radio"
-                      name="editor-mode"
-                      value={value}
-                      aria-label={label}
-                      aria-description={shortcutText(`Alt+${index + 1}`)}
-                      checked={(shared ? sharedMode : mode) === value}
-                      onChange={() => changeMode(value)}
-                    />
-                    <ModeIcon mode={value} />
-                    <span className="mode-label">{label}</span>
-                  </label>
-                </ShortcutHint>
-              ),
-            )}
+            ].map(([value, label], index) => (
+              <ShortcutHint key={value} label={label} keys={shortcutKeys(value)}>
+                <label>
+                  <input
+                    type="radio"
+                    name="editor-mode"
+                    value={value}
+                    aria-label={label}
+                    aria-description={shortcutText(`Alt+${index + 1}`)}
+                    checked={mode === value}
+                    onChange={() => changeMode(value)}
+                  />
+                  <ModeIcon mode={value} />
+                  <span className="mode-label">{label}</span>
+                </label>
+              </ShortcutHint>
+            ))}
           </fieldset>
         )}
       </div>
@@ -3847,7 +3992,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           points={sessionPoints.current}
           bookmarks={bookmarks}
           data={data}
-          active={active}
+          active={personal}
           history={noteHistory}
           native={Boolean(persistence.invoke)}
           splitId={splitId}
@@ -3910,7 +4055,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
         <CommandPalette
           commands={buildCommands({
             active: guideId ? null : active,
-            activePinned: data.pinnedIds?.includes(data.activeId),
+            activePinned: !shared && data.pinnedIds?.includes(data.activeId),
             prefs,
             trashCount: data.trash.length,
             desktop: Boolean(persistence.invoke),
@@ -3941,7 +4086,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
           sidebarVisible={sidebarVisible}
           folder={persistence.kind === 'vault' ? persistence.label : ''}
           desktop={Boolean(persistence.invoke)}
-          note={guideId ? null : active}
+          note={guideId ? null : personal}
           history={noteHistory}
           sync={sync}
           updates={appUpdates}

@@ -72,6 +72,7 @@ import {
   wrapSelectedText,
 } from './editor/keys.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { currentLanguage, t } from './i18n.js'
 import { documentChanges } from './search-scope.js'
 import { openTaskMenu } from './editor/task-menu.js'
@@ -268,6 +269,8 @@ function EditorContent({
   outline = true,
   hideProperties = false,
   starters = false,
+  // Where the task filters go: the note header, or above the text when there is none. `null` waits.
+  filterSlot,
 }) {
   const modeCompartment = useRef(new Compartment())
   const visualExtensionsRef = useRef(null)
@@ -1513,6 +1516,45 @@ function EditorContent({
     view.dispatch({ effects: setTaskFilter.of(taskFilter) })
   }, [taskFilter, sourceMode])
 
+  const taskFilters = noteHasTasks && (
+    <div className="editor-task-filters" role="region" aria-label={t('tasks.filterPlaceholder')}>
+      <label className="board-filter-search">
+        <Search size={13} aria-hidden="true" />
+        <input
+          type="search"
+          value={taskFilter.query}
+          placeholder={t('tasks.filterPlaceholder')}
+          aria-label={t('tasks.filterPlaceholder')}
+          onChange={(event) =>
+            setTaskFilterState((prev) => ({ ...prev, query: event.target.value }))
+          }
+        />
+      </label>
+      <button
+        type="button"
+        className="board-filter-chip"
+        aria-pressed={taskFilter.onlyDue}
+        aria-label={t('board.filterDue')}
+        title={t('board.filterDue')}
+        onClick={() => setTaskFilterState((prev) => ({ ...prev, onlyDue: !prev.onlyDue }))}
+      >
+        <CalendarClock size={13} aria-hidden="true" />
+        <span>{t('board.filterDue')}</span>
+      </button>
+      <button
+        type="button"
+        className="board-filter-chip"
+        aria-pressed={taskFilter.hideDone}
+        aria-label={t('board.filterHideDone')}
+        title={t('board.filterHideDone')}
+        onClick={() => setTaskFilterState((prev) => ({ ...prev, hideDone: !prev.hideDone }))}
+      >
+        <EyeOff size={13} aria-hidden="true" />
+        <span>{t('board.filterHideDone')}</span>
+      </button>
+    </div>
+  )
+
   const filteredGroups = filterBlockGroups(blockQuery)
   return (
     <div
@@ -1520,44 +1562,8 @@ function EditorContent({
       data-wrap-page={wrapPage}
       ref={host}
     >
-      {noteHasTasks && (
-        <div
-          className="editor-task-filters"
-          role="region"
-          aria-label={t('tasks.filterPlaceholder')}
-        >
-          <label className="board-filter-search">
-            <Search size={13} aria-hidden="true" />
-            <input
-              type="search"
-              value={taskFilter.query}
-              placeholder={t('tasks.filterPlaceholder')}
-              aria-label={t('tasks.filterPlaceholder')}
-              onChange={(event) =>
-                setTaskFilterState((prev) => ({ ...prev, query: event.target.value }))
-              }
-            />
-          </label>
-          <button
-            type="button"
-            className="board-filter-chip"
-            aria-pressed={taskFilter.onlyDue}
-            onClick={() => setTaskFilterState((prev) => ({ ...prev, onlyDue: !prev.onlyDue }))}
-          >
-            <CalendarClock size={13} aria-hidden="true" />
-            {t('board.filterDue')}
-          </button>
-          <button
-            type="button"
-            className="board-filter-chip"
-            aria-pressed={taskFilter.hideDone}
-            onClick={() => setTaskFilterState((prev) => ({ ...prev, hideDone: !prev.hideDone }))}
-          >
-            <EyeOff size={13} aria-hidden="true" />
-            {t('board.filterHideDone')}
-          </button>
-        </div>
-      )}
+      {taskFilters &&
+        (filterSlot ? createPortal(taskFilters, filterSlot) : filterSlot !== null && taskFilters)}
       {outline && !sourceMode && (
         // The dock sticks below the header, so the outline stays in view while the note scrolls.
         <div className="document-outline-dock">

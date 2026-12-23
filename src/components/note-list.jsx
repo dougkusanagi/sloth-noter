@@ -9,16 +9,14 @@ import {
   FolderOpen,
   FolderPlus,
   Pencil,
-  Pin,
   Trash2,
   CheckCircle2,
   X,
 } from 'lucide-react'
 import { noteTasks } from '../tasks.js'
 import { notePreview, displayName } from '../note-title.js'
-import { noteCover } from '../note-cover.js'
-import { noteTitleImage } from '../note-icon.js'
-import { NoteCoverBackdrop, NoteTitleThumb } from './note-media.jsx'
+import { ContextMenu } from './context-menu.jsx'
+import { NoteItemContent } from './note-item.jsx'
 import { t } from '../i18n.js'
 
 import { compareNoteSearch, noteSearchResult } from '../note-search.js'
@@ -87,7 +85,6 @@ export function NoteList({
   const anchorIdRef = useRef(null)
   const dragRef = useRef(null)
   const suppressClick = useRef(false)
-  const menuFirst = useRef(null)
   const activeNote = useRef(null)
   const activeName = notes.find((note) => note.id === activeId)?.name
 
@@ -120,27 +117,6 @@ export function NoteList({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [selectedIds.length])
-
-  useEffect(() => {
-    if (!menu) return
-    const onPointer = (event) => {
-      if (!event.target.closest('.library-context-menu')) setMenu(null)
-    }
-    const onKey = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setMenu(null)
-      }
-    }
-    document.addEventListener('pointerdown', onPointer, true)
-    document.addEventListener('keydown', onKey, true)
-    const frame = requestAnimationFrame(() => menuFirst.current?.focus())
-    return () => {
-      cancelAnimationFrame(frame)
-      document.removeEventListener('pointerdown', onPointer, true)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [menu])
 
   // Pointer-based drag: the desktop webview routes native drag events elsewhere.
   function startDrag(event, id) {
@@ -192,16 +168,7 @@ export function NoteList({
   function openMenu(event, target) {
     event.preventDefault()
     event.stopPropagation()
-    setMenu({
-      target,
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 248)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 200)),
-    })
-  }
-  function runMenu(action) {
-    const { target } = menu
-    setMenu(null)
-    action(target)
+    setMenu({ target, x: event.clientX, y: event.clientY })
   }
 
   const { shown, loose, visibleGroups, orderedIds } = useMemo(() => {
@@ -288,9 +255,6 @@ export function NoteList({
   }
 
   const renderNote = ({ note, result }) => {
-    const preview = notePreview(note.body)
-    const cover = noteCover(note.body)
-    const titleImage = noteTitleImage(note.body)
     const pinned = pinnedIds.includes(note.id)
     const selected = selectedIds.includes(note.id)
     return (
@@ -325,27 +289,22 @@ export function NoteList({
           onDoubleClick={() => onKeep(note.id)}
           onContextMenu={(event) => openMenu(event, { type: 'note', id: note.id })}
         >
-          {cover?.url && <NoteCoverBackdrop src={cover.url} version={imageVersion} />}
-          <span className="note-title">
-            {pinned && <Pin size={12} className="note-pin-icon" aria-hidden="true" />}
-            {titleImage?.src && (
-              <NoteTitleThumb
-                src={titleImage.src}
-                version={imageVersion}
-                className="note-title-thumb"
-              />
-            )}
-            <span className="note-title-text">{displayName(note.name)}</span>
-          </span>
-          {result.snippet ? (
-            <span className="note-preview note-search-snippet">
-              {result.snippet.before}
-              <mark>{result.snippet.hit}</mark>
-              {result.snippet.after}
-            </span>
-          ) : (
-            preview && <span className="note-preview">{preview}</span>
-          )}
+          <NoteItemContent
+            note={note}
+            pinned={pinned}
+            imageVersion={imageVersion}
+            preview={
+              result.snippet ? (
+                <span className="note-preview note-search-snippet">
+                  {result.snippet.before}
+                  <mark>{result.snippet.hit}</mark>
+                  {result.snippet.after}
+                </span>
+              ) : (
+                notePreview(note.body)
+              )
+            }
+          />
           {searching && result.matches.length > 0 && (
             <span className="note-search-count">
               {t(result.matches.length === 1 ? 'library.matches.one' : 'library.matches', {
@@ -429,44 +388,14 @@ export function NoteList({
         [Pencil, t('library.renameFolder'), () => onStartRenameGroup(target.name)],
         [Trash2, t('library.trashFolder'), () => onTrashGroup(target.name)],
       )
-    return createPortal(
-      <div
-        className="tab-context-menu library-context-menu"
-        role="menu"
-        aria-label={t('library.menu')}
-        style={{ left: menu.x, top: menu.y }}
-        onKeyDown={(event) => {
-          const buttons = [...event.currentTarget.querySelectorAll('button')]
-          const index = buttons.indexOf(document.activeElement)
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault()
-            buttons[
-              (index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length
-            ]?.focus()
-          }
-        }}
-      >
-        {items.map((item, index) =>
-          item ? (
-            <button
-              key={item[1]}
-              ref={index === 0 ? menuFirst : undefined}
-              type="button"
-              role="menuitem"
-              onClick={() => runMenu(item[2])}
-            >
-              {(() => {
-                const Icon = item[0]
-                return <Icon size={15} aria-hidden="true" />
-              })()}
-              <span>{item[1]}</span>
-            </button>
-          ) : (
-            <div className="table-context-menu-separator" key={index} />
-          ),
-        )}
-      </div>,
-      document.body,
+    return (
+      <ContextMenu
+        x={menu.x}
+        y={menu.y}
+        label={t('library.menu')}
+        items={items}
+        onClose={() => setMenu(null)}
+      />
     )
   }
 

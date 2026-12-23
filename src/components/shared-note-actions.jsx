@@ -1,24 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ConfirmDialog } from './dialogs.jsx'
+import { ConfirmDialog, Modal, PromptDialog } from './dialogs.jsx'
+import { ContextMenu } from './context-menu.jsx'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
-import { FileSymlink, LockKeyhole, RefreshCw, UsersRound } from 'lucide-react'
-import { sharedDisplay, sharedSource } from '../sync/shared-notes.js'
-
-export function sharedError(error) {
-  switch (error?.code) {
-    case 'conflict':
-    case 'missing_image':
-    case 'shared_note_exists':
-    case 'offline':
-    case 'forbidden':
-    case 'noKeys':
-    case 'unauthorized':
-      return t('spaces.error.' + error.code)
-    default:
-      return t('spaces.error.failed')
-  }
-}
+import { FileSymlink, LockKeyhole, MoreHorizontal } from 'lucide-react'
+import { sharedError } from '../sync/shared-errors.js'
+import { sharedNoteId, useSharedNote } from '../hooks/use-shared-note.js'
+import { useSharedActions } from '../hooks/use-shared-actions.js'
 
 export function MoveToSpaceDialog({ note, sync, onClose, onMoved }) {
   const dialog = useRef(null)
@@ -165,7 +153,7 @@ export function SharedNotes({ sync, space, onOpen }) {
                 type="button"
                 className="button"
                 disabled={busy || !name}
-                onClick={() => onOpen(space, { id, name })}
+                onClick={() => onOpen({ spaceId: space.id, spaceName: space.name, id, name })}
               >
                 <FileSymlink size={15} aria-hidden="true" />
                 {name ? displayName(name) : t('shared.unreadable')}
@@ -178,311 +166,226 @@ export function SharedNotes({ sync, space, onOpen }) {
   )
 }
 
-// Recheck access on each open. Discard late responses when switching notes.
-// Editors write straight into the note; each pause saves against the revision they
-// started from, so a concurrent change stops the autosave instead of overwriting it.
-const SAVE_DELAY = 800
+/**
+ * What only a shared note shows: its space, the access and the save state. It sits where its
+ * width can change without moving the text of the note.
+ */
+export function SharedStatus({ session }) {
+  const { note, saving, saved } = session
+  return (
+    <div className="shared-status">
+      <FileSymlink size={14} aria-hidden="true" />
+      <span className="shared-status-space" title={note.shared.spaceName}>
+        {note.shared.spaceName}
+      </span>
+      {note.shared.editable ? (
+        <span className="shared-save-state" role="status">
+          {saving ? t('shared.saving') : saved ? t('shared.saved') : ''}
+        </span>
+      ) : (
+        <small>
+          <LockKeyhole size={12} aria-hidden="true" />
+          {t('changelog.readOnly')}
+        </small>
+      )}
+    </div>
+  )
+}
 
-export function SharedNoteContent({ sync, spaceId, id, children, onClose, onCopy }) {
-  const key = sync.sharedDraftKey(spaceId, id)
-  const drafts = sync.sharedDrafts
-  const [draft, setDraft] = useState(() => drafts.get(key))
-  const [busy, setBusy] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const conflict = Boolean(draft?.conflict)
-  const [message, setMessage] = useState('')
+/** A save that stopped. It floats over the note, so it does not push the text while typing. */
+export function SharedAlert({ session, onCopy }) {
+  const { note, message, conflict } = session
   const [discard, setDiscard] = useState(false)
-  const [permissions, setPermissions] = useState(false)
-  const [attempt, retry] = useState(0)
-  const [result, setResult] = useState(null)
-  const syncRef = useRef(sync)
-  syncRef.current = sync
-  const mounted = useRef(true)
-  function changeDraft(next) {
-    if (next) drafts.set(key, next)
-    else drafts.delete(key)
-    if (mounted.current) setDraft(next)
-  }
-  function reload() {
-    changeDraft(null)
-    setMessage('')
-    retry((n) => n + 1)
-  }
-  // The draft store is the source of truth: a save finished after reopening the note is
-  // not repeated by the new view.
-  async function flush() {
-    if (!drafts.get(key) || drafts.get(key).conflict) return
-    if (mounted.current) {
-      setSaving(true)
-      setMessage('')
-    }
-    try {
-      const sent = await drafts.send(key, ({ source, revision }) =>
-        syncRef.current.saveSharedNote(spaceId, id, revision, source),
-      )
-      if (sent && mounted.current) {
-        setSaved(true)
-        setResult((current) =>
-          current?.note
-            ? {
-                note: {
-                  ...current.note,
-                  ...sent,
-                  body: sharedDisplay(current.note, sent.source),
-                },
-              }
-            : current,
-        )
-      }
-    } catch (e) {
-      if (mounted.current && e?.code !== 'conflict') setMessage(sharedError(e))
-    } finally {
-      if (mounted.current) {
-        setDraft(drafts.get(key))
-        setSaving(false)
-      }
-    }
-  }
-  const flushRef = useRef(flush)
-  flushRef.current = flush
+  if (!note || (!message && !conflict)) return null
+  return (
+    <>
+      <div className="shared-alert" role="alert">
+        <p>{conflict ? t('spaces.error.conflict') : message}</p>
+        <div className="shared-tools">
+          {conflict ? (
+            <>
+              <button type="button" className="button" onClick={() => onCopy(note.body)}>
+                {t('shared.copyDraft')}
+              </button>
+              <button type="button" className="button primary" onClick={() => setDiscard(true)}>
+                {t('shared.openLatest')}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="button" onClick={session.retry}>
+              {t('recovery.retry')}
+            </button>
+          )}
+        </div>
+      </div>
+      {discard && (
+        <ConfirmDialog
+          message={t('shared.discardConfirm')}
+          onAnswer={(yes) => {
+            setDiscard(false)
+            if (yes) session.reload()
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** The owner chooses who only reads this note. */
+export function SharedAccessDialog({ note, onRestrict, onClose }) {
+  const [busy, setBusy] = useState(false)
+  const { members, readers } = note.shared
+  const close = useRef(null)
   useEffect(() => {
-    if (!draft || saving || conflict || message) return
-    const timer = setTimeout(() => flushRef.current(), SAVE_DELAY)
-    return () => clearTimeout(timer)
-  }, [draft, saving, conflict, message])
-  useEffect(() => {
-    mounted.current = true
-    drafts.open.add(key)
-    return () => {
-      mounted.current = false
-      drafts.open.delete(key)
-      void flushRef.current()
-    }
-  }, [drafts, key])
-  async function restrict(member, restricted) {
-    if (busy) return
-    setBusy(true)
-    setMessage('')
-    try {
-      await sync.spacesClient().restrict(spaceId, id, member.accountId, restricted)
-      setResult(({ note }) => ({
-        note: {
-          ...note,
-          readers: restricted
-            ? [...note.readers, member.accountId]
-            : note.readers.filter((a) => a !== member.accountId),
-        },
-      }))
-    } catch (e) {
-      setMessage(sharedError(e))
-    } finally {
-      setBusy(false)
-    }
+    const before = document.activeElement
+    close.current?.focus()
+    return () => before?.isConnected && before.focus()
+  }, [])
+  return (
+    <Modal
+      label={t('shared.permissions')}
+      className="shared-access"
+      backdropClose={onClose}
+      onEscape={onClose}
+      focusables={(dialog) => [...dialog.querySelectorAll('select, button')]}
+    >
+      <h2>{t('shared.permissions')}</h2>
+      <p>{t('shared.accessHint')}</p>
+      {!members.length && <p>{t('shared.noMembers')}</p>}
+      {members.map((member) => (
+        <label key={member.accountId}>
+          <span>{member.email}</span>
+          {member.role === 'viewer' ? (
+            <small>{t('shared.viewer')}</small>
+          ) : (
+            <select
+              disabled={busy}
+              value={readers.includes(member.accountId) ? 'viewer' : 'editor'}
+              onChange={async (event) => {
+                setBusy(true)
+                await onRestrict(member, event.target.value === 'viewer')
+                setBusy(false)
+              }}
+            >
+              <option value="editor">{t('spaces.role.editor')}</option>
+              <option value="viewer">{t('changelog.readOnly')}</option>
+            </select>
+          )}
+        </label>
+      ))}
+      <button ref={close} type="button" className="dialog-close" onClick={onClose}>
+        {t('dialog.close')}
+      </button>
+    </Modal>
+  )
+}
+
+/**
+ * Shared notes on mobile: the open note (or null), the actions of its menus and the dialogs they
+ * open, which the shell renders once.
+ */
+export function useMobileShared({ sync, target, onOpen, onRemoved, onCopied }) {
+  const session = useSharedNote(sync, target)
+  const [asking, setAsking] = useState(null)
+  const [accessKey, setAccessKey] = useState(null)
+  const actions = useSharedActions({
+    sync,
+    session,
+    ask: (question) => new Promise((resolve) => setAsking({ ...question, resolve })),
+    onOpen,
+    onRemoved,
+    onCopied,
+    onPermissions: (note) => {
+      if (session.note?.id !== sharedNoteId(note)) onOpen(note)
+      setAccessKey(sharedNoteId(note))
+    },
+  })
+  function answer(value) {
+    asking.resolve(value)
+    setAsking(null)
   }
-  useEffect(() => {
-    let active = true
-    setResult(null)
-    syncRef.current.readSharedNote(spaceId, id).then(
-      (note) => {
-        if (active) setResult({ note })
-      },
-      (cause) => {
-        if (active) setResult({ error: sharedError(cause) })
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [spaceId, id, attempt])
-  // Reuse the personal sync schedule. A draft always keeps its original revision.
-  const lastSync = useRef(sync.status.at)
-  useEffect(() => {
-    if (lastSync.current === sync.status.at) return
-    lastSync.current = sync.status.at
-    // The server answers again: a save that failed is retried without asking.
-    if (draft && message && !saving) {
-      void flushRef.current()
-      return
-    }
-    if (!result?.note || busy || saving || draft || sync.status.state !== 'idle' || document.hidden)
-      return
-    let active = true
-    syncRef.current.readSharedNote(spaceId, id, result.note).then(
-      (note) => {
-        if (active) setResult({ note })
-      },
-      (cause) => {
-        if (!active) return
-        if (['unauthorized', 'forbidden', 'not_found'].includes(cause.code))
-          setResult({ error: sharedError(cause) })
-        else setMessage(sharedError(cause))
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [sync.status.at, sync.status.state, busy, saving, draft, message, result, spaceId, id])
-  if (!result) return <p role="status">{t('spaces.loadingNotes')}</p>
-  if (result.error)
+  const dialogs = (
+    <>
+      {asking?.kind === 'confirm' && (
+        <ConfirmDialog
+          message={asking.message}
+          confirmLabel={asking.confirmLabel}
+          onAnswer={answer}
+        />
+      )}
+      {asking?.kind === 'prompt' && (
+        <PromptDialog label={asking.label} initial={asking.initial} onAnswer={answer} />
+      )}
+      {session.note?.shared.owner && accessKey === session.note.id && (
+        <SharedAccessDialog
+          note={session.note}
+          onRestrict={session.restrict}
+          onClose={() => setAccessKey(null)}
+        />
+      )}
+    </>
+  )
+  return { session, actions, dialogs }
+}
+
+/** Menu button of the open shared note, for the mobile header. */
+export function SharedNoteMenu({ note, target, actions }) {
+  const [menu, setMenu] = useState(null)
+  return (
+    <>
+      <button
+        type="button"
+        className="mobile-icon"
+        aria-label={t('mobile.noteActions', { name: displayName(note.name) })}
+        aria-haspopup="menu"
+        onClick={(event) => {
+          const { right, bottom } = event.currentTarget.getBoundingClientRect()
+          setMenu({ x: right, y: bottom })
+        }}
+      >
+        <MoreHorizontal size={22} aria-hidden="true" />
+      </button>
+      {menu && (
+        <ContextMenu
+          {...menu}
+          label={t('noteHeader.menu')}
+          items={actions.menu(
+            { ...target, spaceName: note.shared.spaceName, name: note.name },
+            { readOnly: note.readOnly, owner: note.shared.owner, open: false },
+          )}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
+  )
+}
+
+/** The open shared note on mobile; `children` draws the text. */
+export function SharedNoteView({ session, onCopy, children }) {
+  const { note, error } = session
+  if (error)
     return (
       <div className="shared-load-error">
-        <p role="alert">{result.error}</p>
-        <button className="button" onClick={() => retry((n) => n + 1)}>
+        <p role="alert">{error}</p>
+        <button type="button" className="button" onClick={session.retry}>
           {t('recovery.retry')}
         </button>
-        {draft && onCopy && (
+        {session.keptDraft && (
           <>
             <p>{t('shared.keptDraft')}</p>
-            <button className="button" onClick={() => onCopy(draft.source)}>
+            <button type="button" className="button" onClick={() => onCopy(session.keptDraft)}>
               {t('shared.copyDraft')}
             </button>
           </>
         )}
       </div>
     )
-  const { note } = result
-  const owner = note.role === 'owner'
-  const editable = owner || (note.role === 'editor' && !note.readers?.length)
-  const source = draft?.source ?? note.source
-  function changeSource(next) {
-    if (next === source) return
-    setSaved(false)
-    setMessage('')
-    changeDraft({ source: next, revision: draft?.revision ?? note.revision })
-  }
-  const edit =
-    editable && !conflict
-      ? {
-          source,
-          body: draft ? sharedDisplay(note, draft.source) : note.body,
-          onSource: changeSource,
-          onBody: (body) => changeSource(sharedSource(note, body)),
-        }
-      : null
-  const state = saving || (draft && !message && !conflict) ? 'saving' : saved ? 'saved' : null
+  if (!note) return <p role="status">{t('spaces.loadingNotes')}</p>
   return (
     <>
-      <div className="shared-origin">
-        <FileSymlink size={16} aria-hidden="true" />
-        <span>{note.spaceName}</span>
-        {!editable && (
-          <small>
-            <LockKeyhole size={14} aria-hidden="true" />
-            {t('changelog.readOnly')}
-          </small>
-        )}
-        {editable && (
-          <em className="shared-save-state" role="status">
-            {state && t(state === 'saving' ? 'shared.saving' : 'shared.saved')}
-          </em>
-        )}
-        {owner && note.readers && (
-          <button
-            className="button"
-            disabled={busy}
-            aria-expanded={permissions}
-            onClick={() => setPermissions(!permissions)}
-          >
-            <UsersRound size={15} />
-            {t('shared.permissions')}
-          </button>
-        )}
-        {!draft && !saving && (
-          <button
-            className="icon-button"
-            aria-label={t('shared.refresh')}
-            title={t('shared.refresh')}
-            disabled={busy}
-            onClick={() => {
-              setMessage('')
-              retry((n) => n + 1)
-            }}
-          >
-            <RefreshCw size={16} />
-          </button>
-        )}
-        {onClose && (
-          <button className="button quiet" onClick={onClose}>
-            {t('spaces.closeNote')}
-          </button>
-        )}
-      </div>
-      {permissions && owner && (
-        <div className="shared-access">
-          <p>{t('shared.accessHint')}</p>
-          {!note.members.length && <p>{t('shared.noMembers')}</p>}
-          {note.members.map((m) => (
-            <label key={m.accountId}>
-              <span>{m.email}</span>
-              {m.role === 'viewer' ? (
-                <small>{t('shared.viewer')}</small>
-              ) : (
-                <select
-                  disabled={busy}
-                  value={note.readers.includes(m.accountId) ? 'viewer' : 'editor'}
-                  onChange={(e) => restrict(m, e.target.value === 'viewer')}
-                >
-                  <option value="editor">{t('spaces.role.editor')}</option>
-                  <option value="viewer">{t('changelog.readOnly')}</option>
-                </select>
-              )}
-            </label>
-          ))}
-        </div>
-      )}
-      {conflict && draft && (
-        <div className="shared-alert" role="alert">
-          <p>{t('spaces.error.conflict')}</p>
-          <div className="shared-tools">
-            {onCopy && (
-              <button className="button" onClick={() => onCopy(draft.source)}>
-                {t('shared.copyDraft')}
-              </button>
-            )}
-            <button className="button primary" onClick={() => setDiscard(true)}>
-              {t('shared.openLatest')}
-            </button>
-          </div>
-        </div>
-      )}
-      {message && (
-        <div className="shared-alert" role="alert">
-          <p>{message}</p>
-          {draft && (
-            <div className="shared-tools">
-              <button className="button" disabled={saving} onClick={() => flush()}>
-                {t('recovery.retry')}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {discard && (
-        <ConfirmDialog
-          message={t('shared.discardConfirm')}
-          onAnswer={(yes) => {
-            setDiscard(false)
-            if (yes) reload()
-          }}
-        />
-      )}
-      <div
-        className="shared-body"
-        onKeyDownCapture={(event) => {
-          if (!edit || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
-          event.preventDefault()
-          event.stopPropagation()
-          void flush()
-        }}
-      >
-        {children(
-          conflict && draft
-            ? { ...note, body: sharedDisplay(note, draft.source), source: draft.source }
-            : note,
-          edit,
-        )}
-      </div>
+      <SharedStatus session={session} />
+      <SharedAlert session={session} onCopy={onCopy} />
+      <div className="shared-body">{children(note)}</div>
     </>
   )
 }

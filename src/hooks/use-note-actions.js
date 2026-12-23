@@ -30,6 +30,7 @@ export function useNoteActions({
   editorRef,
   visualRef,
   setSidebarSection,
+  onOpen,
 }) {
   const [previewId, setPreviewId] = useState(null)
   const closedTabs = useRef([])
@@ -39,6 +40,7 @@ export function useNoteActions({
     else visualRef.current?.focus()
   }
   function openNote(id) {
+    onOpen?.()
     const old = current.current
     commit({
       ...old,
@@ -60,6 +62,7 @@ export function useNoteActions({
   function previewNote(id) {
     const old = current.current
     if (old.openIds.includes(id)) return openNote(id)
+    onOpen?.()
     const replace =
       previewId && old.openIds.includes(previewId) && !old.pinnedIds?.includes(previewId)
     commit({
@@ -281,7 +284,7 @@ export function useNoteActions({
     const note = current.current.notes.find((item) => item.id === noteId)
     if (!note || edit(note.body) === note.body) return
     const view = visualRef.current
-    if (mode === 'visual' && current.current.activeId === noteId && view) {
+    if (mode === 'visual' && active?.id === noteId && view) {
       view.dispatch({
         changes: documentChanges(note.body, edit(note.body)),
         userEvent: 'tarefa',

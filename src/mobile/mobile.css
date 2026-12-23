@@ -1876,6 +1876,25 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 }
 
 /* Board view on the phone: one column at a time, picked by tabs. */
+/* One row over the text: the search takes the room and the filters are icons. */
+[data-platform='mobile'] .editor-task-filters {
+  gap: 8px;
+  padding: 8px 16px 0;
+}
+[data-platform='mobile'] .editor-task-filters .board-filter-search {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+[data-platform='mobile'] .editor-task-filters .board-filter-chip {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 12px;
+}
+[data-platform='mobile'] .editor-task-filters .board-filter-chip span {
+  display: none;
+}
 [data-platform='mobile'] .board-tabs {
   display: flex;
   gap: 4px;
@@ -3219,18 +3238,26 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
   min-height: 44px;
 }
 
-[data-platform='mobile'] .shared-sidebar :is(summary, .shared-sidebar-note, .icon-button) {
+[data-platform='mobile'] .shared-sidebar :is(summary, .icon-button) {
   min-height: 44px;
 }
 [data-platform='mobile'] .shared-sidebar .icon-button {
   min-width: 44px;
 }
-[data-platform='mobile'] .shared-sidebar .shared-sidebar-note {
-  font-size: 15px;
+[data-platform='mobile'] .shared-status {
+  flex: none;
+  height: 32px;
+  margin: 6px 20px 0;
+  color: var(--muted);
+  font: 500 0.8125rem var(--ui);
 }
-[data-platform='mobile'] .shared-origin {
-  margin: 14px 20px 0;
-  flex-wrap: wrap;
+[data-platform='mobile'] .shared-alert {
+  top: calc(env(safe-area-inset-top, 0px) + 68px);
+  bottom: auto;
+}
+body:has([data-platform='mobile']) .library-context-menu button {
+  min-height: 44px;
+  font-size: 0.9375rem;
 }
 
 /* Task menu as a bottom sheet, opened by holding a task. */

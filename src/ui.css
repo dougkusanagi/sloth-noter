@@ -1444,11 +1444,6 @@ html:has(
 .shared-sidebar p {
   overflow-wrap: anywhere;
 }
-.shared-sidebar .shared-sidebar-note {
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .note-group {
   margin: 2px 0 8px;
   padding: 2px;
@@ -4498,12 +4493,69 @@ html:has(
 }
 .editor-task-filters {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   max-width: var(--page-width, 720px);
   margin: 0 auto 10px;
   padding: 0 4px;
+}
+/* One row with the note actions, in the same quiet style. */
+.note-header-filters {
+  flex: 1 0 176px;
+  container: note-filters / inline-size;
+}
+.note-header-filters:empty {
+  display: none;
+}
+.note-header-filters .editor-task-filters {
+  justify-content: flex-end;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.editor-task-filters .board-filter-search {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.editor-task-filters .board-filter-search input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.editor-task-filters svg {
+  flex: none;
+}
+.editor-task-filters .board-filter-chip {
+  flex: none;
+}
+.note-header-filters :is(.board-filter-search, .board-filter-chip) {
+  min-height: 28px;
+  padding: 3px 8px;
+  background: transparent;
+  box-shadow: none;
+  font: 13px var(--ui);
+}
+.note-header-filters .board-filter-search input {
+  font: inherit;
+}
+.note-header-filters :is(.board-filter-search, .board-filter-chip):hover,
+.note-header-filters .board-filter-search:focus-within {
+  background: var(--hover);
+  color: var(--ink);
+}
+.note-header-filters .board-filter-chip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.editor-task-filters .board-filter-search:focus-within,
+.editor-task-filters .board-filter-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@container note-filters (max-width: 455px) {
+  .editor-task-filters .board-filter-chip span {
+    display: none;
+  }
 }
 .board-add-col-btn:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
@@ -5301,6 +5353,8 @@ button.property-type-icon:hover {
 .note-header-bar {
   display: flex;
   align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 2px;
   margin-inline-start: -8px;
 }
@@ -5335,6 +5389,15 @@ button.property-type-icon:hover {
   z-index: 20;
 }
 .note-header-hint {
+  /* Without room for the label, it wraps to a second line that is cut, leaving the icon. */
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  min-width: 31px;
+  height: 30px;
+  overflow: hidden;
+  line-height: 24px;
+  white-space: nowrap;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -5342,6 +5405,13 @@ button.property-type-icon:hover {
 .note-header:focus-within .note-header-hint,
 .note-header[data-open] .note-header-hint {
   opacity: 1;
+}
+.note-header-more {
+  flex: none;
+}
+.note-header-hint svg {
+  flex: none;
+  margin-block: 4.5px;
 }
 @media (hover: none) {
   .note-header-hint {
@@ -7816,20 +7886,19 @@ button.property-type-icon:hover {
 }
 .shared-sidebar,
 .space-folder,
-.shared-origin,
+.shared-status,
 .shared-notes {
   --folder-tone: color-mix(in srgb, #14837c 72%, var(--ink));
 }
-[data-theme='dark'] :is(.shared-sidebar, .space-folder, .shared-origin, .shared-notes) {
+[data-theme='dark'] :is(.shared-sidebar, .space-folder, .shared-status, .shared-notes) {
   --folder-tone: color-mix(in srgb, #62d6c7 82%, var(--ink));
 }
 :is(.space-folder, .guide-folder[data-pinned]) > summary {
   min-height: 36px;
 }
 :is(.space-folder, .guide-folder[data-pinned]) > summary :is(.folder-icon, .guide-pin),
-.shared-sidebar-note svg,
 .shared-notes .button svg,
-.shared-origin svg {
+.shared-status > svg {
   color: var(--folder-tone);
   flex: none;
 }
@@ -7841,62 +7910,19 @@ button.property-type-icon:hover {
 :is(.guide-folder, .space-folder) > :not(summary)::after {
   content: none;
 }
-.shared-sidebar .shared-sidebar-note {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink);
-  font: 500 13px/1.4 var(--ui);
-}
-.shared-sidebar-note .shared-pending {
-  flex: none;
-  margin-left: auto;
+/* The save of this note is still on this device. */
+.shared-pending {
+  align-self: flex-start;
   padding: 1px 7px;
   border: 1px solid var(--edge-strong);
   border-radius: 999px;
   color: var(--muted);
   font: 11px/1.5 var(--ui);
 }
-.shared-sidebar .shared-sidebar-note[aria-current] {
-  background: color-mix(in srgb, var(--folder-tone) 16%, transparent);
-  box-shadow: none;
-}
-.shared-sidebar .shared-sidebar-note:focus-visible {
-  box-shadow: var(--focus-ring);
-}
 .shared-sidebar-heading {
   padding-inline: 8px 2px;
   color: var(--folder-tone);
 }
-.shared-document {
-  min-height: 0;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  overflow: auto;
-}
-.shared-origin {
-  flex-wrap: wrap;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 16px;
-  font: 600 13px/1.4 var(--ui);
-  color: var(--ink);
-}
-.shared-origin span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.shared-origin small {
-  flex: none;
-  font: 500 12px var(--ui);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--folder-tone) 10%, transparent);
-  color: var(--folder-tone);
-  padding: 4px 8px;
-}
-
 .shared-load-error .button {
   min-height: 44px;
 }
@@ -7905,78 +7931,116 @@ button.property-type-icon:hover {
   font: 13px/1.5 var(--ui);
 }
 
-.shared-origin small,
+/* What only a shared note shows. The save state is the last item of a slot that takes the free
+   space, so changing its text moves nothing. */
+.shared-status {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.shared-status-space {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.shared-status small {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+}
+.shared-save-state {
+  flex: none;
+}
 .shared-tools {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
-.shared-origin small,
-.shared-origin small svg {
-  color: var(--ink);
-}
-.shared-origin small {
-  background: color-mix(in srgb, var(--accent) 14%, var(--paper));
-}
-.shared-access,
+/* A save that stopped floats over the note instead of pushing the text. */
 .shared-alert {
-  margin: 0 16px 12px;
+  position: fixed;
+  bottom: 48px;
+  left: 50%;
+  z-index: 4;
+  width: min(460px, calc(100vw - 24px));
   padding: 12px 16px;
-  background: var(--well-bg);
-  border-radius: var(--radius-md);
-  font: 14px/1.5 var(--ui);
+  border-radius: var(--radius);
+  background: var(--popover);
+  box-shadow: var(--bevel), var(--shadow-pop);
   color: var(--ink);
+  font: 13px/1.5 var(--ui);
+  transform: translateX(-50%);
+  cursor: default;
+}
+.shared-alert-anchor {
+  position: sticky;
+  bottom: 44px;
+  z-index: 4;
   flex: none;
+  height: 0;
+}
+.shared-alert-anchor .shared-alert {
+  position: absolute;
+  bottom: 0;
+  width: min(460px, calc(100% - 24px));
+}
+.shared-alert p {
+  margin: 0 0 8px;
 }
 .shared-access {
-  max-height: 38vh;
-  overflow: auto;
+  gap: 0;
+  padding: 18px;
+}
+.shared-access h2 {
+  margin: 0 0 6px;
+  font: 600 16px/1.4 var(--ui);
+}
+.shared-access p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font: 13px/1.5 var(--ui);
 }
 .shared-access label {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  padding: 6px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
+  color: var(--ink);
+  font: 13px/1.5 var(--ui);
   overflow-wrap: anywhere;
 }
+.shared-access label > span {
+  min-width: 0;
+}
 .shared-access select {
-  background: var(--paper);
-  color: var(--ink);
+  flex: none;
+  min-height: 32px;
+  padding: 4px 8px;
   border: 1px solid var(--edge-strong);
   border-radius: var(--radius-md);
-  padding: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
 }
-.shared-access p {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 6px 0;
-}
-.shared-alert p {
-  margin: 0 0 8px;
+.shared-access .dialog-close {
+  margin-top: 12px;
 }
 .shared-body,
 .mobile-shared-editor {
   display: contents;
 }
-.shared-origin .shared-save-state {
-  font: 500 12px var(--ui);
-  font-style: normal;
-  color: var(--muted);
-}
-/* Without tabs the floating header (window drag area) covers the first 42px. */
-.app[data-tabs-hidden]:not(.focus-mode) .shared-document {
-  margin-top: 42px;
-}
-[data-platform='mobile'] :is(.shared-origin, .shared-access, .shared-tools) :is(button, select) {
+[data-platform='mobile'] :is(.shared-access, .shared-tools) :is(button, select) {
   min-height: 44px;
   min-width: 44px;
-}
-[data-platform='mobile'] .shared-origin {
-  margin-bottom: 8px;
 }
 
 .admin-trend {
