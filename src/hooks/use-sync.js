@@ -12,12 +12,14 @@ import { indexedStorage, sharedCache } from '../sync/shared-cache.js'
 import { runSync, previewFirstSync } from '../sync/engine.js'
 import {
   createAdminInvite,
+  deleteAccount,
   fetchAccountProfile,
   fetchAdminOverview,
   fetchSessions,
   pairSession,
   recoverAccount,
   revokeAccountSessions,
+  replaceAdminInvite,
   revokeAdminInvite,
   revokeSession,
   saveKeyBackup,
@@ -507,8 +509,10 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       return {
         overview: () => fetchAdminOverview(auth),
         createInvite: (label) => createAdminInvite({ ...auth, label }),
+        replaceInvite: (hash) => replaceAdminInvite({ ...auth, hash }),
         revokeInvite: (hash) => revokeAdminInvite({ ...auth, hash }),
         revokeAccountSessions: (accountId) => revokeAccountSessions({ ...auth, accountId }),
+        deleteAccount: (accountId) => deleteAccount({ ...auth, accountId }),
         updateSettings: (settings) => updateAdminSettings({ ...auth, settings }),
       }
     },

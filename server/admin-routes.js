@@ -1,12 +1,17 @@
 // Admin HTTP routes (ADR 0057): Cloudflare Free tier monitoring, sync telemetry,
-// remote server settings, beta invite management and account session revocation.
+// remote server settings, beta invites, account sessions and account removal (ADR 0068).
 // Access is restricted to accounts whose normalized e-mail is listed in ADMIN_EMAILS.
 import { CORS, sha256Hex } from './api.js'
 import { FREE_LIMITS, STORED_BYTES } from './cloudflare-store.js'
+import { ACCOUNT_TABLES, SHARED_SPACE_TABLES } from './profile-store.js'
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const INVITE_HASH_RE = /^\/v1\/admin\/invites\/([0-9a-f]{64})$/
+const INVITE_REPLACE_RE = /^\/v1\/admin\/invites\/([0-9a-f]{64})\/replace$/
+const ACCOUNT_RE = /^\/v1\/admin\/accounts\/([A-Za-z0-9-]{1,80})$/
 const ACCOUNT_REVOKE_RE = /^\/v1\/admin\/accounts\/([A-Za-z0-9-]{1,80})\/revoke$/
+/** Days an invite waits for a sign-up. */
+export const INVITE_DAYS = 7
 const CF_CACHE_MS = 3 * 60_000
 const SETTINGS_CACHE_MS = 15_000
 const BURST_WINDOW_MS = 15_000
@@ -27,7 +32,8 @@ export const CLOUDFLARE_FREE_LIMITS = {
   r2WritesHard: 1_000_000,
   r2Reads: FREE_LIMITS.reads,
   r2ReadsHard: 10_000_000,
-  d1Bytes: 5e9,
+  // One database holds up to 500 MB on the free plan; 5 GB is the total of the account.
+  d1Bytes: 500e6,
   d1ReadsPerDay: 5_000_000,
   d1WritesPerDay: 100_000,
   workerRequestsPerDay: 100_000,
@@ -135,10 +141,12 @@ export function createTelemetryTracker(now = () => Date.now()) {
         const minute = Math.floor(end / 60000)
         const slot = minute % minutes.length
         const at = minute * 60000
-        if (minutes[slot]?.at !== at) minutes[slot] = { at, requests: 0, failures: 0, ms: 0 }
+        if (minutes[slot]?.at !== at)
+          minutes[slot] = { at, requests: 0, failures: 0, serverErrors: 0, ms: 0 }
         minutes[slot].requests++
         minutes[slot].ms += elapsed
         if (status >= 400) minutes[slot].failures++
+        if (status >= 500) minutes[slot].serverErrors++
         if (elapsed >= 1000) activity.slow++
         if (status >= 400) activity.failures++
         if (status === 403) activity.denied++
@@ -188,7 +196,9 @@ export function createTelemetryTracker(now = () => Date.now()) {
         minutes: Array.from({ length: last - first + 1 }, (_, i) => {
           const at = (first + i) * 60000
           const item = minutes[(first + i) % minutes.length]
-          return item?.at === at ? { ...item } : { at, requests: 0, failures: 0, ms: 0 }
+          return item?.at === at
+            ? { ...item }
+            : { at, requests: 0, failures: 0, serverErrors: 0, ms: 0 }
         }),
         startedAt: new Date(startedAt).toISOString(),
         total,
@@ -209,7 +219,10 @@ export function createTelemetryTracker(now = () => Date.now()) {
   }
 }
 
-/** Optional Cloudflare GraphQL Analytics fetch (Workers req/day + D1 reads/writes/day). */
+/**
+ * Optional Cloudflare GraphQL Analytics fetch (Workers req/day + D1 reads/writes/day).
+ * Answers `{ status, data }`: the panel must tell "never set up" from "did not answer".
+ */
 export function createCloudflareAnalytics(env, fetchFn = globalThis.fetch) {
   let cached = null
   let cachedAt = 0
@@ -217,15 +230,15 @@ export function createCloudflareAnalytics(env, fetchFn = globalThis.fetch) {
   return async function fetchAnalytics() {
     const token = env?.CF_API_TOKEN
     const accountId = env?.CF_ACCOUNT_ID
-    if (!token || !accountId) return null
-    if (cached && Date.now() - cachedAt < CF_CACHE_MS) return cached
+    if (!token || !accountId) return { status: 'not_configured', data: null }
+    if (cached && Date.now() - cachedAt < CF_CACHE_MS) return { status: 'ok', data: cached }
 
     const today = new Date()
     const since7d = new Date(today.getTime() - 6 * 86_400_000).toISOString().slice(0, 10)
     const todayIso = today.toISOString().slice(0, 10)
     const workerName = env.CF_WORKER_NAME || 'sloth-note-sync'
 
-    const query = `query ($accountTag: string!, $since: Date!, $today: Date!, $scriptName: string!) {
+    const query = `query ($accountTag: string!, $since: Date!, $scriptName: string!) {
       viewer {
         accounts(filter: { accountTag: $accountTag }) {
           workersInvocationsAdaptive(
@@ -260,15 +273,14 @@ export function createCloudflareAnalytics(env, fetchFn = globalThis.fetch) {
           variables: {
             accountTag: accountId,
             since: since7d,
-            today: todayIso,
             scriptName: workerName,
           },
         }),
       })
-      if (!res.ok) return null
+      if (!res.ok) return { status: 'failed', data: null }
       const payload = await res.json()
       const acct = payload?.data?.viewer?.accounts?.[0]
-      if (!acct) return null
+      if (!acct) return { status: 'failed', data: null }
       const daily = (acct.workersInvocationsAdaptive ?? []).map((g) => ({
         date: g.dimensions.date,
         requests: Number(g.sum?.requests ?? 0),
@@ -292,9 +304,9 @@ export function createCloudflareAnalytics(env, fetchFn = globalThis.fetch) {
         },
       }
       cachedAt = Date.now()
-      return cached
+      return { status: 'ok', data: cached }
     } catch {
-      return null
+      return { status: 'failed', data: null }
     }
   }
 }
@@ -306,8 +318,22 @@ function clampInt(value, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.round(num)))
 }
 
-/** D1 admin queries (metadata only — never reads decrypted note content). */
-export function d1Admin(db) {
+/** Same text as CURRENT_TIMESTAMP, so SQL compares both. */
+const sqlTime = (date) => date.toISOString().slice(0, 19).replace('T', ' ')
+
+/** Deletes every object under a prefix; R2 lists up to 1000 at a time. */
+async function emptyPrefix(bucket, prefix) {
+  let truncated = true
+  while (truncated) {
+    // What was listed is gone, so the next page is again the first one.
+    const page = await bucket.list({ prefix })
+    if (page.objects.length) await bucket.delete(page.objects.map((object) => object.key))
+    truncated = page.truncated
+  }
+}
+
+/** Admin queries (metadata only — never reads decrypted note content). `bucket` is for removal. */
+export function d1Admin(db, bucket = null) {
   let settingsCache = null
   let settingsCacheAt = 0
 
@@ -398,32 +424,28 @@ export function d1Admin(db) {
             .prepare(
               `SELECT COUNT(*) AS count,
                 COALESCE((SELECT SUM(size) FROM shared_space_blob_sizes), 0) AS bytes
-               FROM shared_spaces`,
+               FROM spaces`,
             )
-            .first()
-            .catch(() => ({ count: 0, bytes: 0 })),
+            .first(),
           db
             .prepare(
-              `SELECT i.code_hash AS hash, i.label, i.created_at AS createdAt, i.used_at AS usedAt, a.email AS usedBy
+              `SELECT i.code_hash AS hash, i.label, i.created_at AS createdAt, i.expires_at AS expiresAt,
+                i.used_at AS usedAt, a.email AS usedBy
                FROM invites i LEFT JOIN accounts a ON a.id = i.used_by
                ORDER BY i.created_at DESC LIMIT 100`,
             )
-            .all()
-            .catch(async () =>
-              db
-                .prepare(
-                  `SELECT i.code_hash AS hash, NULL AS label, i.created_at AS createdAt, i.used_at AS usedAt, a.email AS usedBy
-                   FROM invites i LEFT JOIN accounts a ON a.id = i.used_by
-                   ORDER BY i.created_at DESC LIMIT 100`,
-                )
-                .all(),
-            ),
+            .all(),
           db
             .prepare(
               `SELECT a.id, a.name, a.email, a.created_at AS createdAt,
                 (SELECT COUNT(*) FROM account_notes n WHERE n.space_id = a.id AND n.deleted = 0) AS notes,
                 (SELECT COALESCE(SUM(b.size), 0) FROM account_blob_sizes b WHERE b.space_id = a.id) AS blobBytes,
-                (SELECT COUNT(*) FROM sessions s WHERE s.account_id = a.id AND s.revoked_at IS NULL) AS sessions
+                (SELECT COUNT(*) FROM sessions s WHERE s.account_id = a.id AND s.revoked_at IS NULL) AS sessions,
+                (SELECT MAX(COALESCE(s.last_seen_at, s.created_at)) FROM sessions s WHERE s.account_id = a.id) AS lastSeenAt,
+                (SELECT COUNT(*) FROM spaces p WHERE p.owner_id = a.id) AS ownedSpaces,
+                (SELECT COUNT(*) FROM spaces p WHERE p.owner_id = a.id AND EXISTS (
+                  SELECT 1 FROM space_members m WHERE m.space_id = p.id AND m.account_id <> a.id
+                )) AS sharedSpaces
                FROM accounts a ORDER BY a.created_at DESC LIMIT 100`,
             )
             .all(),
@@ -454,19 +476,31 @@ export function d1Admin(db) {
           notes: Number(a.notes ?? 0),
           blobBytes: Number(a.blobBytes ?? 0),
           sessions: Number(a.sessions ?? 0),
+          lastSeenAt: a.lastSeenAt ?? null,
+          ownedSpaces: Number(a.ownedSpaces ?? 0),
+          sharedSpaces: Number(a.sharedSpaces ?? 0),
         })),
       }
     },
-    async createInvite(hash, label = null) {
-      const cleanLabel = label ? String(label).trim().slice(0, 80) : null
-      try {
-        await db
-          .prepare('INSERT INTO invites (code_hash, label) VALUES (?1, ?2)')
-          .bind(hash, cleanLabel)
-          .run()
-      } catch {
-        await db.prepare('INSERT INTO invites (code_hash) VALUES (?1)').bind(hash).run()
-      }
+    async createInvite(hash, label, expiresAt) {
+      await db
+        .prepare('INSERT INTO invites (code_hash, label, expires_at) VALUES (?1, ?2, ?3)')
+        .bind(hash, label ? String(label).trim().slice(0, 80) : null, sqlTime(new Date(expiresAt)))
+        .run()
+    },
+    /** A new code in the place of an unused one, which stops working; null if it was used. */
+    async replaceInvite(oldHash, hash, expiresAt) {
+      const [created] = await db.batch([
+        db
+          .prepare(
+            `INSERT INTO invites (code_hash, label, expires_at)
+             SELECT ?1, label, ?2 FROM invites WHERE code_hash = ?3 AND used_by IS NULL
+             RETURNING label`,
+          )
+          .bind(hash, sqlTime(new Date(expiresAt)), oldHash),
+        db.prepare('DELETE FROM invites WHERE code_hash = ?1 AND used_by IS NULL').bind(oldHash),
+      ])
+      return created.results?.[0] ?? null
     },
     async revokeInvite(hash) {
       const res = await db
@@ -484,8 +518,49 @@ export function d1Admin(db) {
         .run()
       return Number(res.meta.changes ?? 0)
     },
+    /**
+     * Removes an account with its notes, images and the shared spaces it owns. The rows go last:
+     * if the images fail, the account is still in the list and the removal can be repeated.
+     */
+    async deleteAccount(accountId) {
+      const account = await db
+        .prepare('SELECT id FROM accounts WHERE id = ?1')
+        .bind(accountId)
+        .first()
+      if (!account) return false
+      if (!bucket) throw new Error('no bucket')
+      // Nothing new arrives from the person's devices from here on.
+      await this.revokeAccountSessions(accountId)
+      const { results: owned } = await db
+        .prepare('SELECT id FROM spaces WHERE owner_id = ?1')
+        .bind(accountId)
+        .all()
+      await emptyPrefix(bucket, `${ACCOUNT_TABLES.prefix}/${accountId}/`)
+      for (const { id } of owned ?? [])
+        await emptyPrefix(bucket, `${SHARED_SPACE_TABLES.prefix}/${id}/`)
+      const OWNED = 'space_id IN (SELECT id FROM spaces WHERE owner_id = ?1)'
+      await db.batch(
+        [
+          `DELETE FROM space_note_readers WHERE account_id = ?1 OR ${OWNED}`,
+          `DELETE FROM space_invites WHERE inviter_id = ?1 OR invitee_id = ?1 OR ${OWNED}`,
+          `DELETE FROM space_members WHERE account_id = ?1 OR ${OWNED}`,
+          `DELETE FROM shared_space_notes WHERE ${OWNED}`,
+          `DELETE FROM shared_space_blob_sizes WHERE ${OWNED}`,
+          'DELETE FROM spaces WHERE owner_id = ?1',
+          'DELETE FROM account_notes WHERE space_id = ?1',
+          'DELETE FROM account_blob_sizes WHERE space_id = ?1',
+          'DELETE FROM sessions WHERE account_id = ?1',
+          // Not "unused" again: the code that made the account goes away with it.
+          'DELETE FROM invites WHERE used_by = ?1',
+          'DELETE FROM accounts WHERE id = ?1',
+        ].map((sql) => db.prepare(sql).bind(accountId)),
+      )
+      return true
+    },
   }
 }
+
+const inviteDeadline = () => new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString()
 
 /** Handles /v1/admin/* for authenticated admin accounts; answers 404 to non-admins. */
 export async function routeAdmin({
@@ -507,13 +582,18 @@ export async function routeAdmin({
   if (request.method === 'GET' && path === '/v1/admin/overview') {
     const [data, cf] = await Promise.all([
       adminStore.overview(),
-      analytics ? analytics() : Promise.resolve(null),
+      analytics ? analytics() : { status: 'not_configured', data: null },
     ])
     return json(200, {
       ...data,
+      accounts: data.accounts.map((item) => ({
+        ...item,
+        admin: adminEmails.has(item.email.toLowerCase()),
+      })),
       limits: CLOUDFLARE_FREE_LIMITS,
       telemetry: telemetry ? telemetry.snapshot() : null,
-      cloudflare: cf,
+      cloudflare: cf.data,
+      cloudflareStatus: cf.status,
       adminEmail: account.email,
       generatedAt: new Date().toISOString(),
     })
@@ -530,8 +610,30 @@ export async function routeAdmin({
     const body = await request.json().catch(() => ({}))
     const label = typeof body?.label === 'string' ? body.label.trim().slice(0, 80) : null
     const { code, hash } = await generateInviteCode()
-    await adminStore.createInvite(hash, label || null)
-    return json(201, { code, hash, label: label || null, createdAt: new Date().toISOString() })
+    const expiresAt = inviteDeadline()
+    await adminStore.createInvite(hash, label || null, expiresAt)
+    return json(201, {
+      code,
+      hash,
+      label: label || null,
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    })
+  }
+
+  const replaceMatch = INVITE_REPLACE_RE.exec(path)
+  if (request.method === 'POST' && replaceMatch) {
+    const { code, hash } = await generateInviteCode()
+    const expiresAt = inviteDeadline()
+    const replaced = await adminStore.replaceInvite(replaceMatch[1], hash, expiresAt)
+    if (!replaced) return fail(404, 'not_found')
+    return json(201, {
+      code,
+      hash,
+      label: replaced.label ?? null,
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    })
   }
 
   const inviteMatch = INVITE_HASH_RE.exec(path)
@@ -544,6 +646,16 @@ export async function routeAdmin({
   if (request.method === 'POST' && revokeMatch) {
     const revoked = await adminStore.revokeAccountSessions(revokeMatch[1])
     return json(200, { revoked })
+  }
+
+  const accountMatch = ACCOUNT_RE.exec(path)
+  if (request.method === 'DELETE' && accountMatch) {
+    const target = await directory.findAccountById(accountMatch[1])
+    if (!target) return fail(404, 'not_found')
+    // Administrators, the caller included, leave ADMIN_EMAILS first.
+    if (adminEmails.has(target.email.toLowerCase())) return fail(403, 'admin_account')
+    const removed = await adminStore.deleteAccount(target.id)
+    return removed ? new Response(null, { status: 204, headers: CORS }) : fail(404, 'not_found')
   }
 
   return fail(404, 'not_found')

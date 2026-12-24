@@ -6631,11 +6631,6 @@ button.property-type-icon:hover {
   background: var(--paper);
   color: var(--ink);
 }
-.admin-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .admin-scroll {
   flex: 1;
   overflow-y: auto;
@@ -6712,31 +6707,6 @@ button.property-type-icon:hover {
   background: var(--danger);
   border-color: var(--danger);
 }
-.admin-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-}
-.admin-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 14px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  background: transparent;
-  color: var(--muted);
-  font: 500 0.88rem/1.2 var(--ui);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.admin-tab[aria-selected='true'] {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
-}
 .admin-tab-count {
   font-size: 0.72rem;
   padding: 1px 6px;
@@ -6748,6 +6718,56 @@ button.property-type-icon:hover {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.admin-status-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.admin-status-title svg {
+  flex: none;
+  color: var(--muted);
+}
+.admin-status[data-state='ok'] svg {
+  color: var(--ok);
+}
+.admin-status[data-state='warn'] svg {
+  color: var(--accent);
+}
+.admin-status[data-state='danger'] svg {
+  color: var(--danger);
+}
+.admin-status[data-state='warn'] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--edge));
+}
+.admin-status[data-state='danger'] {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--edge));
+}
+.admin-alerts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-alerts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.admin-alerts li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.admin-alerts li > span {
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
 }
 .admin-alert {
   padding: 12px 14px;
@@ -6772,11 +6792,12 @@ button.property-type-icon:hover {
 .admin-two-col {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-items: start;
   gap: 12px;
 }
 .admin-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .admin-card {
@@ -6798,6 +6819,9 @@ button.property-type-icon:hover {
   font-size: 0.78rem;
   color: var(--muted);
 }
+.admin-header-top .admin-card-sub {
+  margin-top: 4px;
+}
 .admin-metric-head {
   display: flex;
   align-items: baseline;
@@ -6805,10 +6829,8 @@ button.property-type-icon:hover {
   gap: 6px;
 }
 .admin-metric-label {
-  font-size: 0.72rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--muted);
 }
 .admin-metric-pct {
@@ -6959,9 +6981,92 @@ button.property-type-icon:hover {
   letter-spacing: 0.06em;
   margin-top: 2px;
 }
+.admin-select {
+  flex: 0 1 auto;
+  min-width: 150px;
+}
+.admin-more {
+  align-self: flex-start;
+}
+.admin-controls {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.admin-details > summary,
+.admin-used > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.admin-details > summary::-webkit-details-marker,
+.admin-used > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-details > summary {
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--well-bg);
+}
+.admin-details > summary > span {
+  display: grid;
+  gap: 2px;
+  font-size: 0.92rem;
+}
+.admin-details > summary small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.admin-used > summary {
+  min-height: 34px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.admin-details > summary:focus-visible,
+.admin-used > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.admin-details > summary > svg,
+.admin-used > summary > svg {
+  flex: none;
+  color: var(--muted);
+}
+.admin-details[open] > summary > svg,
+.admin-used[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.admin-details > .admin-section {
+  margin-top: 14px;
+}
+.admin-deadline[data-state='warn'] {
+  color: var(--accent);
+}
+.admin-deadline[data-state='danger'] {
+  color: var(--danger);
+}
+.admin-delete .admin-delete-spaces {
+  color: var(--danger);
+}
+.conflict form .admin-delete-yes[type='submit']:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--paper);
+}
+.conflict form .admin-delete-yes[type='submit']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .admin-list {
   display: flex;
   flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .admin-list-row {
   display: flex;
@@ -6991,6 +7096,7 @@ button.property-type-icon:hover {
 .admin-row-meta {
   font-size: 0.78rem;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .admin-row-actions {
   display: flex;
@@ -7031,6 +7137,19 @@ button.property-type-icon:hover {
   }
   .admin-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-page :is(.button, .admin-input, .admin-used > summary) {
+    min-height: 44px;
+  }
+  .admin-row-main {
+    max-width: 100%;
+  }
+  .admin-row-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .admin-row-actions {
+    flex-wrap: wrap;
   }
   .admin-list-row {
     flex-direction: column;

@@ -15,6 +15,7 @@ import { d1Spaces } from './spaces.js'
 let limit
 let attempts
 let telemetry
+let analytics
 
 /**
  * Credentials from before accounts (ADR 0023): profile space keys and SYNC_TOKEN.
@@ -42,16 +43,17 @@ export default {
     limit ??= rateLimiter({ limit: Number(env.RATE_LIMIT ?? 600), windowMs: 60_000 })
     attempts ??= keyedLimiter()
     telemetry ??= createTelemetryTracker()
+    analytics ??= createCloudflareAnalytics(env)
     return createServer({
       directory: d1Directory(env.DB),
       storeFor: (account) => profileStore(env.DB, env.BLOBS, account, { tables: ACCOUNT_TABLES }),
       spaces: d1Spaces(env.DB),
       spaceStoreFor: (spaceId) =>
         profileStore(env.DB, env.BLOBS, spaceId, { tables: SHARED_SPACE_TABLES }),
-      adminStore: d1Admin(env.DB),
+      adminStore: d1Admin(env.DB, env.BLOBS),
       adminEmails: parseAdminEmails(env.ADMIN_EMAILS),
       telemetry,
-      analytics: createCloudflareAnalytics(env),
+      analytics,
       legacy: (req) => legacy(req, env),
       limit,
       attempts,

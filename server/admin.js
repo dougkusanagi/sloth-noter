@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { INVITE_DAYS } from './admin-routes.js'
 import { FREE_LIMITS, STORED_BYTES } from './cloudflare-store.js'
 
 const DATABASE = 'sloth-note-sync'
@@ -15,8 +16,8 @@ export const HELP = `Administração do servidor de sincronização do Sloth Not
 Uso: node server/admin.js <comando> [--local]
 
 Comandos:
-  convite            cria um código de convite e já o grava no servidor
-  convites           lista os convites: pendentes e usados (por quem)
+  convite            cria um código de convite, que vale ${INVITE_DAYS} dias, e já o grava no servidor
+  convites           lista os convites: pendentes, vencidos e usados (por quem)
   contas             lista as contas: nome, e-mail, criação, notas e sessões ativas
   uso                mostra o uso do mês no R2 e o limite grátis (ADR 0021)
   revogar <e-mail>   encerra todas as sessões da conta; ela precisa entrar de novo
@@ -48,9 +49,11 @@ export function newInvite(bytes = randomBytes(10)) {
 export const SQL = {
   invite: (hash) => {
     if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error('hash inválido')
-    return `INSERT INTO invites (code_hash) VALUES ('${hash}')`
+    return `INSERT INTO invites (code_hash, expires_at) VALUES ('${hash}', datetime('now', '+${INVITE_DAYS} days'))`
   },
-  invites: `SELECT i.created_at, i.used_at, a.email AS used_by
+  invites: `SELECT i.created_at, i.expires_at, i.used_at, a.email AS used_by,
+      CASE WHEN i.used_by IS NOT NULL THEN 'usado'
+        WHEN i.expires_at <= CURRENT_TIMESTAMP THEN 'vencido' ELSE 'pendente' END AS state
     FROM invites i LEFT JOIN accounts a ON a.id = i.used_by ORDER BY i.created_at`,
   accounts: `SELECT a.name, a.email, a.created_at,
       (SELECT COUNT(*) FROM account_notes n WHERE n.space_id = a.id AND n.deleted = 0) AS notes,
@@ -160,20 +163,19 @@ export function run(args, { query = d1, log = console.log } = {}) {
           ? 'Gravado no banco local (wrangler dev).'
           : 'Já está gravado no servidor. Envie o código à pessoa; ele cria uma conta.',
       )
+      log(`Vale por ${INVITE_DAYS} dias.`)
       return 0
     }
     case 'convites': {
       const rows = query(SQL.invites, local)
       log(
-        table(
-          rows.map((row) => ({ ...row, state: row.used_by ? 'usado' : 'pendente' })),
-          [
-            ['created_at', 'Criado em'],
-            ['state', 'Situação'],
-            ['used_by', 'Usado por'],
-            ['used_at', 'Usado em'],
-          ],
-        ),
+        table(rows, [
+          ['created_at', 'Criado em'],
+          ['state', 'Situação'],
+          ['expires_at', 'Vale até'],
+          ['used_by', 'Usado por'],
+          ['used_at', 'Usado em'],
+        ]),
       )
       log('O código só aparece ao ser criado; o servidor guarda apenas o hash.')
       return 0

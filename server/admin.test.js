@@ -30,7 +30,15 @@ test('every query runs on the real schema', async () => {
     accounts.map(({ email, notes, sessions }) => ({ email, notes, sessions })),
     [{ email: 'ana@example.com', notes: 0, sessions: 2 }],
   )
-  assert.equal((await db.prepare(SQL.invites).all()).results.length, 1)
+  const invites = async () => (await db.prepare(SQL.invites).all()).results
+  const [pending] = await invites()
+  assert.equal(pending.state, 'pendente')
+  const days = (Date.parse(pending.expires_at.replace(' ', 'T') + 'Z') - Date.now()) / 86_400_000
+  assert.ok(days > 6.9 && days < 7.1)
+  await db.prepare("UPDATE invites SET expires_at = datetime('now', '-1 minute')").run()
+  assert.equal((await invites())[0].state, 'vencido')
+  await db.prepare("UPDATE invites SET used_by = 'a'").run()
+  assert.equal((await invites())[0].state, 'usado')
   assert.deepEqual((await db.prepare(SQL.usage).all()).results[0], {
     bytes: 0,
     writes: 0,

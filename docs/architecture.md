@@ -62,7 +62,8 @@ flowchart TD
 - `src/persistence-runtime.js`: escolhe navegador, arquivo interno Tauri ou vault configurado.
 - `server/`: servidor de sincronização (ADR 0018), um Cloudflare Worker com D1 e R2. A API em
   `server/api.js` não depende do armazenamento; `server/accounts.js` cria contas por convite,
-  sessões e troca de senha (ADR 0024) e escolhe o espaço de dados pela sessão.
+  sessões e troca de senha (ADR 0024) e escolhe o espaço de dados pela sessão. `server/admin-routes.js`
+  atende o painel de administração (ADRs 0057 e 0068), cujo estado é calculado em `src/admin-status.js`.
 - `src/sync/`: cliente HTTP, contas (`account.js`), motor (`runSync`), mesclagem, criptografia
   (Web Crypto) e cofre de chaves; `src/hooks/use-sync.js` liga o motor ao documento no desktop.
 - `src-tauri/`: operações nativas de arquivos, imagens, histórico e integração com a plataforma.

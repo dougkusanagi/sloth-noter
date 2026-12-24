@@ -13,6 +13,8 @@ const MAX_BODY = 4096
 const ACCOUNT_ROUTES = new Set(['/v1/accounts', '/v1/sessions', '/v1/recover', '/v1/pairing'])
 const PAIRING_TTL_MS = 2 * 60 * 1000
 const PAIRING_ID_RE = /^\/v1\/pairing\/([a-f0-9-]{8,64})(\/approve)?$/
+// An invite works while nobody used it and its deadline has not passed (ADR 0068).
+const OPEN_INVITE = 'used_by IS NULL AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)'
 const SESSION_ID_RE = /^\/v1\/sessions\/([A-Za-z0-9_-]{8,64})$/
 
 function parseDeviceMeta(body) {
@@ -260,6 +262,7 @@ export function createServer({
         return json(200, { status: 'approved', encrypted: entry.encrypted })
       }
     } catch {
+      telemetry?.record(request.method, path)(500, 'server_error')
       return fail(500, 'server_error')
     }
 
@@ -271,117 +274,124 @@ export function createServer({
       try {
         account = await directory.sessionAccount(tokenHash)
       } catch {
+        telemetry?.record(request.method, path)(500, 'server_error')
         return fail(500, 'server_error')
       }
       if (account) {
         const finishTelemetry = telemetry?.record(request.method, path, account) ?? (() => {})
-        if (request.method === 'GET' && path === '/v1/account/me') {
-          const info = await directory.findAccountById(account)
-          if (!info) {
-            finishTelemetry(404, 'not_found')
-            return fail(404, 'not_found')
+        try {
+          if (request.method === 'GET' && path === '/v1/account/me') {
+            const info = await directory.findAccountById(account)
+            if (!info) {
+              finishTelemetry(404, 'not_found')
+              return fail(404, 'not_found')
+            }
+            const settings = adminStore?.getSettings ? await adminStore.getSettings() : null
+            finishTelemetry(200)
+            return json(200, {
+              id: info.id,
+              email: info.email,
+              name: info.name,
+              isAdmin: Boolean(adminEmails?.has(info.email.toLowerCase())),
+              // null: no shared-space keys yet, so there is nothing to copy.
+              keyBackup: info.publicKey ? Boolean(info.recoveryPrivateKey) : null,
+              ...(settings
+                ? {
+                    syncConfig: {
+                      debounceMs: settings.syncDebounceMs,
+                      pollMs: settings.syncPollMs,
+                    },
+                  }
+                : {}),
+            })
           }
-          const settings = adminStore?.getSettings ? await adminStore.getSettings() : null
-          finishTelemetry(200)
-          return json(200, {
-            id: info.id,
-            email: info.email,
-            name: info.name,
-            isAdmin: Boolean(adminEmails?.has(info.email.toLowerCase())),
-            // null: no shared-space keys yet, so there is nothing to copy.
-            keyBackup: info.publicKey ? Boolean(info.recoveryPrivateKey) : null,
-            ...(settings
-              ? {
-                  syncConfig: {
-                    debounceMs: settings.syncDebounceMs,
-                    pollMs: settings.syncPollMs,
-                  },
-                }
-              : {}),
+          if (request.method === 'DELETE' && path === '/v1/sessions/current') {
+            await directory.revokeSession(tokenHash)
+            finishTelemetry(204)
+            return new Response(null, { status: 204, headers: CORS })
+          }
+          if (request.method === 'POST' && path === '/v1/sessions/paired') {
+            const blocked = slowDown('pair:' + account)
+            if (blocked) {
+              finishTelemetry(429)
+              return blocked
+            }
+            const body = await readBody(request)
+            if (!body) {
+              finishTelemetry(400)
+              return fail(400, 'bad_request')
+            }
+            const paired = newToken()
+            await directory.createSession(account, await hash(paired), parseDeviceMeta(body))
+            finishTelemetry(201)
+            return json(201, { token: paired })
+          }
+          if (request.method === 'GET' && path === '/v1/sessions') {
+            const sessions = directory.listSessions
+              ? await directory.listSessions(account, tokenHash)
+              : []
+            finishTelemetry(200)
+            return json(200, { sessions })
+          }
+          const sessionMatch = SESSION_ID_RE.exec(path)
+          if (request.method === 'DELETE' && sessionMatch && sessionMatch[1] !== 'current') {
+            const revoked = directory.revokeSessionById
+              ? await directory.revokeSessionById(account, sessionMatch[1])
+              : false
+            finishTelemetry(revoked ? 204 : 404)
+            return revoked
+              ? new Response(null, { status: 204, headers: CORS })
+              : fail(404, 'not_found')
+          }
+          const adminResponse = await routeAdmin({
+            request,
+            accountId: account,
+            directory,
+            adminStore,
+            adminEmails,
+            telemetry,
+            analytics,
           })
-        }
-        if (request.method === 'DELETE' && path === '/v1/sessions/current') {
-          await directory.revokeSession(tokenHash)
-          finishTelemetry(204)
-          return new Response(null, { status: 204, headers: CORS })
-        }
-        if (request.method === 'POST' && path === '/v1/sessions/paired') {
-          const blocked = slowDown('pair:' + account)
-          if (blocked) {
-            finishTelemetry(429)
-            return blocked
+          if (adminResponse) return adminResponse
+          const approveMatch = PAIRING_ID_RE.exec(path)
+          if (request.method === 'POST' && approveMatch && approveMatch[2] === '/approve') {
+            prunePairings()
+            const entry = pairings.get(approveMatch[1])
+            if (!entry) {
+              finishTelemetry(404, 'not_found')
+              return fail(404, 'not_found')
+            }
+            const body = await request.json().catch(() => null)
+            if (!body?.encrypted || typeof body.encrypted !== 'object') {
+              finishTelemetry(400, 'bad_request')
+              return fail(400, 'bad_request')
+            }
+            entry.encrypted = body.encrypted
+            finishTelemetry(200)
+            return json(200, { ok: true })
           }
-          const body = await readBody(request)
-          if (!body) {
-            finishTelemetry(400)
-            return fail(400, 'bad_request')
+          const spaceResponse = await routeSpaces({
+            request,
+            accountId: account,
+            directory,
+            spaces,
+            spaceStoreFor,
+            token,
+            limit,
+            normalizeEmail,
+          })
+          if (spaceResponse) {
+            finishTelemetry(spaceResponse.status)
+            return spaceResponse
           }
-          const paired = newToken()
-          await directory.createSession(account, await hash(paired), parseDeviceMeta(body))
-          finishTelemetry(201)
-          return json(201, { token: paired })
+          const apiResponse = await createApi({ store: storeFor(account), token, limit })(request)
+          finishTelemetry(apiResponse.status)
+          return apiResponse
+        } catch (error) {
+          // Cloudflare still logs and counts the failure; the panel must see it too.
+          finishTelemetry(500, 'server_error')
+          throw error
         }
-        if (request.method === 'GET' && path === '/v1/sessions') {
-          const sessions = directory.listSessions
-            ? await directory.listSessions(account, tokenHash)
-            : []
-          finishTelemetry(200)
-          return json(200, { sessions })
-        }
-        const sessionMatch = SESSION_ID_RE.exec(path)
-        if (request.method === 'DELETE' && sessionMatch && sessionMatch[1] !== 'current') {
-          const revoked = directory.revokeSessionById
-            ? await directory.revokeSessionById(account, sessionMatch[1])
-            : false
-          finishTelemetry(revoked ? 204 : 404)
-          return revoked
-            ? new Response(null, { status: 204, headers: CORS })
-            : fail(404, 'not_found')
-        }
-        const adminResponse = await routeAdmin({
-          request,
-          accountId: account,
-          directory,
-          adminStore,
-          adminEmails,
-          telemetry,
-          analytics,
-        })
-        if (adminResponse) return adminResponse
-        const approveMatch = PAIRING_ID_RE.exec(path)
-        if (request.method === 'POST' && approveMatch && approveMatch[2] === '/approve') {
-          prunePairings()
-          const entry = pairings.get(approveMatch[1])
-          if (!entry) {
-            finishTelemetry(404, 'not_found')
-            return fail(404, 'not_found')
-          }
-          const body = await request.json().catch(() => null)
-          if (!body?.encrypted || typeof body.encrypted !== 'object') {
-            finishTelemetry(400, 'bad_request')
-            return fail(400, 'bad_request')
-          }
-          entry.encrypted = body.encrypted
-          finishTelemetry(200)
-          return json(200, { ok: true })
-        }
-        const spaceResponse = await routeSpaces({
-          request,
-          accountId: account,
-          directory,
-          spaces,
-          spaceStoreFor,
-          token,
-          limit,
-          normalizeEmail,
-        })
-        if (spaceResponse) {
-          finishTelemetry(spaceResponse.status)
-          return spaceResponse
-        }
-        const apiResponse = await createApi({ store: storeFor(account), token, limit })(request)
-        finishTelemetry(apiResponse.status)
-        return apiResponse
       }
     }
     return (await legacy(request)) ?? fail(401, 'unauthorized')
@@ -408,7 +418,7 @@ export function d1Directory(db) {
       platform = null,
     }) {
       const invite = await db
-        .prepare('SELECT 1 FROM invites WHERE code_hash = ? AND used_by IS NULL')
+        .prepare(`SELECT 1 FROM invites WHERE code_hash = ? AND ${OPEN_INVITE}`)
         .bind(inviteHash)
         .first()
       if (!invite) return 'invalid_invite'
@@ -421,7 +431,7 @@ export function d1Directory(db) {
             .prepare(
               `INSERT INTO accounts (id, email, name, auth_hash, wrapped_key, recovery_hash, public_key, wrapped_private_key, recovery_private_key)
                SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
-               WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?10 AND used_by IS NULL)`,
+               WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?10 AND ${OPEN_INVITE})`,
             )
             .bind(
               id,
@@ -438,7 +448,7 @@ export function d1Directory(db) {
           db
             .prepare(
               `UPDATE invites SET used_by = ?1, used_at = CURRENT_TIMESTAMP
-               WHERE code_hash = ?2 AND used_by IS NULL
+               WHERE code_hash = ?2 AND ${OPEN_INVITE}
                  AND EXISTS (SELECT 1 FROM accounts WHERE id = ?1)`,
             )
             .bind(id, inviteHash),
@@ -531,9 +541,19 @@ export function d1Directory(db) {
     },
     async sessionAccount(sessionHash) {
       const row = await db
-        .prepare('SELECT account_id FROM sessions WHERE token_hash = ? AND revoked_at IS NULL')
+        .prepare(
+          `SELECT account_id, (last_seen_at IS NULL OR last_seen_at < date('now')) AS stale
+           FROM sessions WHERE token_hash = ? AND revoked_at IS NULL`,
+        )
         .bind(sessionHash)
         .first()
+      // Last access: one write per session and day (UTC). It never stops the request.
+      if (row?.stale)
+        await db
+          .prepare('UPDATE sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE token_hash = ?')
+          .bind(sessionHash)
+          .run()
+          .catch(() => {})
       return row?.account_id ?? null
     },
     async listSessions(accountId, currentTokenHash) {
@@ -601,8 +621,8 @@ export function memoryDirectory() {
   const invites = new Map()
   const sessions = new Map()
   return {
-    async addInvite(code) {
-      invites.set(await hash(normalizeInvite(code)), null)
+    async addInvite(code, { expiresAt = Infinity } = {}) {
+      invites.set(await hash(normalizeInvite(code)), { usedBy: null, expiresAt })
     },
     async createAccount({
       id,
@@ -620,7 +640,8 @@ export function memoryDirectory() {
       deviceName = null,
       platform = null,
     }) {
-      if (!invites.has(inviteHash) || invites.get(inviteHash)) return 'invalid_invite'
+      const invite = invites.get(inviteHash)
+      if (!invite || invite.usedBy || invite.expiresAt <= Date.now()) return 'invalid_invite'
       if ([...accounts.values()].some((account) => account.email === email)) return 'email_taken'
       accounts.set(id, {
         id,
@@ -633,7 +654,7 @@ export function memoryDirectory() {
         wrappedPrivateKey,
         recoveryPrivateKey,
       })
-      invites.set(inviteHash, id)
+      invite.usedBy = id
       const now = new Date().toISOString()
       sessions.set(sessionHash, {
         accountId: id,
@@ -688,7 +709,10 @@ export function memoryDirectory() {
       })
     },
     async sessionAccount(sessionHash) {
-      return sessions.get(sessionHash)?.accountId ?? null
+      const session = sessions.get(sessionHash)
+      const now = new Date().toISOString()
+      if (session && session.lastSeenAt.slice(0, 10) < now.slice(0, 10)) session.lastSeenAt = now
+      return session?.accountId ?? null
     },
     async listSessions(accountId, currentTokenHash) {
       const items = []

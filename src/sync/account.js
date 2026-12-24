@@ -321,6 +321,25 @@ export async function revokeAdminInvite({ server, token, hash, fetch }) {
   })
 }
 
+/** Puts a new code in the place of an unused one, keeping its label. The old one stops working. */
+export async function replaceAdminInvite({ server, token, hash, fetch }) {
+  return post(
+    server,
+    `/v1/admin/invites/${encodeURIComponent(hash)}/replace`,
+    {},
+    { fetch, token, method: 'POST' },
+  )
+}
+
+/** Removes an account with its notes, images and the shared spaces it owns. */
+export async function deleteAccount({ server, token, accountId, fetch }) {
+  return post(server, `/v1/admin/accounts/${encodeURIComponent(accountId)}`, null, {
+    fetch,
+    token,
+    method: 'DELETE',
+  })
+}
+
 /** Revokes all active sessions for an account ID. */
 export async function revokeAccountSessions({ server, token, accountId, fetch }) {
   return post(
