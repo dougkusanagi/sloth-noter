@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.116.5] — 2026-12-24
+
+Trocar o tema não trava mais a tela com o movimento reduzido. Veja os [detalhes da versão](changelog/0.116.5.md).
+
 ## [0.116.4] — 2026-12-24
 
 Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.116.4.md).

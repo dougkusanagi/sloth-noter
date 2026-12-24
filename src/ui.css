@@ -3074,7 +3074,10 @@ html:has(
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* Zero, not 0.01ms: any other value starts a transition on every element when the theme
+       changes, which froze a library of 300 notes for almost 3 seconds. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
   .cm-editor .cm-cursorLayer {
     animation: none !important;
