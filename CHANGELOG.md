@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.116.1] — 2026-12-24
+
+O app abre direto nas suas notas depois de uma interrupção isolada. Veja os [detalhes da versão](changelog/0.116.1.md).
+
 ## [0.116.0] — 2026-12-24
 
 Espaços compartilhados abrem mais rápido e podem ser lidos sem conexão. Veja os [detalhes da versão](changelog/0.116.0.md).

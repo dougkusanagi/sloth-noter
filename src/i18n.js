@@ -1465,9 +1465,12 @@ const messages = {
     'desk.study': 'Ensaio',
     'desk.timeline': 'Linha do tempo',
     'desk.trash': 'Mover {name} para a lixeira',
-    'desk.safe': 'Abra suas notas com segurança',
+    'desk.safe': 'O Sloth Note fechou logo após abrir',
     'desk.safeInfo':
-      'A sessão anterior foi interrompida. Confira o último texto salvo ou escolha outra nota para abrir sem formatação.',
+      'Isso aconteceu mais de uma vez seguida, e uma nota pode ser a causa. Veja abaixo o último texto salvo. Para tentar sem formatação, abra esta ou outra nota em Código.',
+    'desk.failed': 'Não foi possível mostrar suas notas',
+    'desk.failedInfo':
+      'Ocorreu um erro na tela. Confira abaixo o texto das notas. Para tentar sem formatação, abra esta ou outra nota em Código.',
     'desk.plain': 'Abrir em Código',
     'desk.normal': 'Retomar sessão normal',
     'desk.noNote': 'Abra uma nota para começar.',
@@ -3230,9 +3233,12 @@ const messages = {
     'desk.study': 'Rehearsal',
     'desk.timeline': 'Timeline',
     'desk.trash': 'Move {name} to trash',
-    'desk.safe': 'Open your notes safely',
+    'desk.safe': 'Sloth Note closed right after opening',
     'desk.safeInfo':
-      'Your last session was interrupted. Review the last saved text or pick another note to open as plain text.',
+      'This happened more than once in a row, and a note may be the cause. The last saved text is below. To try without formatting, open this or another note in Code.',
+    'desk.failed': 'Your notes could not be shown',
+    'desk.failedInfo':
+      'Something went wrong on this screen. The text of your notes is below. To try without formatting, open this or another note in Code.',
     'desk.plain': 'Open in Code',
     'desk.normal': 'Resume normally',
     'desk.noNote': 'Open a note to get started.',

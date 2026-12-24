@@ -4,32 +4,13 @@ import { displayName } from '../note-title.js'
 import { WindowControls, isMac } from './window-controls.jsx'
 import { ShieldCheck, FileCode2 } from 'lucide-react'
 import { useTheme } from '../hooks/use-theme.js'
+import { earlyInterruptions } from '../session-marker.js'
 
-const key = 'sloth:session-running'
-export function markRunning() {
-  try {
-    localStorage.setItem(key, '1')
-  } catch {
-    /* A blocked store must not prevent opening notes. */
-  }
-}
-export function clearSession() {
-  try {
-    localStorage.removeItem(key)
-  } catch {
-    /* Storage may be unavailable. */
-  }
-}
-function wasInterrupted() {
-  try {
-    return localStorage.getItem(key) === '1'
-  } catch {
-    return false
-  }
-}
+// One interruption, such as a power cut, says nothing about the notes: open them normally.
+const REPEATED = 2
 
 // Do not mount the editor, extensions or sync until the user chooses how to continue.
-function SafeStart({ data, onStart, native }) {
+function SafeStart({ data, onStart, native, failed }) {
   useTheme(data.preferences.theme)
   setLanguage(data.preferences.language)
   const last = data.notes.find((n) => n.id === data.activeId)
@@ -44,8 +25,8 @@ function SafeStart({ data, onStart, native }) {
       )}
       <section>
         <ShieldCheck size={28} />
-        <h1>{t('desk.safe')}</h1>
-        <p>{t('desk.safeInfo')}</p>
+        <h1>{t(failed ? 'desk.failed' : 'desk.safe')}</h1>
+        <p>{t(failed ? 'desk.failedInfo' : 'desk.safeInfo')}</p>
         {note && (
           <>
             <select
@@ -76,13 +57,16 @@ function SafeStart({ data, onStart, native }) {
 
 export class SessionRecovery extends Component {
   recoveryStore = createRef()
-  state = { recover: wasInterrupted(), source: null }
+  interruptions = earlyInterruptions()
+  state = { recover: this.interruptions >= REPEATED, failed: false, source: null }
   resume = (source) => {
     const document = this.recoveryStore.current?.current ?? this.props.loaded.document
-    this.setState({ source, recover: false, document })
+    // If this attempt is interrupted too, the next launch offers the choice again.
+    this.interruptions = Math.min(this.interruptions, REPEATED - 1)
+    this.setState({ source, recover: false, failed: false, document })
   }
   static getDerivedStateFromError() {
-    return { recover: true }
+    return { recover: true, failed: true }
   }
   render() {
     const { loaded, Workspace, persistence } = this.props
@@ -92,12 +76,14 @@ export class SessionRecovery extends Component {
           data={this.recoveryStore.current?.current ?? loaded.document}
           native={Boolean(persistence.invoke)}
           onStart={this.resume}
+          failed={this.state.failed}
         />
       )
     const { source, document = loaded.document } = this.state
     return (
       <Workspace
         recoveryStore={this.recoveryStore}
+        interruptions={this.interruptions}
         persistence={persistence}
         loaded={
           source

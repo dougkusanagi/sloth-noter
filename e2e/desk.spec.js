@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { newDocument, STORAGE_KEY } from '../src/storage.js'
 
-async function seed(page, interrupted = false) {
+async function seed(page, interruptions = 0) {
   const data = {
     ...newDocument(),
     openIds: ['a', 'b'],
@@ -24,12 +24,12 @@ async function seed(page, interrupted = false) {
     ],
   }
   await page.addInitScript(
-    ({ key, data, interrupted }) => {
+    ({ key, data, interruptions }) => {
       if (localStorage.getItem(key)) return
       localStorage.setItem(key, JSON.stringify(data))
-      if (interrupted) localStorage.setItem('sloth:session-running', '1')
+      if (interruptions) localStorage.setItem('sloth:session-running', String(interruptions))
     },
-    { key: STORAGE_KEY, data, interrupted },
+    { key: STORAGE_KEY, data, interruptions },
   )
   await page.goto('/')
 }
@@ -122,10 +122,19 @@ test('local concepts, recall queue and non-destructive timeline', async ({ page 
     .toContain('Alterado')
 })
 
-test('unclean close lets the user inspect a different note before mounting the editor', async ({
+test('a single interruption opens the notes directly', async ({ page }) => {
+  await seed(page, 1)
+  await expect(page.locator('.cm-editor').first()).toBeVisible()
+  await expect(page.locator('.safe-start')).toHaveCount(0)
+})
+
+test('repeated interruptions let the user inspect a different note before mounting the editor', async ({
   page,
 }) => {
-  await seed(page, true)
+  await seed(page, 2)
+  await expect(
+    page.getByRole('heading', { name: 'O Sloth Note fechou logo após abrir' }),
+  ).toBeVisible()
   await expect(page.locator('.cm-editor')).toHaveCount(0)
   await page.getByRole('combobox').selectOption('b')
   await expect(page.locator('textarea')).toHaveValue(/Trem e hotel/)

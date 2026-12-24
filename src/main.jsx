@@ -175,7 +175,8 @@ import '@fontsource-variable/noto-serif/wght-italic.css'
 import './styles.css'
 import './ui.css'
 import './desk.css'
-import { SessionRecovery, markRunning, clearSession } from './components/session-recovery.jsx'
+import { SessionRecovery } from './components/session-recovery.jsx'
+import { clearSession, markRunning } from './session-marker.js'
 import { Desk } from './components/desk.jsx'
 import { restoreSpace } from './desk.js'
 
@@ -227,18 +228,24 @@ function App() {
   )
 }
 
-function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
+function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptions }) {
   const [desk, setDesk] = useState(null)
   useLayoutEffect(() => {
     if (persistence.kind === 'web') {
       clearSession()
       return
     }
-    markRunning()
-    const hide = () => clearSession()
+    const stop = markRunning(interruptions)
+    const hide = () => {
+      stop()
+      clearSession()
+    }
     window.addEventListener('pagehide', hide)
-    return () => window.removeEventListener('pagehide', hide)
-  }, [persistence])
+    return () => {
+      stop()
+      window.removeEventListener('pagehide', hide)
+    }
+  }, [persistence, interruptions])
   const [settingsSection, setSettingsSection] = useState('appearance')
   const [mode, setMode] = useState(safeSource ? 'source' : 'visual')
   const [splitId, setSplitId] = useState(null)
@@ -764,7 +771,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
       window,
       undefined,
       {
-        onSavedClose: clearSession,
+        onSavedClose: () => clearSession(),
         onBlocked: ({ forceClose }) => {
           toast.error(
             t(persistence.saveIssue?.localSaved ? 'window.closePending' : 'window.closeBlocked'),
