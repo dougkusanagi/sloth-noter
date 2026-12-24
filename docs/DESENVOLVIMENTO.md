@@ -22,7 +22,8 @@ Requisitos: [Bun](https://bun.sh) 1.4, Node.js 24 (executa os testes) e, para o 
 bun install
 bun run dev            # site: porta 5173 ou próxima livre
 bun run test           # testes de domínio (Node)
-bun run e2e            # Playwright: fluxos principais e acessibilidade (axe); 1ª vez: bunx playwright install chromium
+bun run e2e:afetados   # Playwright: só os testes que usam algo alterado desde a última vez que passaram
+bun run e2e            # Playwright: todos os testes, ou os arquivos citados; 1ª vez: bunx playwright install chromium
 bun run lint           # ESLint; `bun run format` aplica o Prettier
 bun run build          # gera dist/, sem exigir Rust
 bun run desktop:dev    # Vite em porta livre + janela Tauri no mesmo endereço
@@ -30,6 +31,22 @@ bun run desktop:build  # AppImage no Linux; NSIS no Windows
 bun run desktop:test   # testes Rust do armazenamento nativo
 bun run desktop:update # atualiza o AppImage (Linux) ou instala silenciosamente no Windows (NSIS)
 ```
+
+O `bun run e2e` compila antes um pacote de desenvolvimento em `node_modules/.cache/sloth-e2e`, com
+`vite.e2e.config.js`, e o testa na primeira porta livre a partir da 5199. O servidor de desenvolvimento pede mais de 580 arquivos a
+cada abertura do app, e cada teste abre o app de novo. Para um teste importar ou substituir um módulo
+pelo endereço (`/src/...`), acrescente o módulo à lista desse arquivo.
+
+No dia a dia, use `bun run e2e:afetados`. Ele grava quais funções, textos, regras de CSS e arquivos cada
+teste usou ao passar e só repete os que usam algo que mudou. Um teste que falha ou não termina
+continua na lista até passar. `--dry-run` só mostra a quantidade e os motivos. O registro fica em
+`node_modules/.cache/sloth-e2e/impact.json`; sem ele, ou se mudar a configuração dos testes ou uma
+dependência, todos rodam. A ordem das regras de CSS não é registrada: ao só mudar regras de lugar, use a
+suíte completa, que também é o que se roda antes de integrar na `main`.
+
+Os testes usam até 6 processos, conforme os processadores e a memória livre, em prioridade abaixo do
+normal. O trace só é gravado na segunda tentativa, porque custa cerca de 25% do tempo; passar nela
+ainda conta como falha. `typing-performance.spec.js` mede tempo e roda sozinho, depois dos outros.
 
 No Linux, `desktop:update` encontra o Sloth Note pelo `TryExec` do atalho `.desktop` (respeitando `XDG_DATA_HOME`), independentemente da pasta escolhida no Gear Lever. Ele mantém os argumentos e ações do atalho, atualiza os tipos de arquivo aceitos e acrescenta o repasse de arquivos ao app quando ausente. A lista de aplicativos do sistema é renovada com `update-desktop-database` (pacote `desktop-file-utils`). O binário anterior e o atalho alterado ficam em `.previous`; a substituição do binário é atômica. Feche e reabra o app após atualizar.
 

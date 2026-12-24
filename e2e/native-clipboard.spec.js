@@ -32,6 +32,8 @@ test.beforeEach(async ({ page }) => {
             window.nativeWindowActions.push(command)
             return null
           }
+          // Without an answer, the app shows an error that covers the window buttons for 10 s.
+          if (command === 'take_opened_files') return []
           if (command === 'read_state') return JSON.stringify(window.nativeDocument)
           if (command === 'write_state') {
             window.nativeDocument = JSON.parse(args.contents)

@@ -79,7 +79,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
     const news = page.locator('.visual-editor.read-only')
-    await openRelease(page, news, 'Dica de teclado ao editar uma tarefa.', '0.30.3')
+    await openRelease(page, news, '0.30.3', 'Dica de teclado ao editar uma tarefa.')
     await expect(news).toContainText('quando pode ser movida dentro da lista')
   })
 }

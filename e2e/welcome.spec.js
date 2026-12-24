@@ -44,7 +44,7 @@ for (const width of [390, 1280]) {
     await expect(docs(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
-    await openRelease(page, docs(page), 'A biblioteca ganhou uma pasta de documentação.', '0.32.0')
+    await openRelease(page, docs(page), '0.32.0', 'A biblioteca ganhou uma pasta de documentação.')
     const image = docs(page).getByRole('img', {
       name: 'Pasta Docs com Bem-vindo e a subpasta Exemplos na biblioteca',
     })

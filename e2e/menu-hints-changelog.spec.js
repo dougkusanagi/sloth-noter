@@ -1,6 +1,6 @@
 import { test, expect } from './app-ready.js'
 import AxeBuilder from '@axe-core/playwright'
-import { scrollNewsTo } from './changelog-helpers.js'
+import { openRelease, scrollNewsTo } from './changelog-helpers.js'
 
 async function sample(page, text = '# Exemplo\n\nTexto para formatar\n\n') {
   await page.goto('/')
@@ -194,13 +194,10 @@ async function openChangelog(page, width) {
   return document
 }
 
-// One release per test: each trip scrolls the whole list, which grows with every version.
 for (const width of [390, 1280]) {
   test(`changelog shows the 0.84.2 comparison at ${width}px`, async ({ page }) => {
     const document = await openChangelog(page, width)
-    const selectionRelease = document.locator('[data-wiki^="Sloth Note 0.84.2"]')
-    await scrollNewsTo(page, selectionRelease)
-    await selectionRelease.click()
+    await openRelease(page, document, '0.84.2')
     await expect(document).toContainText('arrastar sobre tarefas e links')
     const selectionComparison = document.getByRole('img', { name: /^Mesmo arraste/ })
     await scrollNewsTo(page, selectionComparison)
@@ -213,9 +210,7 @@ for (const width of [390, 1280]) {
     page,
   }) => {
     const document = await openChangelog(page, width)
-    const siteRelease = document.locator('[data-wiki^="Sloth Note 0.84.1"]')
-    await scrollNewsTo(page, siteRelease)
-    await siteRelease.click()
+    await openRelease(page, document, '0.84.1')
     await expect(document).toContainText('abre a seção de atualizações da loja')
     await expect(document).toContainText('visível sem piscar')
     const siteComparison = document.getByRole('img', {
@@ -236,9 +231,7 @@ for (const width of [390, 1280]) {
 
   test(`changelog shows the 0.84.0 comparison at ${width}px`, async ({ page }) => {
     const document = await openChangelog(page, width)
-    const aboutRelease = document.locator('[data-wiki^="Sloth Note 0.84.0"]')
-    await scrollNewsTo(page, aboutRelease)
-    await aboutRelease.click()
+    await openRelease(page, document, '0.84.0')
     const aboutComparison = document.getByRole('img', {
       name: 'Comparação antes e depois da página Sobre em Configurações no desktop',
     })
@@ -250,11 +243,7 @@ for (const width of [390, 1280]) {
 
   test(`changelog shows the illustrations of an old release at ${width}px`, async ({ page }) => {
     const document = await openChangelog(page, width)
-    // Only the newest entries are drawn before scrolling; older ones are reached below.
-    const latest = document.locator('[data-wiki^="Sloth Note 0.34.0"]')
-    // The editor draws only the lines near the screen: scroll until the link exists.
-    await scrollNewsTo(page, latest)
-    await latest.click()
+    await openRelease(page, document, '0.34.0')
     await expect(document).toContainText('Nota, Dica, Importante, Aviso ou Cuidado')
     const illustration = document.getByRole('img', { name: 'Alertas Dica e Aviso em uma nota' })
     await illustration.scrollIntoViewIfNeeded()
@@ -275,9 +264,7 @@ for (const width of [390, 1280]) {
   }) => {
     const document = await openChangelog(page, width)
     await page.context().setOffline(true)
-    const release = document.locator('[data-wiki^="Sloth Note 0.99.1"]')
-    await scrollNewsTo(page, release)
-    await release.click()
+    await openRelease(page, document, '0.99.1')
     await expect(document).toContainText('F10 no modo foco')
     await document.locator('[data-wiki^="Novidades"]').click()
     await expect(document).toContainText('Um resumo de cada versão do Sloth Note')

@@ -22,7 +22,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
     const news = page.locator('.visual-editor.read-only')
-    await openRelease(page, news, 'Datas de conclusão em formato brasileiro.', '0.31.0')
+    await openRelease(page, news, '0.31.0', 'Datas de conclusão em formato brasileiro.')
     await expect(news).toContainText('busca da biblioteca aceita os dois formatos')
     const image = news.getByRole('img', { name: 'Data de conclusão ao lado de uma tarefa marcada' })
     await expect(image).toBeVisible()

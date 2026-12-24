@@ -147,7 +147,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
     const news = page.locator('.visual-editor.read-only')
-    await openRelease(page, news, 'Marque tarefas enquanto edita.', '0.31.1')
+    await openRelease(page, news, '0.31.1', 'Marque tarefas enquanto edita.')
     await expect(news).toContainText('a caixa de seleção fica disponível')
   })
 }

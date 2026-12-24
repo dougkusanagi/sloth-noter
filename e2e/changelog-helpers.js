@@ -1,6 +1,42 @@
 import { expect } from '@playwright/test'
 
 /**
+ * Scrolls the open Novidades document straight to `text`, as written in its Markdown. The version
+ * list grows with every release; wheel steps down to an old one took up to 10 seconds.
+ * Heights above the target are estimates until drawn, so the first jump can miss: it is repeated
+ * until the text stays in place on screen.
+ */
+export async function jumpNewsTo(page, text) {
+  await expect(async () => {
+    await page
+      .locator('.visual-editor.read-only .cm-content')
+      .first()
+      .evaluate(
+        async (content, text) => {
+          const { EditorView } = await import('/node_modules/.vite/deps/@codemirror_view.js')
+          const view = EditorView.findFromDOM(content)
+          const position = view.state.doc.toString().indexOf(text)
+          if (position < 0) throw new Error(`Not in this document: ${text}`)
+          const top = async () => {
+            view.dispatch({ effects: EditorView.scrollIntoView(position, { y: 'center' }) })
+            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+            return view.coordsAtPos(position)?.top ?? NaN
+          }
+          let before = await top()
+          for (let i = 0; i < 20; i++) {
+            const now = await top()
+            if (now > 0 && now < innerHeight && Math.abs(now - before) < 1) return
+            before = now
+          }
+          throw new Error(`Still moving: ${text}`)
+        },
+        text,
+        { timeout: 1000 },
+      )
+  }).toPass({ timeout: 5000, intervals: [50] })
+}
+
+/**
  * The read-only Novidades editor draws only the lines near the viewport, so older
  * versions are absent from the DOM until scrolled to. Scrolls until `locator` exists
  * and stays still on screen.
@@ -43,10 +79,14 @@ export async function scrollNewsTo(page, locator) {
   }).toPass({ timeout: 15000, intervals: [50] })
 }
 
-/** Finds `text` in the Novidades hub, opens `version` and returns the editor locator. */
-export async function openRelease(page, news, text, version) {
-  const release = news.locator('[data-wiki^="Sloth Note ' + version + '|"]').first()
+/** Opens `version` from the Novidades hub, checking its `summary` there when given. */
+export async function openRelease(page, news, version, summary) {
+  const name = `Sloth Note ${version}|`
+  await jumpNewsTo(page, `[[${name}`)
+  const release = news.locator(`[data-wiki^="${name}"]`).first()
   await scrollNewsTo(page, release)
-  await expect(news.getByText(text)).toBeAttached()
+  if (summary) await expect(news.getByText(summary)).toBeAttached()
   await release.click()
+  // The hub links to every version; a version only links back to the hub.
+  await expect(news.locator('[data-wiki^="Novidades"]').first()).toBeAttached()
 }

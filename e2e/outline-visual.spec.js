@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { scrollNewsTo } from './changelog-helpers.js'
+import { openRelease, scrollNewsTo } from './changelog-helpers.js'
 test('outline visual verification', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
@@ -22,9 +22,7 @@ test('outline visual verification', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
   await page.getByRole('menuitem', { name: /Novidades/ }).click()
   const entry = page.locator('.visual-editor.read-only')
-  const release = entry.locator('[data-wiki^="Sloth Note 0.10.0|"]').first()
-  await scrollNewsTo(page, release)
-  await release.click()
+  await openRelease(page, entry, '0.10.0')
   await scrollNewsTo(page, entry.getByText(/O editor agora oferece um sumário/))
   await scrollNewsTo(page, entry.getByText('Exportar XLSX', { exact: true }))
   const image = entry.locator('img[src*="tabela-dimensoes"]')

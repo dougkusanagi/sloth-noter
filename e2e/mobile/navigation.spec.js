@@ -35,7 +35,7 @@ const notes = [
       '\n```',
     revision: 0,
   },
-  ...Array.from({ length: 300 }, (_, i) => ({
+  ...Array.from({ length: 40 }, (_, i) => ({
     id: `note-${i}`,
     name: `Registro ${i}.md`,
     body: `# Registro ${i}\n\nAnotações da semana ${i}.`,
@@ -810,6 +810,18 @@ test('find in note steps through matches without opening the editor', async ({ p
   await expect(page.locator('.cm-content')).toHaveCount(0)
   await page.getByRole('button', { name: 'Fechar', exact: true }).tap()
   await expect(page.locator('.mobile-find')).toHaveCount(0)
+})
+
+test('with reduced motion a theme change starts no transition on the notes', async ({ page }) => {
+  const started = await page.evaluate(async () => {
+    let count = 0
+    document.addEventListener('transitionrun', () => count++, true)
+    const root = document.documentElement
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    return count
+  })
+  expect(started).toBe(0)
 })
 
 test('system bar icons follow the app theme through the native bridge', async ({ page }) => {

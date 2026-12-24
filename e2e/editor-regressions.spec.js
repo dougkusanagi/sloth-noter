@@ -8,7 +8,13 @@ const png = Buffer.from(
 async function source(page, body) {
   // A DOM click: at 390px the footer geometry shifts while the sidebar drawer slides away.
   await page.getByRole('radio', { name: 'Código', exact: true }).evaluate((radio) => radio.click())
-  await page.locator('textarea').fill(body)
+  // `fill` types line by line inside Chromium: a note of 2,800 lines took 17 s (a real paste, 0.3 s).
+  await page.locator('textarea').evaluate((textarea, body) => {
+    textarea.focus()
+    const { set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+    set.call(textarea, body)
+    textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  }, body)
 }
 async function visual(page) {
   await page.getByRole('radio', { name: 'Padrão', exact: true }).check({ force: true })

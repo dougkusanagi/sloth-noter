@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { jumpNewsTo, openRelease } from './changelog-helpers.js'
 
 for (const width of [390, 1280])
   for (const legacy of [false, true]) {
@@ -50,14 +51,6 @@ for (const width of [390, 1280])
       })
     })
   }
-// The changelog note is virtualized: text far down exists only after scrolling to it.
-async function reveal(page, entry, text) {
-  await entry.hover()
-  for (let step = 0; step < 80 && !(await entry.innerText()).includes(text); step++) {
-    await page.mouse.wheel(0, 400)
-    await page.waitForTimeout(100)
-  }
-}
 
 for (const width of [390, 1280]) {
   test(`automatic pairs changelog is readable at ${width}px`, async ({ page }) => {
@@ -66,17 +59,9 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
     const entry = page.locator('.visual-editor.read-only')
-    const release = entry.locator('[data-wiki^="Sloth Note 0.13.0|"]')
-    await entry.hover()
-    await expect
-      .poll(async () => (await release.count()) || (await page.mouse.wheel(0, 800), 0), {
-        intervals: [100],
-        timeout: 20000,
-      })
-      .toBe(1)
-    await release.click()
-    await reveal(page, entry, 'confirmação de uma crase com espaço')
+    await openRelease(page, entry, '0.13.0')
     await expect(entry).toContainText('O editor completa parênteses')
+    await jumpNewsTo(page, 'confirmação de uma crase com espaço')
     await expect(entry).toContainText('confirmação de uma crase com espaço')
   })
 }

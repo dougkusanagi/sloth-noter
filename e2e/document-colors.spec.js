@@ -1,17 +1,10 @@
 import { test, expect } from '@playwright/test'
+import { jumpNewsTo, openRelease, scrollNewsTo } from './changelog-helpers.js'
 const fill = async (page, text) => {
   // DOM clicks: after a viewport change the sidebar drawer can still cover the footer.
   await page.getByRole('radio', { name: 'Código', exact: true }).evaluate((radio) => radio.click())
   await page.getByRole('textbox', { name: 'Editor Markdown em texto puro' }).fill(text)
   await page.getByRole('radio', { name: 'Padrão', exact: true }).evaluate((radio) => radio.click())
-}
-// The changelog note is virtualized: text far down exists only after scrolling to it.
-async function reveal(page, entry, text) {
-  await entry.hover()
-  for (let step = 0; step < 80 && !(await entry.innerText()).includes(text); step++) {
-    await page.mouse.wheel(0, 400)
-    await page.waitForTimeout(100)
-  }
 }
 
 test.beforeEach(async ({ page }) => {
@@ -143,46 +136,29 @@ test('block color survives conversion and undo while preserving Markdown', async
   await expect(page.locator('.cm-md-paragraph.cm-colored-block')).toContainText('Texto do bloco')
 })
 
-// The note is virtualized: an image far down exists only after scrolling to it.
-async function scrollUntilFound(page, locator) {
-  for (let step = 0; step < 80 && !(await locator.count()); step++) {
-    await page.mouse.wheel(0, 400)
-    await page.waitForTimeout(100)
-  }
-  await expect(locator).toHaveCount(1)
-}
-
 for (const width of [390, 1280])
   test(`Novidades includes the color palette offline at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
     const entry = page.locator('.visual-editor.read-only')
-    const release = entry.locator('[data-wiki^="Sloth Note 0.10.0|"]')
-    await entry.hover()
-    await expect
-      .poll(async () => (await release.count()) || (await page.mouse.wheel(0, 800), 0), {
-        intervals: [100],
-        timeout: 20000,
-      })
-      .toBe(1)
-    await release.click()
-    await reveal(page, entry, 'Cores para blocos')
+    await openRelease(page, entry, '0.10.0')
+    await jumpNewsTo(page, 'Cores para blocos')
     await expect(entry).toContainText('Cores para blocos')
     const image = entry.getByRole('img', {
       name: 'Paleta com cores do texto, cores de fundo e restauração do padrão',
       exact: true,
     })
-    await scrollUntilFound(page, image)
-    await image.scrollIntoViewIfNeeded()
+    await jumpNewsTo(page, '![Paleta com cores do texto')
+    await scrollNewsTo(page, image)
     await expect(image).toBeVisible()
     await expect.poll(() => image.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0)
     const widthsImage = entry.getByRole('img', {
       name: 'Menu Aparência com as predefinições Padrão, Ampla e Toda a largura',
       exact: true,
     })
-    await scrollUntilFound(page, widthsImage)
-    await widthsImage.scrollIntoViewIfNeeded()
+    await jumpNewsTo(page, '![Menu Aparência com as predefinições')
+    await scrollNewsTo(page, widthsImage)
     await expect.poll(() => widthsImage.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0)
 
     if (process.env.CAPTURE_UI)
