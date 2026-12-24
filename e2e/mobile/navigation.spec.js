@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { appReady } from '../app-ready.js'
 import { newDocument, STORAGE_KEY } from '../../src/storage.js'
 
 const notes = [
@@ -54,6 +55,7 @@ test.beforeEach(async ({ page }) => {
     { key: STORAGE_KEY, notes, document: newDocument() },
   )
   await page.goto('/?platform=mobile')
+  await appReady(page)
   await expect(page.getByRole('button', { name: 'Buscar nas notas', exact: true })).toBeVisible()
 })
 

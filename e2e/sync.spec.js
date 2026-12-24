@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { appReady } from './app-ready.js'
 import AxeBuilder from '@axe-core/playwright'
 import { createServer, memoryDirectory } from '../server/accounts.js'
 import { createApi } from '../server/api.js'
@@ -49,6 +50,7 @@ const fakeVault = () => {
 
 async function openSync(page) {
   await page.bringToFront()
+  await appReady(page)
   await page.keyboard.press('Control+,')
   const dialog = page.getByRole('dialog', { name: 'Configurações' })
   await dialog.getByRole('button', { name: 'Conta e sincronização' }).click()

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './app-ready.js'
 
 test('new note placeholders, slash search and multi-selection', async ({ page }) => {
   await page.goto('/')

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './app-ready.js'
 import { newDocument, STORAGE_KEY } from '../src/storage.js'
 
 const palette = (page) => page.getByRole('dialog', { name: 'Paleta de comandos' })

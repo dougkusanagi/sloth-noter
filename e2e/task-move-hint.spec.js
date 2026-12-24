@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { nextFrame } from './app-ready.js'
 import { openRelease } from './changelog-helpers.js'
 
 for (const width of [390, 1280]) {
@@ -34,6 +35,8 @@ for (const width of [390, 1280]) {
     await page.keyboard.press('Enter')
     const emptyTask = page.locator('.cm-md-task[data-move-hint-empty]')
     await expect(emptyTask).toHaveCount(1)
+    // The caret is drawn on the frame after the new line.
+    await nextFrame(page)
     const emptyCaretStart = (await page.locator('.cm-cursor-primary').boundingBox()).x
     const emptyLineBox = await emptyTask.boundingBox()
     await page.mouse.click(

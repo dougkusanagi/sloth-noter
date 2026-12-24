@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../app-ready.js'
 import { STORAGE_KEY, newDocument } from '../../src/storage.js'
 
 const fixture = {

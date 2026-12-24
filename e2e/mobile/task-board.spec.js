@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from '../app-ready.js'
 import { newDocument, STORAGE_KEY } from '../../src/storage.js'
 
 const body =

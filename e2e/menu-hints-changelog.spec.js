@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './app-ready.js'
 import AxeBuilder from '@axe-core/playwright'
 import { scrollNewsTo } from './changelog-helpers.js'
 

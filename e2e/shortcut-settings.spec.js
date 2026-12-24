@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './app-ready.js'
 
 const openShortcuts = async (page) => {
   await page.keyboard.press('Control+,')
