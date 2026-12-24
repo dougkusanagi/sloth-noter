@@ -32,6 +32,13 @@
 - Use `bun run release:local -- --dry-run` para conferir o plano sem compilar nem publicar.
 - Para compilar todas as plataformas na nuvem (fallback), dispare manualmente: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f target=all`.
 
+## Capricho em telas e interações
+
+- Ao criar ou melhorar uma tela, trate o pedido como o ponto de partida: melhore a tela inteira e prefira a interação mais agradável e rápida de usar à mais básica, sem adotar novidade só por moda. Aqui, isto prevalece sobre a regra geral da menor mudança; correções pontuais continuam pequenas. Avise antes de mudar um hábito de quem usa.
+- Use a skill `ui-research` só em tela nova ou interação incomum, quando o usuário não tiver trazido uma referência: no máximo 3 referências e poucas capturas. Nos outros casos, use a referência do usuário ou o que já conhece. Se faltar pesquisa, diga isso; não invente referências.
+- Use a skill `gestures` em tudo que se arrasta, desliza ou solta com impulso, e a `mobile-native` ao criar ou revisar telas do celular. Adapte as duas ao projeto: sem novas dependências (Motion, Base UI) nem visual copiado de outro app.
+- Teste mouse, toque, teclado e digitação tecla por tecla. Depois, analise as capturas finais e corrija o que estiver estranho: teste aprovado não prova que a tela ficou boa.
+
 ## Padrão visual e consistência de interface
 
 - Antes de criar ou reutilizar qualquer card, seção de Configurações ou folha (sheet) no mobile ou desktop, siga os tokens CSS existentes (`--paper`, `--ink`, `--muted`, `--accent`, `--edge`, `--edge-strong`, `--line`, `--well-bg`, `--danger`, `--ok`, `--radius-md`) definidos em `src/ui.css` e `src/mobile/mobile.css`.

@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.118.1] — 2026-12-24
+
+Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.118.1.md).
+
 ## [0.118.0] — 2026-12-24
 
 Escolha o horário das tarefas em números que rolam ou num relógio de ponteiro. Veja os [detalhes da versão](changelog/0.118.0.md).
