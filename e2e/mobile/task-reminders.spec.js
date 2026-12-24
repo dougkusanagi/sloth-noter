@@ -43,8 +43,10 @@ test('o lembrete vai para o Android e pede a permissão que falta', async ({ pag
   const sheet = page.locator('.task-status-menu')
   await sheet.getByRole('menuitem', { name: /^Lembrete/ }).tap()
   const picker = page.getByRole('dialog', { name: 'Lembrete' })
-  for (const control of await picker.locator('.task-time :is(button, input)').all())
+  for (const control of await picker.locator('.task-time button:visible, .task-wheel').all())
     expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  // The save button stays on the screen, even with the longest list of shortcuts.
+  await expect(picker.getByRole('button', { name: /^Salvar/ })).toBeInViewport({ ratio: 1 })
   await picker.getByRole('button', { name: /^10 minutos antes/ }).tap()
   await expect
     .poll(() => page.evaluate(() => window.synced.at(-1)))

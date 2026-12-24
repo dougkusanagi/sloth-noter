@@ -51,12 +51,14 @@ const openDate = async (page, text, name) => {
 test('define, muda e remove o horário do prazo', async ({ page }) => {
   await start(page, '# Casa\n\n- [ ] Pagar conta\n\nFim')
   let picker = await openDate(page, 'Pagar', 'Concluir até')
-  const field = picker.getByRole('textbox', { name: 'Horário' })
+  const field = picker.getByRole('spinbutton', { name: 'Hora' })
+  const minutes = picker.getByRole('spinbutton', { name: 'Minuto' })
   await field.fill('9h75')
   await expect(picker.getByText('Digite um horário entre 00:00 e 23:59.')).toBeVisible()
   await expect(picker.getByRole('button', { name: 'Salvar' })).toBeDisabled()
   await field.fill('1430')
-  await expect(field).toHaveValue('14:30')
+  await expect(field).toHaveValue('14')
+  await expect(minutes).toHaveValue('30')
   await expect(picker.getByRole('button', { name: 'Salvar: hoje às 14:30' })).toBeVisible()
   expect(
     (await new AxeBuilder({ page }).include('.task-status-menu').analyze()).violations,
@@ -72,8 +74,8 @@ test('define, muda e remove o horário do prazo', async ({ page }) => {
   await expect(chip).toHaveText('vence amanhã às 14:30')
   await chip.click()
   picker = page.getByRole('dialog', { name: 'Concluir até' })
-  await picker.getByRole('button', { name: '15 minutos depois' }).click()
-  await page.keyboard.press('Tab')
+  await minutes.focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('PageUp')
   await picker.getByRole('button', { name: 'Salvar: amanhã às 14:45' }).click()
   await expect(chip).toHaveText('vence amanhã às 14:45')
   await chip.click()

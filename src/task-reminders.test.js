@@ -11,7 +11,8 @@ import {
   taskStampText,
   withTaskDate,
 } from './task-dates.js'
-import { parseTime, quickReminders } from './editor/task-date-picker.js'
+import { quickReminders } from './editor/task-date-picker.js'
+import { parseTime } from './editor/time-picker.js'
 
 const at = (text) => new Date(text).getTime()
 

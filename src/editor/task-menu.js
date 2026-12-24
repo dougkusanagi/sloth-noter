@@ -9,7 +9,7 @@ import {
 import { triggerHaptic } from '../mobile/haptics.js'
 import { taskIcon } from './task-icons.js'
 import { allowReminders } from '../reminder-notifications.js'
-import { DATE_KINDS, renderDatePicker } from './task-date-picker.js'
+import { DATE_KINDS, quickDates, renderDatePicker } from './task-date-picker.js'
 import { t } from '../i18n.js'
 
 let closeOpenMenu = null
@@ -32,8 +32,8 @@ const plainText = (text) =>
 
 /**
  * Small menu with the five task statuses and the task dates, opened at the pointer (right
- * click, long press or the menu key). Arrow keys move, Enter picks, Escape closes; focus
- * returns to `restoreFocus`. `dates` is `{ text, onChange(kind, value | null) }`; with
+ * click, long press or the menu key). Arrow keys move, Enter picks, 1 to 5 set the status, Escape
+ * closes; focus returns to `restoreFocus`. `dates` is `{ text, onChange(kind, value | null) }`; with
  * `dateKind`
  * the calendar of that date opens at once. On mobile the menu is a sheet at the bottom.
  */
@@ -109,12 +109,14 @@ export function openTaskMenu({
 
   function dateRows() {
     const stamps = taskDates(dates.text)
+    // A finished task rarely gets a new date: only the four rows, without the shortcuts.
+    const finished = ['done', 'canceled'].includes(current)
     return DATE_KINDS.map((kind) => {
       const stamp = stamps.find((entry) => entry.kind === kind)
       const line = document.createElement('div')
       line.className = 'task-date-line'
       line.setAttribute('role', 'none')
-      const value = span(stamp ? taskDayText(stamp.value) : t('task.dateSet'), 'task-date-value')
+      const value = span(stamp ? taskDayText(stamp.value) : '', 'task-date-value')
       if (stamp) value.dataset.set = ''
       if (kind === 'due' && stamp && !stamp.closed && taskDueState(stamp.value) === 'overdue')
         value.dataset.overdue = ''
@@ -128,6 +130,18 @@ export function openTaskMenu({
       item.title = t(`task.dateHint.${kind}`)
       item.setAttribute('aria-haspopup', 'dialog')
       line.append(item)
+      const shortcuts = !stamp && !finished && ['due', 'scheduled'].includes(kind)
+      if (shortcuts)
+        for (const { id, iso } of quickDates().slice(0, 2)) {
+          const chip = row(
+            'task-date-chip',
+            'menuitem',
+            [span(t(`task.date.${id}`))],
+            run(() => dates.onChange(kind, iso)),
+          )
+          chip.setAttribute('aria-label', `${t(`task.date.${id}`)}: ${t(`task.dateKind.${kind}`)}`)
+          line.append(chip)
+        }
       if (stamp) {
         const clear = row(
           'task-date-clear',
@@ -138,7 +152,7 @@ export function openTaskMenu({
         clear.title = t('task.dateRemove')
         clear.setAttribute('aria-label', `${t('task.dateRemove')}: ${taskDateLabel(stamp)}`)
         line.append(clear)
-      } else item.append(taskIcon('next'))
+      } else if (!shortcuts) item.append(taskIcon('next'))
       return line
     })
   }
@@ -146,15 +160,16 @@ export function openTaskMenu({
     return TASK_STATUSES.map((status, index) => {
       const dot = span('', 'task-status-dot')
       dot.setAttribute('aria-hidden', 'true')
-      const key = document.createElement('kbd')
-      key.textContent = `Alt+${index + 1}`
+      const name = t(`task.status.${status}`)
       const item = row(
         '',
         'menuitemradio',
-        [dot, span(t(`task.status.${status}`)), key],
+        [dot, span(name)],
         run(() => onSelect(status)),
       )
       item.dataset.status = status
+      item.title = `${name} (${index + 1})`
+      item.setAttribute('aria-keyshortcuts', `${index + 1} Alt+${index + 1}`)
       item.setAttribute('aria-checked', String(status === current))
       return item
     })
@@ -169,8 +184,8 @@ export function openTaskMenu({
     const content = []
     const name = dates && plainText(stripTaskDates(dates.text))
     if (name) content.push(span(name, 'task-menu-title'))
-    if (dates) content.push(group('task-menu-dates', t('task.groupDates'), dateRows()))
     if (statuses) content.push(group('task-menu-statuses', t('task.groupStatus'), statusRows()))
+    if (dates) content.push(group('task-menu-dates', t('task.groupDates'), dateRows()))
     const more = extra.map((entry) =>
       row(
         'task-extra',
@@ -196,6 +211,23 @@ export function openTaskMenu({
       ? items.find((item) => item.dataset.dateKind === focusKind)
       : (items.find((item) => item.dataset.status === current) ?? items[0])
     start?.focus({ preventScroll: true })
+  }
+
+  /** Up and down go between the lines of the menu; left and right, inside one of them. */
+  function moveFocus(key) {
+    const lineOf = (item) => item.closest('.task-date-line, .task-menu-statuses') ?? item
+    const lines = [...new Set(items.map(lineOf))]
+    const at = lines.indexOf(document.activeElement && lineOf(document.activeElement))
+    const inLine = (line) => items.filter((item) => lineOf(item) === line)
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const row = inLine(lines[at])
+      const next = row.indexOf(document.activeElement) + (key === 'ArrowRight' ? 1 : -1)
+      row[Math.max(0, Math.min(row.length - 1, next))]?.focus()
+      return
+    }
+    const step = key === 'ArrowDown' ? 1 : -1
+    const row = inLine(lines[(at + step + lines.length) % lines.length])
+    ;(row.find((item) => item.dataset.status === current) ?? row[0]).focus()
   }
 
   function showDate(kind, fromMenu) {
@@ -253,11 +285,19 @@ export function openTaskMenu({
       const at = stops.indexOf(document.activeElement)
       event.preventDefault()
       stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()
-    } else if (items.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    } else if (items.length && /^Arrow/.test(event.key)) {
       event.preventDefault()
-      const at = items.indexOf(document.activeElement)
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      items[(at + step + items.length) % items.length].focus()
+      moveFocus(event.key)
+    } else if (
+      statuses &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      menu.dataset.view !== 'date' &&
+      /^[1-5]$/.test(event.key)
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      items.find((item) => item.dataset.status === TASK_STATUSES[event.key - 1])?.click()
     }
   }
   if (scrim) {

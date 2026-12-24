@@ -54,6 +54,7 @@
   );
   --accent-bevel: inset 0 1px 0 rgb(255 255 255 / 24%), inset 0 -1px 0 rgb(0 0 0 / 14%);
   --popover: linear-gradient(180deg, #fdfcfa, #f6f4ef);
+  --popover-foot: #f6f4ef;
   --sidebar-bg: linear-gradient(180deg, #f9f8f4, #f4f2ed);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -91,6 +92,7 @@
   --well-bg: #141412;
   --accent-bevel: inset 0 1px 0 rgb(255 255 255 / 30%), inset 0 -1px 0 rgb(0 0 0 / 18%);
   --popover: linear-gradient(180deg, #2e2e2a, #272724);
+  --popover-foot: #272724;
   --sidebar-bg: linear-gradient(180deg, #1c1c19, #1a1a18);
 }
 * {
@@ -3467,7 +3469,7 @@ body.cm-section-dragging * {
   position: fixed;
   z-index: 60;
   box-sizing: border-box;
-  width: 272px;
+  width: 316px;
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
@@ -3480,7 +3482,55 @@ body.cm-section-dragging * {
   transform-origin: top left;
 }
 .task-menu-title {
-  display: none;
+  display: block;
+  overflow: hidden;
+  padding: 6px 10px 5px;
+  color: var(--ink);
+  font: 600 13px/1.35 var(--ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The five statuses side by side: one glance, one click. */
+.task-menu-statuses {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+.task-menu-statuses .task-menu-caption {
+  grid-column: 1 / -1;
+}
+.task-menu-statuses .task-status-item {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 6px 0;
+  font-size: 11.5px;
+  text-align: center;
+}
+.task-menu-statuses .task-status-item > span:nth-child(2) {
+  flex: none;
+  max-width: 100%;
+}
+.task-date-line > .task-date-row {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.task-status-item.task-date-chip {
+  flex: none;
+  justify-content: center;
+  width: auto;
+  min-height: 26px;
+  margin-right: 4px;
+  padding: 2px 9px;
+  background: var(--well-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.task-status-item.task-date-chip:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
 }
 .task-menu-group + .task-menu-group {
   margin-top: 5px;
@@ -3553,10 +3603,6 @@ body.cm-section-dragging * {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   font-weight: 600;
 }
-.task-status-item kbd {
-  color: var(--muted);
-  font: 11px var(--ui);
-}
 .task-date-line {
   display: flex;
   align-items: center;
@@ -3599,8 +3645,21 @@ body.cm-section-dragging * {
   border-color: var(--accent);
 }
 .task-status-item[data-status='done'] .task-status-dot {
+  position: relative;
   border-color: var(--accent);
   background: var(--accent);
+}
+.task-status-item[data-status='done'] .task-status-dot::after {
+  content: '';
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 28%;
+  height: 56%;
+  border: solid var(--paper);
+  border-width: 0 1.75px 1.75px 0;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 .task-status-item[data-status='canceled'] .task-status-dot {
   background: linear-gradient(
@@ -3614,7 +3673,18 @@ body.cm-section-dragging * {
 
 /* Calendar of one task date. */
 .task-status-menu[data-view='date'] {
-  padding: 8px;
+  padding: 10px;
+}
+/* The time in its own column, beside the calendar, when there is room. */
+@media (min-width: 600px) {
+  .task-status-menu[data-view='date'] {
+    width: 548px;
+  }
+  .task-date-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 232px;
+    gap: 14px;
+  }
 }
 .task-date-header {
   display: flex;
@@ -3639,26 +3709,31 @@ body.cm-section-dragging * {
   color: var(--muted);
   font: 12px/1.35 var(--ui);
 }
+.task-date-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
 .task-date-option {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 4px 8px;
-  text-align: left;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 5px 4px;
+  background: var(--well-bg);
+  text-align: center;
 }
-.task-date-option > span:nth-child(2) {
-  flex: 1;
+.task-date-option > .task-menu-icon {
+  display: none;
 }
 .task-date-option small {
   color: var(--muted);
-  font: 12px var(--ui);
+  font: 11.5px var(--ui);
 }
 .task-date-calendar {
   margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
 }
 .task-date-month {
   display: flex;
@@ -3734,10 +3809,9 @@ body.cm-section-dragging * {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 34px;
-  margin-top: 6px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
   color: var(--danger);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -4070,52 +4144,197 @@ button.task-date:focus-visible {
   --gap-before: 0px;
 }
 
-/* Time of a task date, below its calendar. */
+/* Time of a task date. */
 .task-time {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  padding: 8px 4px 2px;
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.task-time label {
+.task-time-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 28px;
   font-weight: 600;
 }
-.task-time label .task-menu-icon {
+.task-time-title > .task-menu-icon {
   color: var(--muted);
 }
-.task-time-stepper {
+.task-time-title > .task-time-preset {
+  flex: none;
+  margin-left: auto;
+  padding: 0 10px;
+}
+.task-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+/* Two rolls of paper with the numbers printed on them. */
+.task-wheels {
+  --wheel-row: 34px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
 }
-.task-time-field {
+.task-clock-colon {
+  color: var(--muted);
+  font: 600 24px/1 var(--ui);
+}
+.task-wheel {
+  position: relative;
   box-sizing: border-box;
-  width: 64px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--edge-strong);
-  border-radius: 7px;
-  background: var(--well-bg);
-  color: var(--ink);
-  font: 600 14px var(--ui);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  flex: 1 1 0;
+  max-width: 104px;
+  height: calc(var(--wheel-row) * 2.7);
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ink) 11%, var(--paper)),
+    var(--paper) 36%,
+    var(--paper) 64%,
+    color-mix(in srgb, var(--ink) 11%, var(--paper))
+  );
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.task-time-field:focus-visible {
+.task-wheel[data-rolling] {
+  cursor: grabbing;
+}
+.task-wheel[data-active] {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--edge));
+}
+.task-wheel:focus-within {
   outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline-offset: 1px;
 }
-.task-time-field[aria-invalid='true'] {
-  border-color: var(--danger);
+.task-wheel-strip {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--wheel-row);
+  margin-top: calc(var(--wheel-row) / -2);
+  perspective: 240px;
+}
+.task-wheel :is(span, input) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 22px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.task-wheel input {
+  top: 50%;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--wheel-row);
+  margin-top: calc(var(--wheel-row) / -2);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: center;
+  cursor: inherit;
+  /* The paper shows the number; the field takes its place while someone types. */
+  opacity: 0;
+}
+.task-wheel:not([data-rolling]):focus-within input {
+  opacity: 1;
+}
+.task-wheel:not([data-rolling]):focus-within span[data-middle] {
+  visibility: hidden;
+}
+.task-wheel[data-empty] span {
+  color: var(--muted);
+}
+.task-clock-tabs {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  justify-content: center;
+}
+.task-clock-tab {
+  flex: 1 1 0;
+  max-width: 104px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: 12px var(--ui);
+  cursor: pointer;
+}
+.task-clock-tab:hover {
+  background: var(--hover);
+}
+.task-clock-tab[aria-pressed='true'] {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.task-dial {
+  width: 184px;
+  height: 184px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.task-dial [hidden] {
+  display: none;
+}
+.task-dial-face {
+  fill: var(--well-bg);
+}
+.task-dial-hand {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.task-dial :is(.task-dial-knob, .task-dial-center) {
+  fill: var(--accent);
+}
+.task-dial-minute {
+  fill: var(--paper);
+}
+.task-dial text {
+  fill: var(--ink);
+  font: 13.5px var(--ui);
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.task-dial text[data-inner] {
+  fill: var(--muted);
+  font-size: 11.5px;
+}
+.task-dial text[data-current] {
+  fill: var(--paper);
+  font-weight: 700;
+}
+/* Without room for two columns, the wheels are enough. */
+@media (max-width: 599px) {
+  .task-time {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .task-dial,
+  .task-clock-tabs {
+    display: none;
+  }
 }
 .task-time-presets {
   display: flex;
-  grid-column: 1 / -1;
   gap: 4px;
 }
 .task-time-preset {
@@ -4143,14 +4362,26 @@ button.task-date:focus-visible {
   color: var(--danger);
   font: 12px/1.4 var(--ui);
 }
-.task-date-save {
-  /* In sight even when the panel scrolls. */
+.task-date-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  /* In sight even when the panel scrolls, down to its edges. */
   position: sticky;
-  bottom: 0;
-  width: 100%;
+  bottom: -5px;
+  z-index: 1;
+  margin: 5px -5px -5px;
+  padding: 5px 8px 8px;
+  background: var(--popover-foot);
+}
+.task-date-footer .task-date-remove {
+  margin-right: auto;
+}
+.task-date-save {
+  min-width: 96px;
   min-height: 36px;
-  margin-top: 8px;
-  padding: 6px 10px;
+  padding: 6px 14px;
   border: 0;
   border-radius: 8px;
   background: var(--accent);
@@ -4158,15 +4389,12 @@ button.task-date:focus-visible {
   font: 600 13px/1.3 var(--ui);
   cursor: pointer;
 }
-.task-date-save[hidden] {
-  display: none;
-}
 .task-date-save:disabled {
-  position: static;
-  background: color-mix(in srgb, var(--accent) 50%, var(--paper));
+  background: var(--well-bg);
+  color: var(--muted);
   cursor: default;
 }
-:is(.task-time-preset, .task-date-save):focus-visible {
+:is(.task-time-preset, .task-date-save, .task-clock-tab):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

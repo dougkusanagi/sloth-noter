@@ -88,6 +88,17 @@ test('tocar no selo abre o calendário e permite remover a data', async ({ page 
     picker.locator('.task-date-nav').first(),
   ])
     expect((await day.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  // The day just tapped shows as chosen, though the finger leaves the hover behind.
+  const color = (locator) =>
+    locator.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const accent = await color(picker.locator('[aria-pressed="true"].task-date-day'))
+  const day = picker.getByRole('button', { name: /30 de dezembro/ })
+  await day.tap()
+  await day.hover()
+  expect(await color(day)).toBe(accent)
+  const save = picker.getByRole('button', { name: 'Salvar: qua, 30/12' })
+  await save.hover()
+  expect(await color(save)).toBe(accent)
   await picker.getByRole('button', { name: /^Remover/ }).tap()
   await expect(chip).toHaveCount(0)
 })

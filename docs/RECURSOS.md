@@ -34,11 +34,11 @@ A Leitura usa `react-markdown` com `remark-gfm`: CommonMark, títulos H1–H6, l
 
 ### Datas das tarefas
 
-Clique com o botão direito numa tarefa (ou mantenha-a pressionada, no celular) para definir **Concluir até** (o prazo), **Fazer no dia** (quando você pretende fazer) e **Começar em** (quando a tarefa pode começar). Escolha **Hoje**, **Amanhã**, **Próxima semana** (a próxima segunda-feira) ou um dia no calendário. Para mudar ou remover uma data, clique no selo dela. Funciona no Padrão, na Leitura, no Quadro e na aba Tarefas. Durante a edição no celular, o toque longo continua selecionando texto: use a caixa da tarefa, o selo ou o botão **Datas da tarefa** da barra.
+Clique com o botão direito numa tarefa (ou mantenha-a pressionada, no celular) para definir **Concluir até** (o prazo), **Fazer no dia** (quando você pretende fazer) e **Começar em** (quando a tarefa pode começar). Escolha **Hoje**, **Amanhã**, **Próxima semana** (a próxima segunda-feira) ou um dia no calendário. Os três atalhos salvam na hora; um dia do calendário fica escolhido até você usar **Salvar**, `Enter` ou um clique duplo, para dar tempo de definir o horário. No menu, **Hoje** e **Amanhã** ao lado de cada data salvam com um clique, e as teclas `1` a `5` mudam o status. Para mudar ou remover uma data, clique no selo dela. Funciona no Padrão, na Leitura, no Quadro e na aba Tarefas. Durante a edição no celular, o toque longo continua selecionando texto: use a caixa da tarefa, o selo ou o botão **Datas da tarefa** da barra.
 
 No computador, `Shift` + clique direito, ou o clique direito sobre texto selecionado, abre o menu do sistema. No calendário, as setas mudam o dia e `Page Up`/`Page Down` mudam o mês. No arquivo, as datas são texto (`📅 AAAA-MM-DD`, `⏳` e `🛫`) e também podem ser digitadas.
 
-Cada data aceita um horário: digite-o (`14:30`, `1430` ou `9h30`), use os botões de 15 minutos ou escolha um dos comuns. Escolher o dia salva a data com o horário do campo; mudar só o horário mostra o botão **Salvar**. No arquivo, o horário vem antes da data: `🕒 14:30 📅 AAAA-MM-DD`.
+Cada data aceita um horário: arraste ou role os números da hora e dos minutos, clique neles e digite (`14:30`, `1430` ou `9h30`), ou escolha um dos comuns. No computador, com espaço para duas colunas, há também um relógio de ponteiro: clique ou arraste até a hora e, em seguida, até os minutos. Um horário sem dia vale para hoje. O botão **Salvar** mostra o que será gravado. No arquivo, o horário vem antes da data: `🕒 14:30 📅 AAAA-MM-DD`.
 
 ### Lembretes
 

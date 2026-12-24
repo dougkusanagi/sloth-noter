@@ -48,6 +48,9 @@ test('clique direito no texto da tarefa define o prazo, e o selo abre o calendá
   await chips.nth(1).click()
   await picker.getByRole('button', { name: 'Próximo mês' }).click()
   await picker.getByRole('button', { name: /15 de janeiro de 2027/ }).click()
+  // The day waits for the time; saving is another step.
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: 'Salvar: sex, 15/01' }).click()
   await expect(await source(page)).toHaveValue(
     '# Projeto\n\n- [ ] Escrever proposta 📅 2026-12-23\n- [ ] Revisar 📅 2027-01-15\n\nFim',
   )

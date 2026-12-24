@@ -9,6 +9,7 @@ import {
   valueDate,
 } from '../task-dates.js'
 import { taskIcon } from './task-icons.js'
+import { createTimePicker } from './time-picker.js'
 
 export const DATE_KINDS = ['due', 'scheduled', 'start', 'reminder']
 const TIMES = ['09:00', '12:00', '15:00', '18:00']
@@ -42,13 +43,6 @@ export function quickDates(now = new Date()) {
 const shift = (value, minutes) => {
   const date = new Date(valueDate(value).getTime() + minutes * MINUTE)
   return dateValue(isoDate(date), clockTime(date))
-}
-
-/** What the person typed as `HH:MM`: `9`, `930`, `9h30` and `09:30` are accepted. */
-export function parseTime(text) {
-  const match = /^\s*(\d{1,2})(?:\s*[:hH.]?\s*(\d{2}))?\s*[hH]?\s*$/.exec(text)
-  if (!match || Number(match[1]) > 23 || Number(match[2] ?? 0) > 59) return null
-  return `${match[1].padStart(2, '0')}:${match[2] ?? '00'}`
 }
 
 /**
@@ -99,9 +93,9 @@ function button(className, text) {
 /**
  * Fills `host` with a calendar and a time for one task date. `onPick` receives the date value,
  * or null to remove it; `onBack` returns to the menu, when the calendar was opened from it.
- * `text` is the task's text, for the suggestions of a reminder. Picking a day saves it at once,
- * except in a reminder, which needs a day and a time. The controls are drawn here because the
- * native date and time pickers do not exist in every app webview.
+ * `text` is the task's text, for the suggestions of a reminder. A shortcut saves at once. A day of
+ * the calendar is only chosen, so the time can follow; Enter or a double click saves it. The
+ * controls are drawn here because the native pickers do not exist in every app webview.
  */
 export function renderDatePicker(
   host,
@@ -122,12 +116,15 @@ export function renderDatePicker(
   const weekdayLong = format({ weekday: 'long' })
   const today = isoDate(new Date())
   let current = (day && parse(day)) || new Date()
-  const pickDay = (iso) => {
-    if (time === null) return field.focus()
-    if (!reminder) return onPick(dateValue(iso, time))
+  let clicked = { iso: '', at: 0 }
+  const pickDay = (iso, event) => {
     day = iso
     move(parse(iso), true)
     drawSave()
+    // Drawing the calendar again replaces the cell, so `dblclick` would not come.
+    const twice = clicked.iso === iso && event.timeStamp - clicked.at < 400
+    clicked = { iso, at: event.timeStamp }
+    if ((twice || !event.detail) && time !== null && !isPast()) onPick(target())
   }
 
   const header = document.createElement('div')
@@ -152,6 +149,7 @@ export function renderDatePicker(
 
   const quick = document.createElement('div')
   quick.className = 'task-date-quick'
+  const options = []
   const quicks = reminder
     ? quickReminders(text)
     : quickDates().map(({ id, iso }) => ({ id, icon: id, value: iso }))
@@ -167,8 +165,12 @@ export function renderDatePicker(
         : `${shortDate(parse(iso)).replace('.', '')}, ${at}`
       : shortDate(parse(iso)).replace('.', '')
     item.append(taskIcon(icon), name, when)
-    item.setAttribute('aria-pressed', String(at ? option === stored : iso === value))
-    item.addEventListener('click', () => (at ? onPick(option) : pickDay(iso)))
+    item.addEventListener('click', () => {
+      if (at) onPick(option)
+      else if (time === null) clock.focus()
+      else onPick(dateValue(iso, time))
+    })
+    options.push([item, at ? () => option === target() : () => iso === day])
     quick.append(item)
   }
 
@@ -211,11 +213,11 @@ export function renderDatePicker(
       const cell = button('task-date-day', String(date.getDate()))
       cell.dataset.iso = iso
       cell.setAttribute('aria-label', fullDate(date))
-      cell.setAttribute('aria-pressed', String(iso === (reminder ? day : value)))
+      cell.setAttribute('aria-pressed', String(iso === chosenDay()))
       if (iso === today) cell.setAttribute('aria-current', 'date')
       if (date.getMonth() !== current.getMonth()) cell.dataset.outside = ''
       cell.tabIndex = iso === isoDate(current) ? 0 : -1
-      cell.addEventListener('click', () => pickDay(iso))
+      cell.addEventListener('click', (event) => pickDay(iso, event))
       cells.push(cell)
     }
     grid.replaceChildren(...cells)
@@ -235,99 +237,83 @@ export function renderDatePicker(
     move(days ? addDays(current, days) : addMonths(current, months), true)
   })
 
-  // The time: typed, moved by 15 minutes or picked from the usual ones.
-  const clock = document.createElement('div')
-  clock.className = 'task-time'
-  const clockLabel = document.createElement('label')
-  clockLabel.htmlFor = 'task-time-field'
-  clockLabel.append(taskIcon('clock'), t('task.time'))
-  const field = document.createElement('input')
-  field.id = 'task-time-field'
-  field.className = 'task-time-field'
-  field.type = 'text'
-  field.inputMode = 'numeric'
-  field.autocomplete = 'off'
-  field.maxLength = 5
-  field.placeholder = '--:--'
-  field.value = time
-  const stepper = document.createElement('div')
-  stepper.className = 'task-time-stepper'
-  const step = (name, minutes) => {
-    const item = button('task-date-nav')
-    item.append(taskIcon(name))
-    item.setAttribute('aria-label', t(minutes < 0 ? 'task.timeEarlier' : 'task.timeLater'))
-    item.addEventListener('click', () => {
-      const [hour, minute] = (time || '08:45').split(':').map(Number)
-      const total = hour * 60 + minute
-      // To the next quarter of an hour in that direction, around midnight.
-      const moved = minutes > 0 ? Math.floor(total / 15) + 1 : Math.ceil(total / 15) - 1
-      const at = (((moved * 15) % 1440) + 1440) % 1440
-      setTime(clockTime(new Date(2000, 0, 1, 0, at)))
-    })
-    return item
+  const clock = createTimePicker({
+    value: time,
+    optional: !reminder,
+    onChange: (next) => {
+      time = next
+      drawSave()
+    },
+    onSubmit: () => !save.disabled && save.click(),
+  })
+  const setTime = (next) => {
+    time = next
+    clock.set(next)
+    drawSave()
   }
-  stepper.append(step('minus', -15), field, step('plus', 15))
+  const timeBox = document.createElement('div')
+  timeBox.className = 'task-time'
+  timeBox.setAttribute('role', 'group')
+  timeBox.setAttribute('aria-label', t('task.time'))
+  const timeTitle = document.createElement('div')
+  timeTitle.className = 'task-time-title'
+  timeTitle.append(taskIcon('clock'), t('task.time'))
   const presets = document.createElement('div')
   presets.className = 'task-time-presets'
   presets.setAttribute('role', 'group')
   presets.setAttribute('aria-label', t('task.timePresets'))
-  for (const at of TIMES) {
+  const times = TIMES.map((at) => {
     const item = button('task-time-preset', at)
     item.dataset.time = at
     item.addEventListener('click', () => setTime(at))
-    presets.append(item)
-  }
+    return item
+  })
+  presets.append(...times)
   if (!reminder) {
     const none = button('task-time-preset', t('task.timeNone'))
     none.dataset.time = ''
     none.addEventListener('click', () => setTime(''))
-    presets.prepend(none)
+    times.push(none)
+    timeTitle.append(none)
   }
-  clock.append(clockLabel, stepper, presets)
+  timeBox.append(timeTitle, clock.element, presets)
 
   const save = button('task-date-save')
   const problem = document.createElement('p')
   problem.className = 'task-time-problem'
   problem.setAttribute('role', 'status')
-  const target = () => dateValue(day || today, time)
+  // A time without a day is for today, and the calendar shows it.
+  const chosenDay = () => day || (time ? today : '')
+  const target = () => dateValue(chosenDay(), time)
+  const isPast = () => reminder && time !== null && valueDate(target()) <= new Date()
   function drawSave() {
-    for (const item of presets.children)
-      item.setAttribute('aria-pressed', String(item.dataset.time === time))
-    field.setAttribute('aria-invalid', String(time === null))
-    const past = reminder && time !== null && valueDate(target()) <= new Date()
-    problem.textContent = time === null ? t('task.timeInvalid') : past ? t('task.reminderPast') : ''
+    for (const item of times) item.setAttribute('aria-pressed', String(item.dataset.time === time))
+    for (const [item, isChosen] of options) item.setAttribute('aria-pressed', String(isChosen()))
+    for (const cell of grid.querySelectorAll('.task-date-day'))
+      cell.setAttribute('aria-pressed', String(cell.dataset.iso === chosenDay()))
+    problem.textContent =
+      time === null ? t('task.timeInvalid') : isPast() ? t('task.reminderPast') : ''
     problem.hidden = !problem.textContent
-    save.hidden = !reminder && time !== null && time === storedTime
-    save.disabled = time === null || past
-    save.textContent =
-      time === null ? t('task.dateSave') : t('task.dateSaveAs', { date: taskDayText(target()) })
+    // Always there, so the panel does not move when the first choice is made.
+    const nothing = time === null || !chosenDay() || target() === stored
+    save.disabled = nothing || isPast()
+    save.textContent = nothing
+      ? t('task.dateSave')
+      : t('task.dateSaveAs', { date: taskDayText(target()) })
     onResize?.()
   }
-  function setTime(next) {
-    time = next
-    field.value = next
-    drawSave()
-    // The new button must be in sight when the panel scrolls.
-    if (!save.hidden) save.scrollIntoView({ block: 'nearest' })
-  }
-  field.addEventListener('input', () => {
-    // The colon enters by itself after four digits, as in "1430".
-    if (/^\d{4}$/.test(field.value))
-      field.value = `${field.value.slice(0, 2)}:${field.value.slice(2)}`
-    time = field.value.trim() ? parseTime(field.value) : reminder ? null : ''
-    drawSave()
-  })
-  field.addEventListener('blur', () => time && (field.value = time))
-  field.addEventListener('focus', () => field.select())
-  field.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return
-    event.preventDefault()
-    if (!save.disabled) save.click()
-  })
   save.addEventListener('click', () => onPick(target()))
 
-  host.replaceChildren(header, quick, calendar, clock, problem, save)
-  drawSave()
+  const days = document.createElement('div')
+  days.className = 'task-date-days'
+  days.append(quick, calendar)
+  const body = document.createElement('div')
+  body.className = 'task-date-body'
+  body.append(days, timeBox)
+  const footer = document.createElement('div')
+  footer.className = 'task-date-footer'
+  footer.append(save)
+  host.replaceChildren(header, body, problem, footer)
   if (value) {
     const remove = button('task-date-remove')
     remove.append(taskIcon('remove'), t(reminder ? 'task.reminderRemove' : 'task.dateRemove'))
@@ -336,7 +322,8 @@ export function renderDatePicker(
       `${t('task.dateRemove')}: ${taskDateLabel({ kind, iso: value, time: storedTime })}`,
     )
     remove.addEventListener('click', () => onPick(null))
-    host.append(remove)
+    footer.prepend(remove)
   }
   draw(true)
+  drawSave()
 }
