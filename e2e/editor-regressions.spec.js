@@ -492,12 +492,12 @@ test('welcome art loads from the app for new and legacy notes without GitHub acc
   })
   await page.reload()
   await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Documentação', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Ajuda', exact: true }).click()
   const image = page.locator('.guide-cover, .cm-image-preview').first()
   await expect(image).toBeVisible()
   await expect.poll(() => image.evaluate((el) => el.complete && el.naturalWidth > 0)).toBe(true)
   await expect(image).toHaveAttribute('src', /\/src\/assets\/welcome-sloth\.png/)
-  await page.getByRole('button', { name: 'Fechar documentação' }).click()
+  await page.getByRole('button', { name: 'Fechar ajuda' }).click()
   await source(
     page,
     '# Welcome antigo\n\n![Preguiça](https://raw.githubusercontent.com/dougkusanagi/sloth-noter/main/motion/assets/sloth-hero.png)',

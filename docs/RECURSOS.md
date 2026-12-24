@@ -16,7 +16,7 @@ Os controles do cabeçalho, das abas, do seletor de modos e do menu de inserir b
 
 **Padrão** mostra títulos, ênfase, citações, listas, links, tags `#tag` e código estilizados nas linhas fora do cursor; a linha em edição mostra a sintaxe Markdown original. **Código** mostra todo o Markdown sem estilos; **Leitura** mostra o documento sem cursor de edição. O seletor usa ícones, mostra o nome do modo ao passar o mouse e aceita setas do teclado para alternar.
 
-Ao selecionar texto no modo Padrão, uma barra discreta oferece negrito, itálico, código em linha, link, título H2, citação e lista. O botão de link pede o endereço na própria barra. Novas instalações começam com uma nota de rascunho. A documentação fica na pasta **Docs** da biblioteca.
+Ao selecionar texto no modo Padrão, uma barra discreta oferece negrito, itálico, código em linha, link, título H2, citação e lista. O botão de link pede o endereço na própria barra. Novas instalações começam com uma nota de rascunho. A documentação fica na pasta **Ajuda** da biblioteca.
 
 A barra marca os estilos presentes na seleção; clicar em um botão ativo remove o estilo. Com o editor focado e o cursor de digitação em uma linha vazia, digite `/` para buscar e inserir títulos H1–H4, citação, listas, tabela, imagem, link e bloco de código. No modo Padrão, Ctrl+D seleciona a próxima ocorrência igual para edição simultânea e abre a barra de busca sem tirar o foco do texto. O menu principal mostra os atalhos das ações de criar e buscar notas.
 
@@ -74,9 +74,9 @@ Mudar entre Padrão e Leitura não move nada: o espaço antes de cada bloco é o
 
 No editor visual, digite `/` numa linha vazia e escolha **Bloco recolhível**. No celular, use **Inserir bloco** na barra de edição. Digite o título e escreva o conteúdo após a linha em branco. Use a seta para mostrar ou ocultar o conteúdo. A dobra não altera o Markdown, e outros leitores continuam mostrando título e conteúdo. O formato está descrito no [ADR 0036](adr/0036-blocos-recolhiveis-com-delimitadores.md).
 
-### Documentação
+### Ajuda
 
-Na biblioteca, abra **Docs** para ler **Bem-vindo**, **Markdown na prática** e **Listas, tarefas e ligações**. Recolha a pasta para ocultar as páginas da lista. No desktop, o menu principal também abre **Documentação**. No celular, use **Configurações → Sobre → Documentação**. As páginas funcionam offline, são somente leitura e acompanham a versão do aplicativo. Cópias de `Welcome.md` já salvas na biblioteca continuam disponíveis como notas comuns.
+Na biblioteca, abra **Ajuda** para ler **Bem-vindo**, **Markdown na prática** e **Listas, tarefas e ligações**. Recolha a pasta para ocultar as páginas da lista. No desktop, o menu principal também abre **Ajuda**. No celular, use **Configurações → Sobre → Ajuda**. As páginas funcionam offline, são somente leitura e acompanham a versão do aplicativo. Cópias de `Welcome.md` já salvas na biblioteca continuam disponíveis como notas comuns.
 
 ### Importar notas arrastando
 

@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.116.3] — 2026-12-24
+
+A pasta Docs agora se chama Ajuda e segue o visual das outras pastas. Veja os [detalhes da versão](changelog/0.116.3.md).
+
 ## [0.116.2] — 2026-12-24
 
 As notas dos espaços compartilhados aparecem ligadas à pasta por linhas. Veja os [detalhes da versão](changelog/0.116.2.md).

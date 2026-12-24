@@ -57,7 +57,7 @@ flowchart TD
 - `src/main.jsx`: inicialização e interface desktop, além da seleção da casca.
 - `src/mobile/`: casca, adaptação dos insets, navegação serializável e ações mobile de notas.
 - `src/hooks/use-notes-store.js`: documento em memória, gravações serializadas e histórico.
-- `src/components/guide-library.jsx`: árvore Docs e páginas distribuídas com o app, fora da persistência de notas.
+- `src/components/guide-library.jsx`: árvore **Ajuda** e páginas distribuídas com o app, fora da persistência de notas.
 - `src/visual-editor.jsx` e `src/markdown.jsx`: edição e leitura compartilhadas.
 - `src/persistence-runtime.js`: escolhe navegador, arquivo interno Tauri ou vault configurado.
 - `server/`: servidor de sincronização (ADR 0018), um Cloudflare Worker com D1 e R2. A API em

@@ -5256,6 +5256,8 @@ button.property-type-icon:hover {
 
 .note-group > .guide-entry {
   width: calc(100% - 14px);
+  /* 12px of the branch plus the 8px a note leaves before its text. */
+  padding-left: 20px;
 }
 .note-group .note-group > .guide-entry {
   width: calc(100% - 10px);
@@ -7907,8 +7909,6 @@ button.property-type-icon:hover {
   padding: 4px;
 }
 /* In a space only the notes are branches: warnings, the outline and mobile cards are not. */
-.guide-folder > :not(summary)::before,
-.guide-folder > :not(summary)::after,
 .space-folder > :not(summary, .note-list-row)::before,
 .space-folder > :not(summary, .note-list-row)::after {
   content: none;

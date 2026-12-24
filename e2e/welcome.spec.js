@@ -5,7 +5,7 @@ import { newDocument, STORAGE_KEY } from '../src/storage.js'
 const docs = (page) => page.locator('.visual-editor.read-only .cm-content')
 
 for (const width of [390, 1280]) {
-  test(`the application guides are read-only and hide under Docs at ${width}px`, async ({
+  test(`the application guides are read-only and hide under Help at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 })
@@ -13,11 +13,11 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Rascunho.md', exact: true })).toBeVisible()
     if (width === 390) await page.locator('.sidebar-toggle').click()
     const folder = page.locator('.guide-folder').first()
-    await expect(folder.locator('.guide-pin')).toHaveAttribute(
-      'title',
-      'Pasta fixa da documentação',
-    )
+    await expect(folder.locator('.guide-pin')).toHaveAttribute('title', 'Pasta fixa de ajuda')
+    await expect(folder.locator('.folder-name').first()).toHaveText('Ajuda')
     await folder.locator('summary').first().click()
+    // Same look as the other folders: no file icon on each page.
+    await expect(folder.locator('.guide-entry svg')).toHaveCount(0)
     await page.getByRole('button', { name: 'Bem-vindo', exact: true }).click()
     if (width === 390) await page.locator('.sidebar-toggle').click()
     await expect(docs(page).locator('.cm-md-h1')).toHaveText('Bem-vindo')
@@ -40,7 +40,7 @@ for (const width of [390, 1280]) {
     await folder.locator('summary').first().click()
     await expect(page.getByRole('button', { name: 'Markdown na prática' })).toBeHidden()
     if (width === 390) await page.locator('.sidebar-toggle').click()
-    await page.getByRole('button', { name: 'Fechar documentação' }).click()
+    await page.getByRole('button', { name: 'Fechar ajuda' }).click()
     await expect(docs(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Novidades', exact: true }).click()
@@ -53,7 +53,7 @@ for (const width of [390, 1280]) {
   })
 }
 
-test('opening Documentation from the menu preserves a legacy note', async ({ page }) => {
+test('opening Help from the menu preserves a legacy note', async ({ page }) => {
   const document = newDocument()
   document.notes[0] = {
     ...document.notes[0],
@@ -69,10 +69,10 @@ test('opening Documentation from the menu preserves a legacy note', async ({ pag
   )
   await page.goto('/')
   await page.getByRole('button', { name: 'Menu principal', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Documentação', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Ajuda', exact: true }).click()
   await expect(docs(page).locator('.cm-md-h1')).toHaveText('Bem-vindo')
   await page.keyboard.press('Shift+Delete')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Fechar documentação' }).click()
+  await page.getByRole('button', { name: 'Fechar ajuda' }).click()
   await expect(page.locator('.cm-content')).toContainText('Minhas anotações')
 })

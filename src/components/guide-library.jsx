@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, FileText, Folder, Pin } from 'lucide-react'
+import { BookOpen, ChevronRight, Folder, Pin } from 'lucide-react'
 import { currentLanguage, t } from '../i18n.js'
 import { headingSections } from '../sections.js'
 import cover from '../assets/welcome-sloth.png'
@@ -67,7 +67,6 @@ export function GuideLibrary({ onOpen }) {
   function page(id) {
     return (
       <button className="button quiet guide-entry" type="button" onClick={() => onOpen(id)}>
-        <FileText size={15} aria-hidden="true" />
         {t(guides[id].label)}
       </button>
     )

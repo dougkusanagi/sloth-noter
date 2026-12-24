@@ -47,7 +47,9 @@ test('a new mobile library starts with the guide and can go straight to writing'
   await expect(page.locator('.cm-content')).toBeVisible()
 })
 
-test('Docs never shows the path of an external note behind the guide', async ({ page }) => {
+test('the Help folder never shows the path of an external note behind the guide', async ({
+  page,
+}) => {
   await page.addInitScript(() =>
     localStorage.setItem(
       'sloth-note:v3',
@@ -82,6 +84,6 @@ test('Docs never shows the path of an external note behind the guide', async ({ 
   await page.getByRole('button', { name: 'Bem-vindo', exact: true }).click()
   await expect(page.locator('.external-file')).toHaveCount(0)
   await expect(page.locator('.release-doc')).not.toContainText('Roteiro.md')
-  await page.getByRole('button', { name: 'Fechar documentação' }).click()
+  await page.getByRole('button', { name: 'Fechar ajuda' }).click()
   await expect(page.locator('.external-file')).toBeVisible()
 })
