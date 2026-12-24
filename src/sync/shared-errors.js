@@ -1,5 +1,9 @@
 import { t } from '../i18n.js'
 
+/** The account can no longer read it, so what was shown before must go too. */
+export const accessLost = (error) =>
+  ['unauthorized', 'forbidden', 'not_found'].includes(error?.code)
+
 export function sharedError(error) {
   switch (error?.code) {
     case 'conflict':

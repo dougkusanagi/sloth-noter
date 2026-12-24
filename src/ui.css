@@ -7923,6 +7923,41 @@ button.property-type-icon:hover {
   padding-inline: 8px 2px;
   color: var(--folder-tone);
 }
+/* Outline of a shared note (or of a list of them) that is not in this device yet. It takes the
+   place of the text and only appears when the wait is noticeable. */
+.shared-loading {
+  flex: 1;
+  padding: 28px max(44px, calc((100% - var(--content-width, 760px)) / 2)) 70px;
+  animation: fade-in 200ms var(--ease) 250ms backwards;
+}
+.shared-loading > span {
+  display: block;
+  width: 88%;
+  height: 12px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.shared-loading > span:first-of-type {
+  width: 42%;
+  height: 26px;
+  margin-bottom: 30px;
+  border-radius: 8px;
+}
+.shared-loading > span:last-of-type {
+  width: 60%;
+}
+.shared-loading.list {
+  padding: 10px 12px 6px 28px;
+}
+.shared-loading.list > span {
+  width: 70%;
+  height: 10px;
+  margin-bottom: 12px;
+}
+[data-platform='mobile'] .shared-loading:not(.list) {
+  padding-inline: 20px;
+}
 .shared-load-error .button {
   min-height: 44px;
 }

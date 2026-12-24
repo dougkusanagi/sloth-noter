@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react'
-import { sharedError } from '../sync/shared-errors.js'
+import { accessLost, sharedError } from '../sync/shared-errors.js'
 import { headingFileName } from '../notes.js'
 
 // Editors write straight into the note; each pause saves against the revision they
@@ -32,7 +32,8 @@ function noteView(key, read, draft) {
 
 /**
  * One open note of a shared space. `target` is `{ spaceId, id }`, or null when a personal note is
- * open. Access is checked again on each open; the last copy read shows meanwhile.
+ * open. Access is checked again on each open; the last copy read, also from a previous session,
+ * shows meanwhile (ADR 0067).
  * Texts and states live in `sync.shared`, and what was not sent yet in `sync.sharedDrafts`, kept on
  * the device (ADR 0063), so neither switching notes nor closing the app loses it.
  */
@@ -108,15 +109,27 @@ export function useSharedNote(sync, target) {
   // Reads the note again. A save that finished meanwhile is newer than this answer.
   function load(at, note, before) {
     let active = true
+    let known = before
+    const copying = before
+      ? null
+      : syncRef.current.copyOfSharedNote(note.spaceId, note.id).then((copy) => {
+          if (!active || !copy || notes.has(at)) return
+          known = copy
+          notes.set(at, copy)
+          patch(at, { error: null })
+        })
     syncRef.current.readSharedNote(note.spaceId, note.id, before).then(
       (next) => {
-        if (!active || notes.get(at) !== before) return
+        if (!active || notes.get(at) !== known) return
         notes.set(at, next)
         patch(at, { error: null })
       },
-      (cause) => {
+      async (cause) => {
+        // Without the server, the copy is still good to read.
+        if (!accessLost(cause)) await copying
         if (!active) return
-        const lost = !before || ['unauthorized', 'forbidden', 'not_found'].includes(cause?.code)
+        const lost = !known || accessLost(cause)
+        if (lost) active = false
         patch(at, lost ? { error: sharedError(cause) } : { message: sharedError(cause) })
       },
     )

@@ -7,6 +7,7 @@ import { SharedAccessDialog, SharedAlert, SharedStatus } from './components/shar
 import { ContextMenu } from './components/context-menu.jsx'
 import { sharedNoteId, useSharedNote } from './hooks/use-shared-note.js'
 import { useSharedActions } from './hooks/use-shared-actions.js'
+import { SharedLoading } from './components/shared-loading.jsx'
 import { SharedSidebar } from './components/shared-sidebar.jsx'
 import { MoveToSpaceDialog } from './components/shared-note-actions.jsx'
 import { AiPreview } from './components/ai-preview.jsx'
@@ -3571,38 +3572,34 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore }) {
                     onReady={() => {}}
                   />
                 </div>
-              ) : shared && (sharedNote.error || !active) ? (
+              ) : shared && sharedNote.error ? (
                 <div className="shared-load-error">
-                  {sharedNote.error ? (
+                  <p role="alert">{sharedNote.error}</p>
+                  <button className="button" type="button" onClick={sharedNote.retry}>
+                    {t('recovery.retry')}
+                  </button>
+                  {sharedNote.keptDraft && (
                     <>
-                      <p role="alert">{sharedNote.error}</p>
-                      <button className="button" type="button" onClick={sharedNote.retry}>
-                        {t('recovery.retry')}
-                      </button>
-                      {sharedNote.keptDraft && (
-                        <>
-                          <p>{t('shared.keptDraft')}</p>
-                          <button
-                            type="button"
-                            className="button"
-                            onClick={() => copyCode(sharedNote.keptDraft)}
-                          >
-                            {t('shared.copyDraft')}
-                          </button>
-                        </>
-                      )}
+                      <p>{t('shared.keptDraft')}</p>
                       <button
-                        className="button quiet"
                         type="button"
-                        onClick={() => closeShared(shared)}
+                        className="button"
+                        onClick={() => copyCode(sharedNote.keptDraft)}
                       >
-                        {t('spaces.closeNote')}
+                        {t('shared.copyDraft')}
                       </button>
                     </>
-                  ) : (
-                    <p role="status">{t('spaces.loadingNotes')}</p>
                   )}
+                  <button
+                    className="button quiet"
+                    type="button"
+                    onClick={() => closeShared(shared)}
+                  >
+                    {t('spaces.closeNote')}
+                  </button>
                 </div>
+              ) : shared && !active ? (
+                <SharedLoading />
               ) : panelDoc ? (
                 <div className="release-doc" data-tutorial={guideId === 'tutorial' || undefined}>
                   {guideId !== 'tutorial' && <GuideCover />}

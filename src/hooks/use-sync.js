@@ -8,6 +8,7 @@ import {
   saveSharedNote,
   readSharedNote,
 } from '../sync/shared-notes.js'
+import { indexedStorage, sharedCache } from '../sync/shared-cache.js'
 import { runSync, previewFirstSync } from '../sync/engine.js'
 import {
   createAdminInvite,
@@ -30,7 +31,7 @@ import { applySync, localNotes, syncState } from '../sync/document.js'
 import { platformVault, probeVault, readSyncSecrets, writeSyncSecrets } from '../sync/vault.js'
 import { t } from '../i18n.js'
 import { clearSharedImages } from '../images.js'
-import { sharedError } from '../sync/shared-errors.js'
+import { accessLost, sharedError } from '../sync/shared-errors.js'
 
 const INTERVAL = 5 * 60 * 1000
 const AFTER_EDIT = 3 * 1000
@@ -70,32 +71,83 @@ function deviceStorage() {
   }
 }
 
+const cacheStorage = globalThis.indexedDB ? indexedStorage() : null
+
+/** What the open note shows, from a read of the note and the space it belongs to. */
+const openedNote = (note, space, id) => ({
+  ...note,
+  spaceName: space.name,
+  role: space.role,
+  readers: space.readers?.filter((r) => r.noteId === id).map((r) => r.accountId),
+  members: space.role === 'owner' ? space.members.filter((m) => m.role !== 'owner') : [],
+})
+/** Notes of a space as the library lists them. */
+const listedNotes = (notes, { role, readers }) =>
+  notes.map((note) => ({
+    ...note,
+    owner: role === 'owner',
+    readOnly:
+      role === 'viewer' ||
+      (role === 'editor' && Boolean(readers?.some((r) => r.noteId === note.id))),
+  }))
+
 /**
  * Sync controller. status: unavailable | off | syncing | idle | error.
  * Secrets stay in the platform vault; the sync state is saved with the document.
  */
 export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
-  async function withSharedNotes(spaceId, action) {
+  const cacheOf = (saved) =>
+    sharedCache(cacheStorage, remoteOf(saved), () => secrets.current === saved)
+  /** `ask` starts a request that does not need the keys, together with the one for the space. */
+  async function withSharedNotes(spaceId, action, ask) {
     const saved = secrets.current
     if (!saved?.server || !saved.token || !saved.email) throw new SyncError('unauthorized')
     const auth = { server: saved.server, token: saved.token }
     if (!saved.privateKey) throw new SyncError('noKeys')
     const spaces = createSpacesClient(auth)
-    const space = await spaces.getSpace(spaceId)
+    const cache = cacheOf(saved)
+    const client = cache.online(createSpaceSyncClient({ ...auth, spaceId }), spaceId)
+    const remote = ask?.(client)
+    // The refusal of the space, below, is the one reported.
+    remote?.catch(() => {})
+    const space = await spaces.getSpace(spaceId).catch((cause) => {
+      if (accessLost(cause)) void cache.forgetSpace(spaceId)
+      throw cause
+    })
+    void cache.saveSpace(spaceId, space)
     const keys = await spaces.keyContext(
       spaceId,
       space.wrappedSpaceKey,
       fromBase64(saved.privateKey),
+      client,
     )
     if (secrets.current !== saved) throw new SyncError('unauthorized')
-    const result = await action({
-      client: createSpaceSyncClient({ ...auth, spaceId }),
-      ...keys,
-      space,
-    })
+    const result = await action({ client, ...keys, space, remote, cache })
     if (secrets.current !== saved) throw new SyncError('unauthorized')
     return result
   }
+  /** The same action on the copy kept in this device; null when it is not enough. */
+  async function fromCopy(spaceId, action) {
+    const saved = secrets.current
+    if (!saved?.email || !saved.privateKey) return null
+    try {
+      const cache = cacheOf(saved)
+      const space = await cache.space(spaceId)
+      if (!space) return null
+      const client = cache.offline(spaceId)
+      const keys = await createSpacesClient(saved).keyContext(
+        spaceId,
+        space.wrappedSpaceKey,
+        fromBase64(saved.privateKey),
+        client,
+      )
+      const result = await action({ client, ...keys, space })
+      return secrets.current === saved ? result : null
+    } catch {
+      return null
+    }
+  }
+  const forgetCopies = () => void cacheStorage?.clear().catch(() => {})
 
   const vault = useRef(platformVault(globalThis))
   const secrets = useRef(null)
@@ -132,15 +184,18 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
   /** Saves over the revision read and returns the new one; `trashed` takes it out of the space. */
   async function saveShared(spaceId, id, { revision, body, trashed }) {
     const adapter = imageAdapter(live.current.invoke)
-    const result = await withSharedNotes(spaceId, (context) =>
-      saveSharedNote({
-        ...context,
-        id,
-        revision,
-        body,
-        trashed,
-        readImage: (name) => adapter?.read(name),
-      }),
+    const result = await withSharedNotes(
+      spaceId,
+      (context) =>
+        saveSharedNote({
+          ...context,
+          id,
+          revision,
+          body,
+          trashed,
+          readImage: (name) => adapter?.read(name),
+        }),
+      (client) => client.getNote(id),
     )
     changeSharedItem(spaceId, { id, name: result.name, body, trashed })
     return result
@@ -369,6 +424,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       secrets.current = value
       drafts.keepAccount(server, email)
       retryUntil.current = 0
+      if (previous && remoteOf(previous) !== remoteOf(value)) forgetCopies()
       if (previous?.email) void signOut({ server: previous.server, token: previous.token })
       await run()
     },
@@ -378,42 +434,61 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       if (!saved?.server || !saved?.token || !saved?.email) return null
       return createSpacesClient({ server: saved.server, token: saved.token })
     },
+    /** The spaces of the account; `onCopy` receives the last known ones while the server answers. */
+    async listSpaces(onCopy) {
+      const saved = secrets.current
+      const cache = cacheOf(saved)
+      void cache.spaces().then((spaces) => spaces && secrets.current === saved && onCopy(spaces))
+      const spaces = await createSpacesClient(saved).listSpaces()
+      void cache.saveSpaces(spaces)
+      return spaces
+    },
     listSharedNotes(spaceId) {
       return withSharedNotes(spaceId, listSharedNotes)
     },
     /** Reads the notes of a space for the library; the previous list stays while it loads. */
     async loadSharedNotes(spaceId) {
       const saved = secrets.current
+      let answered = false
       changeSharedList(spaceId, ({ items }) => ({ items }))
+      const copying = fromCopy(spaceId, async (context) =>
+        listedNotes(await listSharedNotes(context), context.space),
+      ).then((copy) => {
+        if (copy && !answered)
+          changeSharedList(spaceId, (list) => (list.items ? list : { ...list, items: copy }))
+      })
       try {
         const items = await withSharedNotes(spaceId, async (context) => {
-          const { role, readers } = context.space
-          const readOnly = (id) =>
-            role === 'viewer' || (role === 'editor' && readers?.some((r) => r.noteId === id))
-          const notes = await listSharedNotes(context)
-          return notes.map((note) => ({
-            ...note,
-            owner: role === 'owner',
-            readOnly: Boolean(readOnly(note.id)),
-          }))
+          const { history, cache } = context
+          const onListed = (ids, hashes) => void cache.prune(spaceId, ids, hashes.add(history))
+          return listedNotes(await listSharedNotes({ ...context, onListed }), context.space)
         })
+        answered = true
         changeSharedList(spaceId, () => ({ items }))
       } catch (cause) {
+        const lost = accessLost(cause)
+        if (lost) answered = true
+        else await copying
         if (secrets.current === saved)
-          changeSharedList(spaceId, ({ items }) => ({ items, error: sharedError(cause) }))
+          changeSharedList(spaceId, ({ items }) => ({
+            items: lost ? undefined : items,
+            error: sharedError(cause),
+          }))
       }
     },
     readSharedNote(spaceId, id, cached) {
-      return withSharedNotes(spaceId, async (context) => ({
-        ...(await readSharedNote({ ...context, id, cached })),
-        spaceName: context.space.name,
-        role: context.space.role,
-        readers: context.space.readers?.filter((r) => r.noteId === id).map((r) => r.accountId),
-        members:
-          context.space.role === 'owner'
-            ? context.space.members.filter((m) => m.role !== 'owner')
-            : [],
-      }))
+      return withSharedNotes(
+        spaceId,
+        async (context) =>
+          openedNote(await readSharedNote({ ...context, id, cached }), context.space, id),
+        (client) => client.getNote(id),
+      )
+    },
+    /** The last copy of a note read or listed in this device, or null. */
+    copyOfSharedNote(spaceId, id) {
+      return fromCopy(spaceId, async (context) =>
+        openedNote(await readSharedNote({ ...context, id }), context.space, id),
+      )
     },
     saveSharedNote: saveShared,
     async publishSharedNote(spaceId, note) {
@@ -486,6 +561,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       secrets.current = value
       drafts.keepAccount(server, email)
       retryUntil.current = 0
+      if (previous && remoteOf(previous) !== remoteOf(value)) forgetCopies()
       if (previous?.email && previous.token !== token)
         void signOut({ server: previous.server, token: previous.token })
       await run()
@@ -515,6 +591,7 @@ export function useSync({ current, commit, invoke, blocked, onImagesChanged }) {
       await vault.current.delete()
       secrets.current = null
       drafts.keepAccount()
+      forgetCopies()
       setStatus({ state: 'off' })
       if (saved?.email) void signOut({ server: saved.server, token: saved.token })
     },

@@ -181,10 +181,15 @@ export function createSpacesClient({ server, token, fetch = globalThis.fetch }) 
         ),
       )
     },
-    async keyContext(spaceId, wrapped, privateKey) {
+    /** `client` reads the previous keys; by default, straight from the server. */
+    async keyContext(
+      spaceId,
+      wrapped,
+      privateKey,
+      client = createSpaceSyncClient({ server, token, spaceId, fetch }),
+    ) {
       const key = await unwrapSpaceKey(wrapped, privateKey)
       const { history } = JSON.parse(wrapped)
-      const client = createSpaceSyncClient({ server, token, spaceId, fetch })
       return { key, history, previousKeys: await previousSpaceKeys(client, key, history) }
     },
     async rotateSpaceKey(spaceId, members, previous, expectedVersion) {

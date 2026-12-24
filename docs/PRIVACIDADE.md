@@ -8,6 +8,7 @@ O Sloth Note é um bloco de notas que funciona no seu dispositivo. Ele não exig
 
 - Suas notas, pastas, imagens e preferências ficam gravadas apenas no seu dispositivo.
 - O app não envia esse conteúdo a nenhum servidor, nem do autor nem de terceiros.
+- Se você usa espaços compartilhados, o app guarda no dispositivo uma cópia cifrada das notas e imagens dos espaços, para abri-las mais rápido e sem conexão. O nome dos espaços e os e-mails dos membros ficam sem cifra nessa cópia. Sair da conta apaga a cópia.
 - O app não usa anúncios, telemetria nem ferramentas de análise de uso.
 
 ## Conexões com a internet

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog, Modal, PromptDialog } from './dialogs.jsx'
+import { SharedLoading } from './shared-loading.jsx'
 import { ContextMenu } from './context-menu.jsx'
 import { t } from '../i18n.js'
 import { displayName } from '../note-title.js'
@@ -380,7 +381,7 @@ export function SharedNoteView({ session, onCopy, children }) {
         )}
       </div>
     )
-  if (!note) return <p role="status">{t('spaces.loadingNotes')}</p>
+  if (!note) return <SharedLoading />
   return (
     <>
       <SharedStatus session={session} />

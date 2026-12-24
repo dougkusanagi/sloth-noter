@@ -43,6 +43,7 @@ flowchart TD
   mobile --> sharedReader
   sharedNotes --> sharedApi[API de espaços e chaves cifradas]
   sharedReader --> sharedApi
+  sharedReader --> sharedCache[Cópia cifrada dos espaços no IndexedDB]
   sharedApi --> syncServer
   sharedNotes --> store
   syncEngine --> store

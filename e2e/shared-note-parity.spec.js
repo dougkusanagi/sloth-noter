@@ -182,7 +182,10 @@ test('the note actions and the task filters share one row without touching', asy
 
 test('a stopped save floats over the note and keeps the text', async ({ page }) => {
   const { context, row, editor } = await open(page)
+  // The text shows before the answer; the change below must come after it.
+  const answer = page.waitForResponse(/\/notes\/s2$/)
   await row('Contatos').click()
+  await answer
   await editor.getByText('Eletricista').click()
   const { revision, body } = await readSharedNote({ ...context, id: 's2' })
   await saveSharedNote({ ...context, id: 's2', revision, body: body + ' Outra pessoa.' })

@@ -3,6 +3,7 @@ import { ChevronRight, MoreHorizontal, RefreshCw, Trash2, UsersRound } from 'luc
 import { t } from '../i18n.js'
 import { displayName, notePreview } from '../note-title.js'
 import { ContextMenu } from './context-menu.jsx'
+import { SharedLoading } from './shared-loading.jsx'
 import { NoteItemContent } from './note-item.jsx'
 
 function SpaceFolder({ space, sync, initiallyOpen, revision, actions, onOpen, selected, mobile }) {
@@ -54,7 +55,7 @@ function SpaceFolder({ space, sync, initiallyOpen, revision, actions, onOpen, se
       </summary>
       {open && (
         <>
-          {!list?.items && !list?.error && <p role="status">{t('spaces.loadingNotes')}</p>}
+          {!list?.items && !list?.error && <SharedLoading list />}
           {list?.error && (
             <div className="shared-load-error">
               <p role="alert">{list.error}</p>
@@ -147,15 +148,17 @@ export function SharedSidebar({ sync, destination, actions, onOpen, selected, mo
   const server = sync.status.server
 
   useEffect(() => {
-    const client = syncRef.current.spacesClient()
-    if (!client) return
+    if (!syncRef.current.spacesClient()) return
     let active = true
-    client.listSpaces().then(
+    const showCopy = (items) => {
+      if (active) setResult((shown) => (shown?.items ? shown : { ...shown, items }))
+    }
+    syncRef.current.listSpaces(showCopy).then(
       (items) => {
         if (active) setResult({ items })
       },
       () => {
-        if (active) setResult({ error: true })
+        if (active) setResult((shown) => ({ ...shown, error: true }))
       },
     )
     return () => {

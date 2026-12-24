@@ -23,7 +23,21 @@ async function openSharedNote(keys, id, envelope) {
   throw new SyncError('failed')
 }
 
-const PARALLEL_READS = 6
+// Few requests at a time: a large space must not take every connection of the app.
+const PARALLEL = 6
+async function mapParallel(items, action) {
+  const results = []
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next++
+      results[at] = await action(items[at])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, worker))
+  return results
+}
+
 const external = (path) => isChangelogImage(path) || /^(https?:|data:)/i.test(path)
 const asset = /^assets\/[A-Za-z0-9_%-][A-Za-z0-9._%-]*$/
 
@@ -92,7 +106,8 @@ async function openImage(client, key, images, src) {
 export const bySharedName = (a, b) =>
   !a.name - !b.name || (a.name ?? '').localeCompare(b.name ?? '')
 
-export async function listSharedNotes({ client, key, previousKeys = [] }) {
+/** `onListed` receives the ids and image hashes the space uses, for whoever keeps a copy. */
+export async function listSharedNotes({ client, key, previousKeys = [], onListed }) {
   const revisions = new Map()
   let cursor
   for (;;) {
@@ -101,34 +116,42 @@ export async function listSharedNotes({ client, key, previousKeys = [] }) {
     if (!page.hasMore) break
     cursor = page.cursor
   }
-  const waiting = [...revisions.values()].filter(({ deleted }) => !deleted).map(({ id }) => id)
-  const notes = []
-  async function read() {
-    for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
-      const remote = await client.getNote(id)
-      if (!remote || remote.deleted) continue
-      try {
-        const {
-          key: noteKey,
-          note: { name, body, images, trashed },
-        } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
-        if (trashed) continue
-        // The list shows the cover and the title image, like the personal notes.
-        for (const src of [noteCover(body)?.url, noteTitleImage(body)?.src])
-          if (src) await openImage(client, noteKey, images, src).catch(() => {})
-        notes.push({ id, name, body })
-      } catch {
-        // One note this device cannot open must not hide the others.
-        notes.push({ id, name: null })
-      }
+  const present = [...revisions.values()].filter(({ deleted }) => !deleted)
+  void client.saveListing?.(present)
+  const hashes = new Set()
+  const notes = await mapParallel(present, async ({ id, revision }) => {
+    const remote = await (client.getNoteAt?.(id, revision) ?? client.getNote(id))
+    if (!remote || remote.deleted) return null
+    try {
+      const {
+        key: noteKey,
+        note: { name, body, images, trashed },
+      } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
+      for (const sha of Object.values(images ?? {})) hashes.add(sha)
+      if (trashed) return null
+      // The list shows the cover and the title image, like the personal notes.
+      for (const src of [noteCover(body)?.url, noteTitleImage(body)?.src])
+        if (src) await openImage(client, noteKey, images, src).catch(() => {})
+      return { id, name, body }
+    } catch {
+      // One note this device cannot open must not hide the others.
+      return { id, name: null }
     }
-  }
-  await Promise.all(Array.from({ length: PARALLEL_READS }, read))
-  return notes.sort(bySharedName)
+  })
+  onListed?.(new Set(present.map(({ id }) => id)), hashes)
+  return notes.filter(Boolean).sort(bySharedName)
 }
 
-export async function readSharedNote({ client, key, previousKeys = [], id, cached }) {
-  const remote = await client.getNote(id)
+/** `remote` is the answer for the note, when it was already asked for. */
+export async function readSharedNote({
+  client,
+  key,
+  previousKeys = [],
+  id,
+  cached,
+  remote: asked,
+}) {
+  const remote = await (asked ?? client.getNote(id))
   if (!remote || remote.deleted) throw new SyncError('not_found')
   if (cached && cached.revision === remote.revision) return cached
   const {
@@ -136,7 +159,7 @@ export async function readSharedNote({ client, key, previousKeys = [], id, cache
     note: { name, body, images, trashed },
   } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
   if (trashed) throw new SyncError('not_found')
-  for (const { src } of imageReferences(body)) await openImage(client, noteKey, images, src)
+  await mapParallel(imageReferences(body), ({ src }) => openImage(client, noteKey, images, src))
   return { name, body, revision: remote.revision }
 }
 
@@ -154,13 +177,14 @@ export async function saveSharedNote({
   body,
   trashed = false,
   readImage = () => null,
+  remote: asked,
 }) {
   if (
     space.role !== 'owner' &&
     (space.role !== 'editor' || space.readers?.some((r) => r.noteId === id))
   )
     throw new SyncError('forbidden')
-  const remote = await client.getNote(id)
+  const remote = await (asked ?? client.getNote(id))
   if (!remote || remote.deleted) throw new SyncError('conflict')
   const { note, key: oldKey } = await openSharedNote([key, ...previousKeys], id, remote.envelope)
   if (remote.revision !== revision) {
