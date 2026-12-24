@@ -7906,8 +7906,11 @@ button.property-type-icon:hover {
   display: inline-flex;
   padding: 4px;
 }
-:is(.guide-folder, .space-folder) > :not(summary)::before,
-:is(.guide-folder, .space-folder) > :not(summary)::after {
+/* In a space only the notes are branches: warnings, the outline and mobile cards are not. */
+.guide-folder > :not(summary)::before,
+.guide-folder > :not(summary)::after,
+.space-folder > :not(summary, .note-list-row)::before,
+.space-folder > :not(summary, .note-list-row)::after {
   content: none;
 }
 /* The save of this note is still on this device. */

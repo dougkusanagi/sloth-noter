@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.116.2] — 2026-12-24
+
+As notas dos espaços compartilhados aparecem ligadas à pasta por linhas. Veja os [detalhes da versão](changelog/0.116.2.md).
+
 ## [0.116.1] — 2026-12-24
 
 O app abre direto nas suas notas depois de uma interrupção isolada. Veja os [detalhes da versão](changelog/0.116.1.md).

@@ -207,3 +207,22 @@ test('a stopped save floats over the note and keeps the text', async ({ page }) 
   await expect(editor).toContainText('Outra pessoa.')
   await expect(editor).not.toContainText('X')
 })
+
+test('the notes of a space hang from it like the ones of a folder', async ({ page }) => {
+  const { sidebar, row } = await open(page)
+  await expect(row('Contatos')).toBeVisible()
+  const rows = sidebar.locator('.note-list-row')
+  await expect(rows).toHaveCount(2)
+  const line = (item, side) =>
+    item.evaluate((element, name) => {
+      const { content, borderLeftWidth, borderTopWidth, borderBottomWidth, display } =
+        getComputedStyle(element, name)
+      const drawn = content !== 'none' && display !== 'none'
+      return drawn && [borderLeftWidth, borderTopWidth, borderBottomWidth].join(' ')
+    }, side)
+  // The trunk and a branch on the first note; a corner on the last one.
+  expect(await line(rows.first(), '::before')).toBe('1px 0px 0px')
+  expect(await line(rows.first(), '::after')).toBe('0px 1px 0px')
+  expect(await line(rows.last(), '::before')).toBe('1px 0px 1px')
+  expect(await line(rows.last(), '::after')).toBe(false)
+})
