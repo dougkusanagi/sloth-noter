@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.119.1] — 2026-12-24
+
+Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.119.1.md).
+
 ## [0.119.0] — 2026-12-24
 
 Veja as tarefas de hoje, atrasadas e dos próximos dias de todas as notas num só lugar. Veja os [detalhes da versão](changelog/0.119.0.md).

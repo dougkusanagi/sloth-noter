@@ -10,6 +10,8 @@ test('first launch offers a local film and remembers the choice of simple mode',
   await expect(video).toBeVisible()
   await expect(page.locator('.notes-sidebar')).toHaveCount(0)
   await expect(page.locator('.external-bar')).toHaveCount(0)
+  // The film loads again once it is in memory, which would interrupt it.
+  await expect(video).toHaveAttribute('src', /^blob:/)
   await video.evaluate(async (el) => {
     el.muted = true
     await el.play()
