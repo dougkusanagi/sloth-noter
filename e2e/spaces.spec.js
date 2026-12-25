@@ -61,6 +61,8 @@ async function createSpacesServer() {
 test('two accounts create a shared space, invite, accept on mobile, change role, remove and delete', async ({
   browser,
 }) => {
+  // The whole journey of two people: 11 s alone and over 20 s beside the other tests.
+  test.setTimeout(60_000)
   const api = await createSpacesServer()
 
   // 1. Desktop (Ana) signs up

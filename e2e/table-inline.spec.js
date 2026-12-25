@@ -282,7 +282,9 @@ test('the header row stays in view while a long table scrolls', async ({ page })
     const live = page.locator('.cm-md-table-headrow').first()
     await expect(live).toHaveCSS('transform', 'none')
     if (y === 350 || y === 500)
-      await expect.poll(async () => Math.abs((await live.boundingBox()).y - top)).toBeLessThan(2)
+      await expect
+        .poll(async () => Math.abs(((await live.boundingBox())?.y ?? Infinity) - top))
+        .toBeLessThan(2)
   }
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(page.locator('.cm-md-table-headrow').first()).toHaveCSS('top', '0px')

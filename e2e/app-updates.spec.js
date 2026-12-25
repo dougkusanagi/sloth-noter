@@ -402,10 +402,18 @@ test('clicking update triggers a non-blocking prismatic wave and cleans up after
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await native(page, { holdDownload: true })
+  // The wave lasts about a second: a busy computer can miss it, the page itself cannot.
+  await page.addInitScript(() => {
+    window.waves = []
+    new MutationObserver(() => {
+      const { updateWave } = document.documentElement.dataset
+      const canvas = document.querySelector('.update-wave-canvas')
+      if (updateWave) window.waves.push([updateWave, getComputedStyle(canvas).pointerEvents])
+    }).observe(document, { subtree: true, attributeFilter: ['data-update-wave'] })
+  })
   await page.goto('/')
   await download(page).click()
-  await expect(page.locator('html')).toHaveAttribute('data-update-wave', 'download-inward')
-  await expect(page.locator('.update-wave-canvas')).toHaveCSS('pointer-events', 'none')
+  await expect.poll(() => page.evaluate(() => window.waves[0])).toEqual(['download-inward', 'none'])
   // User can keep interacting while the wave runs.
   await page.getByRole('radio', { name: 'Código', exact: true }).check({ force: true })
   await page.locator('textarea').fill('# Onda ativa\n\nEditando normalmente.')

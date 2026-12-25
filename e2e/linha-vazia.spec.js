@@ -277,9 +277,11 @@ for (const width of [390, 768, 1280]) {
     const written = await page.locator('.cm-md-paragraph', { hasText: 'Texto novo' }).boundingBox()
     expect(written.y).toBeCloseTo(empty.y, 0)
     expect((await after.boundingBox()).y).toBeCloseTo(lower.y, 0)
-    await page.keyboard.press('Control+z')
-    await page.keyboard.press('Control+z')
-    await expect(gap).toHaveCount(1)
+    // Typing slowly makes more than one undo step.
+    await expect(async () => {
+      if ((await gap.count()) !== 1) await page.keyboard.press('Control+z')
+      expect(await gap.count()).toBe(1)
+    }).toPass({ timeout: 5000 })
     await page
       .getByRole('radio', { name: 'Código', exact: true })
       .evaluate((radio) => radio.click())
