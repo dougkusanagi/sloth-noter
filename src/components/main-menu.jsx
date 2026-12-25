@@ -1,6 +1,5 @@
 import { t } from '../i18n.js'
 import { buildCommands } from '../commands.js'
-import { ShortcutButton } from './shortcut-button.jsx'
 import { Shortcut } from './shortcut.jsx'
 export { Shortcut, shortcutText } from './shortcut.jsx'
 
@@ -56,10 +55,9 @@ export function MainMenu({
               {t(group)}
             </div>
             {entries.map(([id, label, Icon, keys, disabled]) => (
-              <ShortcutButton
+              <button
                 key={id}
-                label={t(label)}
-                keys={keys}
+                aria-label={t(label)}
                 ref={id === 'newNote' ? firstRef : null}
                 role="menuitem"
                 disabled={disabled}
@@ -69,7 +67,7 @@ export function MainMenu({
                 <Icon size={15} aria-hidden="true" />
                 <span className="menu-item-label">{t(label)}</span>
                 {keys && <Shortcut keys={keys} />}
-              </ShortcutButton>
+              </button>
             ))}
           </div>
         ))}

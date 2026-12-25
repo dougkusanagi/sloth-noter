@@ -59,3 +59,12 @@ test('the library preview skips the column markers', () => {
     'Esquerda',
   )
 })
+
+test('a new note without a title is named in the active language', () => {
+  setLanguage('pt-BR')
+  assert.equal(displayName('new note.md'), 'Nova nota')
+  assert.equal(displayName('new note (2).md'), 'Nova nota (2)')
+  assert.equal(displayName('new note de teste.md'), 'new note de teste')
+  setLanguage('en')
+  assert.equal(displayName('new note.md'), 'New note')
+})

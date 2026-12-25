@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.118.3] — 2026-12-24
+
+Telas do celular mais fáceis de tocar e arrastar, datas embaixo da tarefa e mensagens mais claras. Veja os [detalhes da versão](changelog/0.118.3.md).
+
 ## [0.118.2] — 2026-12-24
 
 Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.118.2.md).

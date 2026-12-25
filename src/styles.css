@@ -566,10 +566,10 @@ textarea:focus-visible {
 }
 /* Two levels: title, then the body example. */
 .visual-editor .cm-empty-title::after {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 .visual-editor .cm-empty-body::after {
-  opacity: 0.55;
+  opacity: 0.85;
   font-style: italic;
 }
 .visual-editor :is(.cm-empty-body, .cm-empty-description):not(:has(+ .cm-block-gap)) {
@@ -1467,6 +1467,7 @@ textarea:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 4;
+  border: 0;
   background: transparent;
   padding: 0;
 }
@@ -3924,7 +3925,7 @@ body.cm-section-dragging * {
   font-variant-numeric: tabular-nums;
 }
 .cm-task-summary-chip[data-empty] {
-  opacity: 0.6;
+  border-style: dashed;
 }
 
 .cm-md-task[data-move-hint]::after {

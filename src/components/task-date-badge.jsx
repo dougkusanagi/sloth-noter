@@ -17,7 +17,6 @@ export function TaskDateBadge({ text, closed, onEdit }) {
       'data-kind': stamp.kind,
       'data-state': state,
       title: label,
-      'aria-label': label,
     }
     const { key, ...rest } = props
     const content = (
@@ -34,7 +33,8 @@ export function TaskDateBadge({ text, closed, onEdit }) {
     )
     if (!onEdit || !DATE_KINDS.includes(stamp.kind))
       return (
-        <time key={key} {...rest} dateTime={stamp.value}>
+        // The role lets the label be read in place of the short text.
+        <time key={key} {...rest} role="img" aria-label={label} dateTime={stamp.value}>
           {content}
         </time>
       )
@@ -42,6 +42,7 @@ export function TaskDateBadge({ text, closed, onEdit }) {
       <button
         key={key}
         {...rest}
+        aria-label={label}
         type="button"
         aria-haspopup="dialog"
         onKeyDown={(event) => event.stopPropagation()}

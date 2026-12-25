@@ -81,7 +81,7 @@ test('corrupt storage can be downloaded before an explicit replacement', async (
   const { readFile } = await import('node:fs/promises')
   expect(await readFile(await download.path(), 'utf8')).toBe('{broken')
 
-  await page.getByRole('button', { name: 'Substituir pelos dados atuais', exact: true }).tap()
+  await page.getByRole('button', { name: 'Começar uma biblioteca nova', exact: true }).tap()
   await expect(alert).toContainText('substitui os dados que não puderam ser lidos')
   await page.getByRole('button', { name: 'Substituir', exact: true }).tap()
   await expect(page.getByRole('alert')).toHaveCount(0)

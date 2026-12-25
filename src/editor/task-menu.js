@@ -11,6 +11,7 @@ import { taskIcon } from './task-icons.js'
 import { allowReminders } from '../reminder-notifications.js'
 import { DATE_KINDS, quickDates, renderDatePicker } from './task-date-picker.js'
 import { t } from '../i18n.js'
+import { dragToClose } from '../mobile/sheet-drag.js'
 
 let closeOpenMenu = null
 let stepBack = null
@@ -303,6 +304,15 @@ export function openTaskMenu({
   if (scrim) {
     scrim.className = 'mobile-scrim task-menu-scrim'
     scrim.append(menu)
+    // The top of the sheet, where the bar is, also between the title and the buttons.
+    dragToClose(menu, {
+      scrim,
+      canStart: (event) =>
+        menu.scrollTop <= 0 &&
+        event.clientY - menu.getBoundingClientRect().top < 64 &&
+        !event.target.closest('button, input'),
+      onClose: () => close(),
+    })
     scrim.addEventListener('click', (event) => event.target === scrim && close())
   }
   const host = document.querySelector('dialog.board-modal[open]') ?? shell ?? document.body

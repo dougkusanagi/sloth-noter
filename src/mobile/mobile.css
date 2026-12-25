@@ -385,6 +385,33 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 [data-platform='mobile'] .mobile-empty button.danger {
   color: var(--danger);
 }
+[data-platform='mobile'] .mobile-blocked-title {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+[data-platform='mobile'] .mobile-empty .mobile-primary {
+  border-color: transparent;
+  background: var(--accent-fill);
+  color: var(--paper);
+}
+[data-platform='mobile'] .mobile-empty .mobile-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+[data-platform='mobile'] .mobile-technical {
+  max-width: 36ch;
+  font-size: 0.8125rem;
+}
+[data-platform='mobile'] .mobile-technical summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+[data-platform='mobile'] .mobile-technical code {
+  overflow-wrap: anywhere;
+}
 [data-platform='mobile'] .mobile-images {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -445,9 +472,73 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   margin-top: max(calc(var(--gap) * var(--line)), 0.45em);
 }
 [data-platform='mobile'] .task-checkbox {
+  position: relative;
   width: 20px;
   height: 20px;
   margin: 0 10px 0 -30px;
+}
+/* The circle stays small; the finger gets the usual 44px, less where lines are closer. */
+[data-platform='mobile'] .task-checkbox::before {
+  content: '';
+  position: absolute;
+  inset: -12px -10px -12px -14px;
+}
+[data-platform='mobile'] .task-row {
+  min-height: 44px;
+}
+[data-platform='mobile'] .task-row .task-content {
+  padding-block: 11px;
+}
+[data-platform='mobile'] .task-row .task-checkbox {
+  margin-top: 11px;
+}
+[data-platform='mobile'] .task-row .task-open-note {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+[data-platform='mobile'] .code-block-tools {
+  height: 48px;
+  margin-bottom: -48px;
+}
+[data-platform='mobile'] .code-block-tools .copy-code {
+  top: 2px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+}
+[data-platform='mobile'] .code-block-tools .code-wrap-toggle {
+  margin-right: 4px;
+}
+[data-platform='mobile'] .code-block-tools button {
+  justify-content: center;
+}
+/* With the board open its button is the one in use. */
+[data-platform='mobile'] .mobile-edit:has(+ .mobile-icon[aria-pressed='true']) {
+  background: transparent;
+}
+/* The buttons have a line of their own, above the code. */
+[data-platform='mobile'] .markdown .code-block pre {
+  padding: 50px 0.85em 1em;
+}
+/* The arrow sits at the end of the heading: there is no margin for it before the text. */
+[data-platform='mobile'] .visual-editor :is(.cm-md-h2, .cm-md-h3, .cm-md-h4, .cm-md-h5, .cm-md-h6) {
+  padding-right: 44px;
+}
+[data-platform='mobile'] .visual-editor .cm-fold-toggle {
+  right: 0;
+  width: 44px;
+  height: 44px;
+}
+[data-platform='mobile'] .visual-editor .cm-fold-toggle::after {
+  inset: 0;
+}
+[data-platform='mobile'] .visual-editor .cm-fold-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+[data-platform='mobile'] :is(.guide-entry, .guide-folder) {
+  min-height: 44px;
 }
 [data-platform='mobile'] .visual-editor .cm-md-task {
   padding-top: 0.2em;
@@ -547,8 +638,12 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 [data-platform='mobile'] .insert-button {
   display: none;
 }
-[data-platform='mobile'] button {
+[data-platform='mobile'] {
   -webkit-tap-highlight-color: transparent;
+}
+/* No wait for a double tap. Weightless, so a surface with its own gestures keeps its rule. */
+:where([data-platform='mobile']) :where(button, a, label, input, summary, [role='button']) {
+  touch-action: manipulation;
 }
 [data-platform='mobile'] .mobile-sheet-heading {
   align-items: flex-start;
@@ -1403,7 +1498,9 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
 }
 
 [data-platform='mobile'] .markdown .fold-toggle {
-  position: static;
+  /* Relative, not static: its tap area is placed against it, not over the whole heading. */
+  position: relative;
+  inset: auto;
   translate: none;
   float: left;
   width: 48px;
@@ -1411,6 +1508,9 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   margin: -10px 4px -10px -8px;
   padding: 0;
   opacity: 1;
+}
+[data-platform='mobile'] .markdown .fold-toggle::after {
+  inset: 0;
 }
 [data-platform='mobile'] .markdown .fold-toggle svg {
   width: 20px;
@@ -1448,7 +1548,7 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   gap: 4px;
 }
 [data-platform='mobile'] .mobile-table-btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--edge);
   border-radius: 8px;
@@ -1703,11 +1803,6 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-bottom {
   translate: -50% 0;
   border-radius: 2px;
   background: var(--line);
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-platform='mobile'] .mobile-sheet {
-    transition: transform 0.15s;
-  }
 }
 
 [data-platform='mobile'] .mobile-trash {
@@ -2266,7 +2361,7 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 [data-platform='mobile'] .board-filter-search {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 12px;
   background: var(--paper);
 }
@@ -2276,9 +2371,9 @@ html[data-keyboard='opening'] [data-platform='mobile'] .mobile-fab {
 }
 [data-platform='mobile'] .board-filter-toggle,
 [data-platform='mobile'] .board-actions .board-undo {
-  min-width: 42px;
-  width: 42px;
-  min-height: 42px;
+  min-width: 44px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
   justify-content: center;
   border-radius: 12px;

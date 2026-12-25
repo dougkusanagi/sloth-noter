@@ -28,6 +28,7 @@ import { classifyPinch, stepReadingZoom } from './reading-zoom.js'
 import { HeadingRuler } from './heading-ruler.jsx'
 import {
   ArrowDown,
+  ArrowDownAZ,
   ArrowLeft,
   ArrowUp,
   ArrowUpDown,
@@ -36,6 +37,7 @@ import {
   CheckCheck,
   ChevronsDownUp,
   ChevronsUpDown,
+  ClockArrowDown,
   Code2,
   Columns3,
   Copy,
@@ -179,6 +181,7 @@ import {
 } from './note-actions.js'
 import { BlockReorder } from './block-reorder.jsx'
 import { SwipeNoteRow } from './swipe-note-row.jsx'
+import { dragToClose } from './sheet-drag.js'
 import { shareAndroidText } from './share.js'
 import { backEnabled, createMobileBack } from './back.js'
 import { EditingSheet } from './editing-sheet.jsx'
@@ -340,14 +343,22 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     active && Object.hasOwn(prefs.wrapLinesByNote ?? {}, active.id)
       ? prefs.wrapLinesByNote[active.id]
       : prefs.wrapLines !== false
-  const sheetDrag = useRef(null)
   // Dragging the sheet heading down closes it; the close button and Back keep working.
-  function endSheetDrag(allowClose) {
-    const drag = sheetDrag.current
-    sheetDrag.current = null
-    if (dialog.current) dialog.current.style.transform = ''
-    if (allowClose && drag && drag.dy > 80) back()
-  }
+  const closeSheet = useRef(null)
+  const layerName = layer?.name
+  useEffect(() => {
+    const sheet = dialog.current
+    if (!layerName || !sheet) return
+    return dragToClose(sheet, {
+      scrim: sheet.closest('.mobile-scrim'),
+      canStart: (event) =>
+        event.target.closest('[data-sheet-drag]') &&
+        !event.target.closest('button, input') &&
+        document.documentElement.dataset.keyboard !== 'open' &&
+        sheet.scrollTop <= 0,
+      onClose: () => closeSheet.current(),
+    })
+  }, [layerName])
   const [findOpen, setFindOpen] = useState(false)
   const [findInitialQuery, setFindInitialQuery] = useState('')
   const pendingHeadingLine = useRef(null)
@@ -436,6 +447,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     document.activeElement?.blur?.()
     dispatch({ type: 'back' })
   }
+  closeSheet.current = back
   const savingRef = useRef(saving)
   savingRef.current = saving
   useEffect(() => {
@@ -1418,9 +1430,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           <h1>Sloth Note</h1>
         </header>
         <div className="mobile-empty" role="alert">
-          <p>{t('mobile.readFailed')}</p>
-          <p>{error}</p>
-          <button onClick={onReload}>{t('mobile.retry')}</button>
+          <p className="mobile-blocked-title">{t('mobile.readFailed')}</p>
+          <p>{t('mobile.readFailedHelp')}</p>
+          <button className="mobile-primary" onClick={onReload}>
+            {t('mobile.retry')}
+          </button>
           {damaged !== null && (
             <button onClick={downloadDamaged}>{t('mobile.downloadDamaged')}</button>
           )}
@@ -1435,9 +1449,19 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
               </button>
             </>
           ) : (
-            <button disabled={replaceBusy} onClick={() => setReplaceConfirm(true)}>
+            <button
+              className="mobile-quiet"
+              disabled={replaceBusy}
+              onClick={() => setReplaceConfirm(true)}
+            >
               {t('mobile.replaceStorage')}
             </button>
+          )}
+          {error && (
+            <details className="mobile-technical">
+              <summary>{t('mobile.technicalDetail')}</summary>
+              <code>{error}</code>
+            </details>
           )}
         </div>
         <Toaster
@@ -1589,13 +1613,20 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     noteSort === 'alphabetical' ? 'library.sortAlphabetical' : 'library.sortRecent',
                   )}
                   aria-pressed={noteSort === 'alphabetical'}
-                  onClick={() =>
-                    updatePrefs({
-                      noteSort: noteSort === 'alphabetical' ? 'recent' : 'alphabetical',
-                    })
-                  }
+                  onClick={() => {
+                    const next = noteSort === 'alphabetical' ? 'recent' : 'alphabetical'
+                    updatePrefs({ noteSort: next })
+                    toast(
+                      t(next === 'recent' ? 'library.sortRecent' : 'library.sortAlphabetical'),
+                      { id: 'note-sort', duration: 1600 },
+                    )
+                  }}
                 >
-                  <ArrowUpDown size={20} />
+                  {noteSort === 'alphabetical' ? (
+                    <ArrowDownAZ size={20} />
+                  ) : (
+                    <ClockArrowDown size={20} />
+                  )}
                 </button>
                 <button
                   className="mobile-icon"
@@ -2443,9 +2474,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   icon: Cloud,
                   title: t('settings.sync'),
                   subtitle:
-                    sync.status.state === 'off'
-                      ? t('sync.off')
-                      : sync.status.account?.email || t('sync.ready'),
+                    sync.status.account?.email ||
+                    t(
+                      { off: 'sync.off', checking: 'sync.checking', unavailable: 'sync.unavailableShort' }[
+                        sync.status.state
+                      ] ?? 'sync.ready',
+                    ),
                 },
                 {
                   id: 'history',
@@ -2831,13 +2865,13 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
         </div>
       )}
       {active && (
-        <footer
+        <div
           className="mobile-save"
           role="status"
           data-idle={!error && !blocked && !saving ? '' : undefined}
         >
           {error || blocked ? t('mobile.notSaved') : saving ? t('save.saving') : t('mobile.saved')}
-        </footer>
+        </div>
       )}
       {root && route.name === 'notes' && !selecting && !editing && (
         <button
@@ -2982,32 +3016,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                                   : t('mobile.more')
             }
           >
-            <div
-              className="mobile-sheet-heading"
-              data-sheet-drag
-              onPointerDown={(event) => {
-                if (event.target.closest('button, input')) return
-                if (
-                  document.documentElement.dataset.keyboard === 'open' ||
-                  (dialog.current && dialog.current.scrollTop > 0)
-                )
-                  return
-                sheetDrag.current = { y: event.clientY, dy: 0 }
-                try {
-                  event.currentTarget.setPointerCapture(event.pointerId)
-                } catch {
-                  /* synthetic or already-ended pointer */
-                }
-              }}
-              onPointerMove={(event) => {
-                const drag = sheetDrag.current
-                if (!drag) return
-                drag.dy = Math.max(0, event.clientY - drag.y)
-                if (dialog.current) dialog.current.style.transform = `translateY(${drag.dy}px)`
-              }}
-              onPointerUp={() => endSheetDrag(true)}
-              onPointerCancel={() => endSheetDrag(false)}
-            >
+            <div className="mobile-sheet-heading" data-sheet-drag>
               <h2 className="mobile-sheet-title">
                 {layer.name === 'insert' ? (
                   t('mobile.insert')

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
+import { touchHover } from './touch-hover.js'
 
 export default defineConfig({
+  css: { postcss: { plugins: [touchHover()] } },
   server: {
     watch: {
       ignored: ['**/src-tauri/**', '**/server/.wrangler/**'],

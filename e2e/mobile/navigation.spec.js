@@ -952,6 +952,8 @@ test('dragging the sheet heading down closes it; a short drag does not', async (
   const drag = async (distance) => {
     await heading.dispatchEvent('pointerdown', { pointerId: 7, clientX: x, clientY: y })
     await heading.dispatchEvent('pointermove', { pointerId: 7, clientX: x, clientY: y + distance })
+    // The finger stops before lifting: a quick flick closes the sheet from any distance.
+    await page.waitForTimeout(120)
     await heading.dispatchEvent('pointerup', { pointerId: 7, clientX: x, clientY: y + distance })
   }
   await drag(30)

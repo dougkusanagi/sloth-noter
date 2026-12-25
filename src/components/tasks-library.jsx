@@ -75,18 +75,20 @@ function TaskRow({ note, task, onToggle, onJump, onDate }) {
         aria-label={plain(task.text) || t('task.open')}
         onChange={() => onToggle(note.id, task.mark)}
       />
-      <span className="task-text">{plain(stripTaskDates(task.text)) || '—'}</span>
-      <TaskDateBadge
-        text={task.text}
-        closed={task.done || task.status === 'canceled'}
-        onEdit={
-          openDates &&
-          ((kind, element) => {
-            const box = element.getBoundingClientRect()
-            openDates(box.left, box.bottom + 4, element.closest('.task-row'), kind)
-          })
-        }
-      />
+      <div className="task-content">
+        <span className="task-text">{plain(stripTaskDates(task.text)) || '—'}</span>
+        <TaskDateBadge
+          text={task.text}
+          closed={task.done || task.status === 'canceled'}
+          onEdit={
+            openDates &&
+            ((kind, element) => {
+              const box = element.getBoundingClientRect()
+              openDates(box.left, box.bottom + 4, element.closest('.task-row'), kind)
+            })
+          }
+        />
+      </div>
       <button
         type="button"
         className="task-open-note"

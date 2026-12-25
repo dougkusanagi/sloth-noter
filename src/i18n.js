@@ -61,7 +61,10 @@ const messages = {
     'mobile.codeTab': 'Recuar código',
     'mobile.language': 'Editar linguagem do código',
     'mobile.copyBlock': 'Copiar bloco',
-    'mobile.readFailed': 'Não foi possível ler suas notas. Tente de novo antes de editar.',
+    'mobile.readFailed': 'Não foi possível ler suas notas.',
+    'mobile.readFailedHelp':
+      'Os dados guardados neste aparelho estão incompletos ou danificados. Nada foi apagado. Tente de novo e, se não resolver, baixe uma cópia dos dados originais.',
+    'mobile.technicalDetail': 'Detalhe técnico',
     'mobile.saveFailed': 'Não foi possível salvar. Seu texto continua aberto. Tente de novo.',
     'mobile.notSaved': 'Não salvo',
     'mobile.saved': 'Salvo',
@@ -71,7 +74,7 @@ const messages = {
     'mobile.downloadDamaged': 'Baixar dados originais',
     'mobile.downloadDamagedFailed': 'Não foi possível baixar os dados originais.',
     'mobile.damagedSaved': 'Dados originais baixados.',
-    'mobile.replaceStorage': 'Substituir pelos dados atuais',
+    'mobile.replaceStorage': 'Começar uma biblioteca nova',
     'mobile.replaceStorageConfirm':
       'Isto substitui os dados que não puderam ser lidos. Baixe os originais antes de continuar.',
     'mobile.replaceStorageConfirmAction': 'Substituir',
@@ -440,6 +443,8 @@ const messages = {
     'sync.back': 'Voltar',
     'sync.syncing': 'Sincronizando…',
     'sync.ready': 'Pronto para sincronizar.',
+    'sync.checking': 'Verificando…',
+    'sync.unavailableShort': 'Indisponível neste aparelho',
     'sync.doneAt': 'Sincronizado às {time}.',
     'sync.conflicts.one':
       '1 nota tem trechos em conflito; procure por "Conflito de sincronização" no texto.',
@@ -810,6 +815,7 @@ const messages = {
     'window.closeWithoutSaving': 'Fechar sem salvar',
     'window.closeConfirm':
       'Fechar sem salvar? Alterações ainda não gravadas serão perdidas. Baixe um backup antes de continuar se quiser guardá-las.',
+    'document.backlinks.one': '{count} link inverso',
     'document.backlinks': '{count} links inversos',
     'document.noBacklinks': 'Nenhum link para esta nota',
     'document.selection': 'Seleção',
@@ -818,7 +824,7 @@ const messages = {
     'document.words.one': '{count} palavra',
     'document.characters.one': '{count} caractere',
     'document.charactersNoSpaces': '{count} caracteres sem espaços',
-    'document.total': 'Nota: {words} palavras, {characters} caracteres',
+    'document.total': 'Nota: {words}, {characters}',
     'document.words': '{count} palavras',
     'document.characters': '{count} caracteres',
     'settings.fontSize': 'Tamanho do texto',
@@ -1366,6 +1372,9 @@ const messages = {
     'board.subtasks': 'Subtarefas: {done} de {total}',
     'mode.sourceEditor': 'Editor Markdown em texto puro',
 
+    'error.damaged':
+      'Não foi possível ler as notas guardadas. Nada foi apagado: baixe os dados armazenados antes de começar uma biblioteca nova. Detalhe técnico: {error}.',
+    'error.thisBrowser': 'este navegador',
     'error.storage':
       'Falha ao gravar: {error}. O texto continua na memória; baixe um backup antes de fechar. As gravações vão para {label}.',
     'error.externalSaved':
@@ -1381,7 +1390,7 @@ const messages = {
       'Download do backup iniciado. Confira a pasta Downloads ou o destino configurado para downloads.',
     'backup.failed': 'Não foi possível criar o backup: {error}',
     'error.retryStorage': 'Tentar gravar novamente',
-    'error.replaceStorage': 'Substituir o armazenamento pelas notas atuais',
+    'error.replaceStorage': 'Começar uma biblioteca nova',
     'error.import': 'Falha na importação: {error}',
     'error.folder': 'Pasta de notas: {error}',
     'error.readFile': 'Não foi possível ler o arquivo',
@@ -1914,7 +1923,10 @@ const messages = {
     'mobile.codeTab': 'Indent code',
     'mobile.language': 'Edit code language',
     'mobile.copyBlock': 'Copy block',
-    'mobile.readFailed': 'Could not read your notes. Try again before editing.',
+    'mobile.readFailed': 'Could not read your notes.',
+    'mobile.readFailedHelp':
+      'The data stored on this device is incomplete or damaged. Nothing was deleted. Try again and, if that does not help, download a copy of the original data.',
+    'mobile.technicalDetail': 'Technical detail',
     'mobile.saveFailed': 'Could not save. Your text is still open. Try again.',
     'mobile.notSaved': 'Not saved',
     'mobile.saved': 'Saved',
@@ -1923,7 +1935,7 @@ const messages = {
     'mobile.downloadDamaged': 'Download original data',
     'mobile.downloadDamagedFailed': 'Could not download the original data.',
     'mobile.damagedSaved': 'Original data downloaded.',
-    'mobile.replaceStorage': 'Replace with current data',
+    'mobile.replaceStorage': 'Start a new library',
     'mobile.replaceStorageConfirm':
       'This replaces the data that could not be read. Download the original first if you need it.',
     'mobile.replaceStorageConfirmAction': 'Replace',
@@ -2282,6 +2294,8 @@ const messages = {
     'sync.back': 'Back',
     'sync.syncing': 'Syncing…',
     'sync.ready': 'Ready to sync.',
+    'sync.checking': 'Checking…',
+    'sync.unavailableShort': 'Not available on this device',
     'sync.doneAt': 'Synced at {time}.',
     'sync.conflicts.one': '1 note has conflicting parts; search the text for "Sync conflict".',
     'sync.conflicts.other':
@@ -2644,6 +2658,7 @@ const messages = {
     'window.closeWithoutSaving': 'Close without saving',
     'window.closeConfirm':
       'Close without saving? Changes that have not been saved will be lost. Download a backup before continuing if you want to keep them.',
+    'document.backlinks.one': '{count} backlink',
     'document.backlinks': '{count} backlinks',
     'document.noBacklinks': 'No links to this note',
     'document.selection': 'Selection',
@@ -2652,7 +2667,7 @@ const messages = {
     'document.words.one': '{count} word',
     'document.characters.one': '{count} character',
     'document.charactersNoSpaces': '{count} characters without whitespace',
-    'document.total': 'Note: {words} words, {characters} characters',
+    'document.total': 'Note: {words}, {characters}',
     'document.words': '{count} words',
     'document.characters': '{count} characters',
     'settings.fontSize': 'Text size',
@@ -3195,6 +3210,9 @@ const messages = {
     'board.subtasks': 'Subtasks: {done} of {total}',
     'mode.sourceEditor': 'Plain text Markdown editor',
 
+    'error.damaged':
+      'Could not read the stored notes. Nothing was deleted: download the stored data before starting a new library. Technical detail: {error}.',
+    'error.thisBrowser': 'this browser',
     'error.storage':
       'Storage failed: {error}. Text stays in memory; download a backup before closing. Writes go to {label}.',
     'error.externalSaved':
@@ -3210,7 +3228,7 @@ const messages = {
       'Backup download started. Check your Downloads folder or your configured download destination.',
     'backup.failed': 'Could not create the backup: {error}',
     'error.retryStorage': 'Try saving again',
-    'error.replaceStorage': 'Replace storage with current notes',
+    'error.replaceStorage': 'Start a new library',
     'error.import': 'Import failed: {error}',
     'error.folder': 'Notes folder: {error}',
     'error.readFile': 'Could not read file',
@@ -3703,7 +3721,7 @@ export function currentLanguage() {
  */
 export function t(key, vars = {}, lang = language) {
   const table = messages[lang] ?? messages[DEFAULT_LANGUAGE]
-  const plural = 'count' in vars ? `${key}.${vars.count === 1 ? 'one' : 'other'}` : null
+  const plural = 'count' in vars ? `${key}.${String(vars.count) === '1' ? 'one' : 'other'}` : null
   const template =
     (plural && (table[plural] ?? messages.en[plural])) ?? table[key] ?? messages.en[key] ?? key
   return template.replace(/\{(\w+)\}/g, (match, name) =>

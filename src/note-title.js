@@ -37,6 +37,9 @@ export function displayName(name, keepExtension = false) {
   )
   text = stripLeading(text)
   text = text.replace(/(?:\]\]|`+)\s*$/, '').trim()
+  // The file keeps this name until the note has a title.
+  const fresh = /^new note( \(\d+\))?$/.exec(text)
+  if (fresh) return `${t('menu.newNote')}${fresh[1] ?? ''}`
   if (!/[\p{L}\p{N}]/u.test(text)) return t('sidebar.untitled')
   return keepExtension ? text + extension : text
 }

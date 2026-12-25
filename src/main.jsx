@@ -2286,7 +2286,13 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
     const detail = error.replace(/[.!?]+\s*$/, '')
     const message = persistence.saveIssue?.localSaved
       ? t('error.externalSaved', { error: detail })
-      : t('error.storage', { error: detail, label: persistence.label })
+      : blocked && damaged.current !== null
+        ? t('error.damaged', { error: detail })
+        : t('error.storage', {
+            error: detail,
+            label:
+              persistence.label === 'this browser' ? t('error.thisBrowser') : persistence.label,
+          })
     toast.error(message, {
       id: 'storage',
       duration: Infinity,
@@ -2969,6 +2975,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
           addImages(others, insertionPoint(event))
       }}
     >
+      <h1 className="sr-only">Sloth Note</h1>
       {noteToShare && (
         <MoveToSpaceDialog
           note={noteToShare}
@@ -3899,8 +3906,8 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
                     <span
                       className="document-statistics"
                       aria-label={t('document.total', {
-                        words: wordCount,
-                        characters: characterCount,
+                        words: t('document.words', { count: wordCount }),
+                        characters: t('document.characters', { count: characterCount }),
                       })}
                     >
                       <span>{t('document.words', { count: wordCount })}</span>

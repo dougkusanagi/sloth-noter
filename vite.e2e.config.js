@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
+import { touchHover } from './touch-hover.js'
 
 // The dev server sends one request per module (over 580 on each page load), and every E2E test
 // opens a new page. The suite runs on this bundle instead: few requests, the development switches of
@@ -51,6 +52,7 @@ export default defineConfig({
   // A page missing from the bundle answers 404 instead of opening the app in its place.
   appType: 'mpa',
   plugins: [isolate],
+  css: { postcss: { plugins: [touchHover()] } },
   build: {
     // One folder per port: two runs at the same time do not erase each other's bundle.
     outDir: `node_modules/.cache/sloth-e2e/${process.env.SLOTH_E2E_PORT ?? 'manual'}`,

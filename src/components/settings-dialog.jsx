@@ -233,17 +233,20 @@ export function SettingsDialog({
                   onChange={(language) => onChange({ language })}
                 />
               </Row>
-              <Row
-                id="settings-test-update"
-                title={t('updates.showTest')}
-                hint={t('updates.testHint')}
-              >
-                <Switch
+              {/* A development aid. Whoever already turned it on can still turn it off. */}
+              {(import.meta.env.DEV || prefs.showTestUpdate === true) && (
+                <Row
                   id="settings-test-update"
-                  checked={prefs.showTestUpdate === true}
-                  onChange={(showTestUpdate) => onChange({ showTestUpdate })}
-                />
-              </Row>
+                  title={t('updates.showTest')}
+                  hint={t('updates.testHint')}
+                >
+                  <Switch
+                    id="settings-test-update"
+                    checked={prefs.showTestUpdate === true}
+                    onChange={(showTestUpdate) => onChange({ showTestUpdate })}
+                  />
+                </Row>
+              )}
               <Row id="settings-tabs" title={t('settings.tabs')} hint={t('settings.tabsHint')}>
                 <Switch
                   id="settings-tabs"
