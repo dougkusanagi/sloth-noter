@@ -583,6 +583,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
     emptyTrash,
     toggleNoteTask,
     setNoteTaskDate,
+    editNoteTask,
     jumpToTask,
   } = useNoteActions({
     data,
@@ -3218,7 +3219,11 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
                     </>
                   )}
                   {sidebarSection === 'tasks' && (
-                    <TaskFilterMenu filters={taskFilters} onChange={changeTaskFilters} />
+                    <TaskFilterMenu
+                      filters={taskFilters}
+                      onChange={changeTaskFilters}
+                      agenda={prefs.tasksView === 'today'}
+                    />
                   )}
                   {sidebarSection === 'images' && (
                     <ShortcutButton
@@ -3305,6 +3310,9 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
                       filters={taskFilters}
                       onToggle={toggleNoteTask}
                       onDate={setNoteTaskDate}
+                      onEdit={editNoteTask}
+                      view={prefs.tasksView}
+                      onView={(tasksView) => updatePrefs({ tasksView })}
                       onJump={jumpToTask}
                       onTrash={deleteNote}
                     />

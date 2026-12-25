@@ -42,6 +42,8 @@ Cada data aceita um horário: arraste ou role os números da hora e dos minutos,
 
 ### Lembretes
 
+Na aba **Tarefas**, escolha **Hoje** para ver as tarefas de todas as notas por dia: **Atrasadas**, **Hoje** (as que têm horário primeiro) e **Próximos 7 dias**. Conta a data mais próxima entre **Concluir até** e **Fazer no dia**. **Passar para hoje** traz todas as atrasadas para o dia atual, sem mudar o horário, e pode ser desfeito. As tarefas sem data ou para depois ficam em **Por nota**. O app lembra a última escolha.
+
 **Lembrete**, no menu da tarefa, define quando o app avisa. Os atalhos dependem da tarefa: se ela tem um horário, aparecem **Na hora marcada**, **10 minutos antes** e **1 hora antes**. No arquivo, o lembrete é `⏰ AAAA-MM-DD HH:MM`. Tarefas feitas, canceladas ou arquivadas não avisam. O aviso permite abrir a tarefa ou adiar 10 minutos; no Android, também concluir.
 
 | Aparelho            | App aberto                 | App fechado                                       |

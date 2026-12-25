@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
-import { ChevronDown, CircleCheck, ExternalLink, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { CalendarCheck, ChevronDown, CircleCheck, ExternalLink, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { resolvedTasks, taskHeadings, tasksProgress } from '../tasks.js'
 import { progressLabel, progressShares } from '../progress-badge.js'
 import { DEFAULT_TASK_FILTERS } from './library-menus.jsx'
-import { stripTaskDates, taskDates, taskDueState, taskMatches } from '../task-dates.js'
+import { isoDate, stripTaskDates, taskDates, taskDueState, taskMatches } from '../task-dates.js'
+import { rescheduleTasks, taskAgenda } from '../task-agenda.js'
+import { Segmented } from './controls.jsx'
 import { TaskDateBadge } from './task-date-badge.jsx'
 import { openTaskMenu, taskMenuProps } from '../editor/task-menu.js'
 import { displayName } from '../note-title.js'
@@ -39,7 +42,7 @@ export function ProgressPill({ done, total, doing = 0, waiting = 0 }) {
   )
 }
 
-function TaskRow({ note, task, onToggle, onJump, onDate }) {
+function TaskRow({ note, task, onToggle, onJump, onDate, showNote = false }) {
   const openDates = onDate
     ? (x, y, element, dateKind) =>
         openTaskMenu({
@@ -88,6 +91,7 @@ function TaskRow({ note, task, onToggle, onJump, onDate }) {
             })
           }
         />
+        {showNote && <span className="task-note-name">{displayName(note.name)}</span>}
       </div>
       <button
         type="button"
@@ -102,40 +106,147 @@ function TaskRow({ note, task, onToggle, onJump, onDate }) {
   )
 }
 
+const dueIso = (text) => taskDates(text).find((stamp) => stamp.kind === 'due')?.value ?? null
+
+/** Whether a task passes the filters and the search of the library. */
+function taskFilter({ status, due }, query) {
+  const needle = query.trim()
+  const matchesDue = (text) => {
+    if (due === 'all') return true
+    const iso = dueIso(text)
+    if (!iso) return false
+    const state = taskDueState(iso)
+    if (due === 'overdue') return state === 'overdue'
+    if (due === 'today') return state === 'today'
+    if (due === 'upcoming') return state === 'soon' || state === 'future'
+    return true
+  }
+  return (note, task) =>
+    (status === 'all' || task.status === status) &&
+    matchesDue(task.text) &&
+    (!needle ||
+      taskMatches(task.text, needle) ||
+      note.name.toLocaleLowerCase().includes(needle.toLocaleLowerCase()))
+}
+
+/** The dated tasks of all notes: late, today and the next days. */
+function TasksAgenda({ notes, query, status, due, onEdit, onShowAll, ...row }) {
+  const today = isoDate(new Date())
+  const agenda = useMemo(
+    () => taskAgenda(notes, { keep: taskFilter({ status, due }, query) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the groups change with the day
+    [notes, query, status, due, today],
+  )
+  // The undo runs later, when the open note may be another one.
+  const edit = useRef(onEdit)
+  edit.current = onEdit
+  const reschedule = () => {
+    const marks = new Map()
+    for (const { note, task } of agenda.overdue)
+      marks.set(note, [...(marks.get(note) ?? []), task.mark])
+    const changes = [...marks].map(([note, list]) => ({
+      id: note.id,
+      before: note.body,
+      after: rescheduleTasks(note.body, list),
+    }))
+    for (const { id, before, after } of changes)
+      edit.current(id, (body) => (body === before ? after : body))
+    toast(t('tasks.rescheduled', { count: agenda.overdue.length }), {
+      id: 'tasks-rescheduled',
+      action: {
+        label: t('mobile.undo'),
+        onClick: () => {
+          let changed = false
+          for (const { id, before, after } of changes)
+            edit.current(id, (body) => {
+              if (body !== after) changed = true
+              return body === after ? before : body
+            })
+          if (changed) toast.info(t('mobile.taskChangedSince'))
+        },
+      },
+    })
+  }
+  const groups = [
+    ['overdue', 'tasks.dueOverdue'],
+    ['today', 'tasks.dueToday'],
+    ['upcoming', 'tasks.nextDays'],
+  ].filter(([key]) => agenda[key].length)
+  const hidden = [
+    agenda.later && t('tasks.later', { count: agenda.later }),
+    agenda.undated && t('tasks.undated', { count: agenda.undated }),
+  ].filter(Boolean)
+  return (
+    <>
+      {groups.map(([key, title]) => (
+        <div className="task-group" key={key} role="group" aria-label={t(title)} data-when={key}>
+          <div className="task-group-header">
+            <p className="task-when">
+              {t(title)} <span className="count">{agenda[key].length}</span>
+            </p>
+            {key === 'overdue' && onEdit && (
+              <button type="button" className="task-reschedule" onClick={reschedule}>
+                {t('tasks.reschedule')}
+              </button>
+            )}
+          </div>
+          <ul>
+            {agenda[key].map(({ note, task }) => (
+              <TaskRow
+                key={`${note.id}-${task.mark}`}
+                note={note}
+                task={{ ...task, depth: 0 }}
+                showNote
+                {...row}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+      {!groups.length && (
+        <div className="empty-state">
+          <CalendarCheck size={22} aria-hidden="true" />
+          <p>{t(query ? 'library.noResults' : 'tasks.todayEmpty')}</p>
+        </div>
+      )}
+      {hidden.length > 0 && (
+        <button type="button" className="task-hidden-note" onClick={onShowAll}>
+          {t('tasks.notListed', { tasks: hidden.join(' · ') })}
+        </button>
+      )}
+    </>
+  )
+}
+
 /**
  * Every task across the notes, grouped by note and then by the note's headings, each with
  * the same progress pill the note shows. Checking one edits its note; dedicated buttons
- * open the note or jump to a task. Filters come from the caller (`TaskFilterMenu`).
+ * open the note or jump to a task. Filters come from the caller (`TaskFilterMenu`). With `view`
+ * `today`, it lists the dated tasks by day instead.
  */
-export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, onTrash, onDate }) {
+export function TasksLibrary({
+  notes,
+  query,
+  filters: given,
+  view = 'notes',
+  onView,
+  onToggle,
+  onJump,
+  onTrash,
+  onDate,
+  onEdit,
+}) {
   const filters = { ...DEFAULT_TASK_FILTERS, ...given }
   const { status, due: dueFilter, sortByDue, showDone } = filters
   const [collapsed, setCollapsed] = useState(new Set())
   const groups = useMemo(() => {
-    const needle = query.trim()
-    const dueIso = (text) => taskDates(text).find((stamp) => stamp.kind === 'due')?.value ?? null
-    const matchesDue = (text) => {
-      if (dueFilter === 'all') return true
-      const iso = dueIso(text)
-      if (!iso) return false
-      if (dueFilter === 'any') return true
-      const state = taskDueState(iso)
-      if (dueFilter === 'overdue') return state === 'overdue'
-      if (dueFilter === 'today') return state === 'today'
-      if (dueFilter === 'upcoming') return state === 'soon' || state === 'future'
-      return true
-    }
+    if (view === 'today') return []
+    const keep = taskFilter({ status, due: dueFilter }, query)
     return notes
       .map((note) => {
         const tasks = resolvedTasks(note.body, notes)
         const filtered = tasks.filter(
-          (task) =>
-            (showDone || (!task.done && task.status !== 'canceled')) &&
-            (status === 'all' || task.status === status) &&
-            matchesDue(task.text) &&
-            (!needle ||
-              taskMatches(task.text, needle) ||
-              note.name.toLocaleLowerCase().includes(needle.toLocaleLowerCase())),
+          (task) => (showDone || (!task.done && task.status !== 'canceled')) && keep(note, task),
         )
         if (sortByDue) {
           filtered.sort((a, b) => {
@@ -173,10 +284,32 @@ export function TasksLibrary({ notes, query, filters: given, onToggle, onJump, o
         }
       })
       .filter((group) => group.count)
-  }, [notes, query, showDone, status, dueFilter, sortByDue])
+  }, [notes, query, view, showDone, status, dueFilter, sortByDue])
   return (
     <section className="tasks-library" aria-label={t('tasks.title')}>
-      {groups.length ? (
+      <Segmented
+        name="tasks-view"
+        label={t('tasks.view')}
+        options={[
+          { id: 'notes', text: t('tasks.byNote') },
+          { id: 'today', text: t('tasks.dueToday') },
+        ]}
+        value={view}
+        onChange={onView}
+      />
+      {view === 'today' ? (
+        <TasksAgenda
+          notes={notes}
+          query={query}
+          status={status}
+          due={dueFilter}
+          onEdit={onEdit}
+          onShowAll={() => onView('notes')}
+          onToggle={onToggle}
+          onJump={onJump}
+          onDate={onDate}
+        />
+      ) : groups.length ? (
         groups.map(({ note, progress, sections }) => (
           <div className="task-group" key={note.id} role="group" aria-label={note.name}>
             <div className="task-group-header">

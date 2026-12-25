@@ -415,6 +415,12 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
   }
   const [taskFilters, setTaskFilters] = useState(DEFAULT_TASK_FILTERS)
   const [taskQuery, setTaskQuery] = useState('')
+  function editNoteTask(id, edit) {
+    const note = current.current.notes.find((item) => item.id === id)
+    const updated = note && edit(note.body)
+    if (note && updated !== note.body)
+      commit(updateMobileNote(current.current, id, updated), 'tarefa')
+  }
   const changeTaskFilters = (change) => setTaskFilters((previous) => ({ ...previous, ...change }))
   const { imageBusy, setImageBusy, importImages } = useImageImport({
     blocked,
@@ -1771,7 +1777,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                 onChange={(event) => setTaskQuery(event.target.value)}
               />
             </label>
-            <TaskFilterMenu filters={taskFilters} onChange={changeTaskFilters} />
+            <TaskFilterMenu
+              filters={taskFilters}
+              onChange={changeTaskFilters}
+              agenda={prefs.tasksView === 'today'}
+            />
           </div>
           <TaskFilterChips filters={taskFilters} onChange={changeTaskFilters} />
         </>
@@ -2246,16 +2256,15 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
             notes={data.notes}
             query={taskQuery}
             filters={taskFilters}
+            view={prefs.tasksView}
+            onView={(tasksView) => updatePrefs({ tasksView })}
             onJump={jumpToTask}
+            onEdit={blocked ? undefined : editNoteTask}
             onDate={
               blocked
                 ? undefined
-                : (id, mark, kind, iso) => {
-                    const note = current.current.notes.find((item) => item.id === id)
-                    const updated = note && setTaskDate(note.body, mark, kind, iso)
-                    if (note && updated !== note.body)
-                      commit(updateMobileNote(current.current, id, updated), 'tarefa')
-                  }
+                : (id, mark, kind, iso) =>
+                    editNoteTask(id, (body) => setTaskDate(body, mark, kind, iso))
             }
             onToggle={(id, mark) => {
               if (!blocked) {
@@ -2476,9 +2485,11 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                   subtitle:
                     sync.status.account?.email ||
                     t(
-                      { off: 'sync.off', checking: 'sync.checking', unavailable: 'sync.unavailableShort' }[
-                        sync.status.state
-                      ] ?? 'sync.ready',
+                      {
+                        off: 'sync.off',
+                        checking: 'sync.checking',
+                        unavailable: 'sync.unavailableShort',
+                      }[sync.status.state] ?? 'sync.ready',
                     ),
                 },
                 {

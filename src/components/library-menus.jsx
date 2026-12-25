@@ -200,7 +200,7 @@ export function activeTaskFilters(filters) {
  * Icon-only trigger beside the tasks search, like the notes sort menu. The menu stays open
  * while filters change, so several can be set at once.
  */
-export function TaskFilterMenu({ filters, onChange }) {
+export function TaskFilterMenu({ filters, onChange, agenda = false }) {
   const { open, setOpen, wrap, onKeyDown } = useMenu()
   const active = activeTaskFilters(filters)
   const radio = (key, value, label) => (
@@ -226,14 +226,17 @@ export function TaskFilterMenu({ filters, onChange }) {
   )
   return (
     <>
-      <ShortcutButton
-        className="button sidebar-add task-show-done"
-        label={t(filters.showDone ? 'tasks.hideDone' : 'tasks.showDone')}
-        aria-pressed={filters.showDone}
-        onClick={() => onChange({ showDone: !filters.showDone })}
-      >
-        <CheckCheck size={17} aria-hidden="true" />
-      </ShortcutButton>
+      {/* The day view lists open tasks, always in time order. */}
+      {!agenda && (
+        <ShortcutButton
+          className="button sidebar-add task-show-done"
+          label={t(filters.showDone ? 'tasks.hideDone' : 'tasks.showDone')}
+          aria-pressed={filters.showDone}
+          onClick={() => onChange({ showDone: !filters.showDone })}
+        >
+          <CheckCheck size={17} aria-hidden="true" />
+        </ShortcutButton>
+      )}
       <div className="split-button" ref={wrap} onKeyDown={onKeyDown}>
         <ShortcutButton
           className="button sidebar-add sidebar-filter"
@@ -264,8 +267,12 @@ export function TaskFilterMenu({ filters, onChange }) {
               </p>
               {TASK_DUE.map(([value, label]) => radio('due', value, label))}
             </div>
-            <div className="library-menu-separator" role="separator" />
-            {check('sortByDue', 'tasks.sortByDue')}
+            {!agenda && (
+              <>
+                <div className="library-menu-separator" role="separator" />
+                {check('sortByDue', 'tasks.sortByDue')}
+              </>
+            )}
             {active.length > 0 && (
               <>
                 <div className="library-menu-separator" role="separator" />

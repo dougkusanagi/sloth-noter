@@ -338,6 +338,7 @@ export function useNoteActions({
     restoreNote,
     purgeNote,
     emptyTrash,
+    editNoteTask,
     toggleNoteTask,
     setNoteTaskDate,
     jumpToTask,
