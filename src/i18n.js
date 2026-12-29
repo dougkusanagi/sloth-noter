@@ -784,6 +784,7 @@ const messages = {
       'Não foi possível ler o histórico. Feche e abra as configurações para tentar de novo.',
     'history.restore': 'Restaurar esta versão',
     'history.restoring': 'Recuperando versão…',
+    'history.restored': 'Versão restaurada.',
     'history.restoreError': 'Não foi possível recuperar esta versão. Tente outra.',
     'history.removed': 'Texto removido',
     'history.inserted': 'Texto inserido',
@@ -1045,6 +1046,7 @@ const messages = {
     'images.invalid': 'Use PNG, JPEG, GIF, WebP, AVIF ou BMP de até 20 MB.',
 
     'sidebar.title': 'Biblioteca',
+    'sidebar.clearSearch': 'Limpar busca',
     'sidebar.untitled': 'Sem título',
     'menu.trashEmpty': 'Lixeira',
     'sidebar.toggle': 'Mostrar/ocultar biblioteca',
@@ -2640,6 +2642,7 @@ const messages = {
     'history.readError': 'Could not read the history. Close and reopen settings to try again.',
     'history.restore': 'Restore this version',
     'history.restoring': 'Restoring version…',
+    'history.restored': 'Version restored.',
     'history.restoreError': 'Could not restore this version. Try another one.',
     'history.removed': 'Removed text',
     'history.inserted': 'Inserted text',
@@ -2902,6 +2905,7 @@ const messages = {
     'images.invalid': 'Use PNG, JPEG, GIF, WebP, AVIF or BMP up to 20 MB.',
 
     'sidebar.title': 'Library',
+    'sidebar.clearSearch': 'Clear search',
     'sidebar.untitled': 'Untitled',
     'menu.trashEmpty': 'Trash',
     'sidebar.toggle': 'Show/hide library',

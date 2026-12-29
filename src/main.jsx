@@ -3197,7 +3197,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
                       <button
                         type="button"
                         className="search-clear"
-                        aria-label={t('find.close')}
+                        aria-label={t('sidebar.clearSearch')}
                         onClick={() => {
                           setSidebarQuery('')
                           sidebarSearchRef.current?.focus()

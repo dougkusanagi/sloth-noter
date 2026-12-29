@@ -48,3 +48,15 @@ test('navigation and new note remain available in a short landscape viewport', a
   await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nova nota', exact: true }).first()).toBeVisible()
 })
+
+test('the side rail of a wide screen stays below the status bar', async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 360 })
+  await page.goto('/?platform=mobile')
+  await page.evaluate(() =>
+    window.__insets({ top: 30, bottom: 15, left: 35, right: 0, ime: 0, keyboard: 'closed' }),
+  )
+  const buttons = page.locator('.mobile-bottom button')
+  await expect.poll(async () => (await buttons.first().boundingBox()).y).toBeGreaterThanOrEqual(30)
+  const last = await buttons.last().boundingBox()
+  expect(last.y + last.height).toBeLessThanOrEqual(345)
+})

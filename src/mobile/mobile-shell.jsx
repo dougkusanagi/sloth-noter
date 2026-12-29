@@ -2486,7 +2486,7 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                     sync.status.account?.email ||
                     t(
                       {
-                        off: 'sync.off',
+                        off: 'sync.statusOff',
                         checking: 'sync.checking',
                         unavailable: 'sync.unavailableShort',
                       }[sync.status.state] ?? 'sync.ready',

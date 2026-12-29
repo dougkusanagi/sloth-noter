@@ -1,10 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { LANGUAGES, messageKeys, setLanguage, t } from './i18n.js'
 
 test('every language defines exactly the same messages', () => {
   const [first, ...others] = Object.keys(LANGUAGES)
   for (const lang of others) assert.deepEqual(messageKeys(lang).sort(), messageKeys(first).sort())
+})
+
+test('every message the interface names exists', () => {
+  // Plurals are named without `.one` and `.other`.
+  const keys = new Set(
+    messageKeys('pt-BR').flatMap((key) => [key, key.replace(/\.(one|other)$/, '')]),
+  )
+  const groups = new Set([...keys].map((key) => key.split('.')[0]))
+  const missing = []
+  for (const file of readdirSync(import.meta.dirname, { recursive: true })) {
+    if (!/\.jsx?$/.test(file) || /\.test\.js$|i18n\.js$/.test(file)) continue
+    const code = readFileSync(join(import.meta.dirname, file), 'utf8')
+    for (const [, key] of code.matchAll(/'([a-z]\w*(?:\.\w+)+)'/g))
+      if (groups.has(key.split('.')[0]) && !keys.has(key) && !/\.(md|js|css|json|png)$/.test(key))
+        missing.push(`${file}: ${key}`)
+  }
+  assert.deepEqual(missing, [])
 })
 
 test('placeholders match across languages', () => {
