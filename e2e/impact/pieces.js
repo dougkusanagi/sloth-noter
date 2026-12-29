@@ -153,13 +153,49 @@ function scriptPieces(chunk, code) {
   return { chunk, code, pieces, functions, variables, imports, exports, loading }
 }
 
-const classes = (selector) => [
-  ...new Set(
-    [...selector.replace(/:not\([^)]*\)/g, '').matchAll(/[.#]((?:[\w-]|\\.)+)/g)].map((m) =>
-      m[1].replaceAll('\\', ''),
-    ),
-  ),
-]
+const CLASS = /[.#]((?:[\w-]|\\.)+)/g
+const namesIn = (text) => [...text.matchAll(CLASS)].map((m) => m[1].replaceAll('\\', ''))
+
+/** Splits at the commas outside parentheses. */
+function alternatives(text) {
+  const list = ['']
+  let depth = 0
+  for (const char of text) {
+    if (char === '(') depth++
+    else if (char === ')') depth--
+    if (char === ',' && !depth) list.push('')
+    else list[list.length - 1] += char
+  }
+  return list
+}
+
+/**
+ * What a page must have for a selector to match: one class of each group. `.a:is(.b, .c)` gives
+ * `[['a'], ['b', 'c']]`. What `:not()` says, or an option without classes, demands nothing.
+ */
+export function classGroups(selector) {
+  const groups = []
+  let plain = ''
+  for (let at = 0; at < selector.length; at++) {
+    if (selector[at] !== '(') {
+      plain += selector[at]
+      continue
+    }
+    const start = at + 1
+    for (let depth = 1; depth;) {
+      at++
+      if (at >= selector.length) break
+      if (selector[at] === '(') depth++
+      else if (selector[at] === ')') depth--
+    }
+    if (!/:(is|where|has)$/.test(plain)) continue
+    const options = alternatives(selector.slice(start, at)).map((option) =>
+      classGroups(option).flat(),
+    )
+    if (options.every((names) => names.length)) groups.push([...new Set(options.flat())])
+  }
+  return [...namesIn(plain).map((name) => [name]), ...groups]
+}
 
 function stylePieces(sheet, code) {
   const rules = []
@@ -185,7 +221,7 @@ function stylePieces(sheet, code) {
         key: `css:${id}:${hash(own.join(';'))}`,
         start: node.source.start.offset,
         end: node.source.end.offset,
-        selectors: node.selectors.map(classes),
+        selectors: node.selectors.map(classGroups),
         text: own.join(';'),
       })
     }
@@ -276,7 +312,33 @@ export function readBundle(folder) {
     return words.get(piece)
   }
 
-  return { scripts, styles, files, expand, names, namedSomewhere, wordsOf, all }
+  // Pieces that write each word, to know which ones can give an element a class. A class can also be
+  // put together from parts: `cm-${name}`, `${name}-panel`.
+  const byWord = new Map()
+  for (const piece of all)
+    for (const word of wordsOf(piece))
+      (byWord.get(word) ?? byWord.set(word, new Set()).get(word)).add(piece)
+  const starts = [...byWord.keys()].filter((word) => /^\w.*-$/.test(word))
+  const ends = [...byWord.keys()].filter((word) => /^-\w/.test(word))
+  const writers = new Map()
+  const writersOf = (name) => {
+    if (!writers.has(name)) {
+      const found = new Set(byWord.get(name))
+      const add = (word) => byWord.get(word).forEach((piece) => found.add(piece))
+      starts.filter((word) => name.startsWith(word)).forEach(add)
+      ends.filter((word) => name.endsWith(word)).forEach(add)
+      writers.set(name, found)
+    }
+    return writers.get(name)
+  }
+  /** Pieces that can satisfy each group of a selector. A class nobody writes tells nothing. */
+  const needs = (groups) =>
+    groups
+      .map((names) => names.map(writersOf))
+      .filter((list) => list.every((pieces) => pieces.size))
+      .map((list) => new Set(list.flatMap((pieces) => [...pieces])))
+
+  return { scripts, styles, files, expand, names, namedSomewhere, needs, all }
 }
 
 /** Keys of everything one record of the browser used in this bundle. */
@@ -306,13 +368,17 @@ export function usedPieces(bundle, record) {
   for (const piece of found)
     if (!piece.message || messages.has(piece.message) || !bundle.namedSomewhere.has(piece.message))
       keys.add(piece.key)
-  for (const [path, starts] of Object.entries(record.styles)) {
+  // Asking the browser which rules matched makes the tests 40% slower. A rule counts as used when
+  // the code that ran writes the classes it needs: more rules than the real ones, never fewer.
+  for (const path of record.files) {
     const sheet = bundle.styles.get(path)
     if (!sheet) continue
     for (const key of sheet.everyone) keys.add(key)
-    const used = new Set(starts)
-    for (const rule of sheet.rules)
-      if (used.has(rule.start)) for (const key of [rule.key, ...rule.keyframes]) keys.add(key)
+    for (const rule of sheet.rules) {
+      rule.needs ??= rule.selectors.map(bundle.needs)
+      if (rule.needs.some((groups) => groups.every((pieces) => !pieces.isDisjointFrom(found))))
+        for (const key of [rule.key, ...rule.keyframes]) keys.add(key)
+    }
   }
   for (const path of record.files) {
     const key = bundle.files.get(path === '/' ? '/index.html' : path)

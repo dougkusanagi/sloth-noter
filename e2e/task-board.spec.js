@@ -12,6 +12,8 @@ const column = (page, title) =>
 
 /** Drags with the mouse; the last small move lets the browser see the drop slot that opened. */
 async function drag(page, from, to, dy = 0) {
+  // Near its edges the board scrolls by itself: a column still outside would slip from the pointer.
+  await to.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
   const a = await from.boundingBox()
   const b = await to.boundingBox()
   await page.mouse.move(a.x + 20, a.y + a.height / 2)

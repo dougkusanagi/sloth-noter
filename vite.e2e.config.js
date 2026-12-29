@@ -46,12 +46,20 @@ function isolateModules() {
 }
 const isolate = isolateModules()
 
+/** Every commit raises the version, and almost every test runs code that mentions it. */
+const fixedVersion = {
+  name: 'fixed-version',
+  enforce: 'pre',
+  transform: (_, id) =>
+    resolve(id) === resolve('package.json') ? JSON.stringify({ version: '0.0.0' }) : null,
+}
+
 export default defineConfig({
   mode: 'development',
   define: { 'import.meta.env.DEV': 'true' },
   // A page missing from the bundle answers 404 instead of opening the app in its place.
   appType: 'mpa',
-  plugins: [isolate],
+  plugins: [fixedVersion, isolate],
   css: { postcss: { plugins: [touchHover()] } },
   build: {
     // One folder per port: two runs at the same time do not erase each other's bundle.

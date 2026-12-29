@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 const MAIN = 'http://127.0.0.1:'
 
-/** Records, for each test, the functions and CSS rules it used and the files it asked for. */
+/** Records, for each test, the functions it used and the files it asked for. */
 export function recordImpact(folder) {
   mkdirSync(folder, { recursive: true })
   let count = 0
@@ -15,7 +15,7 @@ export function recordImpact(folder) {
     browser.newContext = async (...options) => {
       const context = await newContext(...options)
       const id = test.info().testId
-      const record = { id, scripts: {}, styles: {}, files: [], complete: false }
+      const record = { id, scripts: {}, files: [], complete: false }
       const name = join(folder, `${process.env.TEST_WORKER_INDEX}-${process.pid}-${count++}.json`)
       // Stays incomplete if the test never closes this context.
       writeFileSync(name, JSON.stringify(record))
@@ -28,22 +28,14 @@ export function recordImpact(folder) {
       })
 
       const collect = async (page) => {
-        const state = pages.get(page)
-        if (!state || page.isClosed()) return
-        const [js, css] = await Promise.all([
-          state.session.send('Profiler.takePreciseCoverage'),
-          state.session.send('CSS.takeCoverageDelta'),
-        ])
+        const session = pages.get(page)
+        if (!session || page.isClosed()) return
+        const js = await session.send('Profiler.takePreciseCoverage')
         for (const { url, functions } of js.result) {
           if (!url.startsWith(MAIN)) continue
           const used = (record.scripts[new URL(url).pathname] ??= [])
           for (const { ranges } of functions)
             if (ranges[0].count) used.push([ranges[0].startOffset, ranges[0].endOffset])
-        }
-        for (const { styleSheetId, startOffset, used } of css.coverage) {
-          const url = state.sheets.get(styleSheetId)
-          if (used && url?.startsWith(MAIN))
-            (record.styles[new URL(url).pathname] ??= []).push(startOffset)
         }
       }
       // A page or browser that is gone takes its record along: the test then always runs again.
@@ -56,21 +48,10 @@ export function recordImpact(folder) {
       context.newPage = async () => {
         const page = await newPage()
         const session = await context.newCDPSession(page)
-        const sheets = new Map()
-        session.on('CSS.styleSheetAdded', ({ header }) =>
-          sheets.set(header.styleSheetId, header.sourceURL),
-        )
-        await Promise.all([
-          session.send('Profiler.enable'),
-          session.send('DOM.enable'),
-          session.send('CSS.enable'),
-        ])
-        await Promise.all([
-          session.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false }),
-          session.send('CSS.startRuleUsageTracking'),
-        ])
-        pages.set(page, { session, sheets })
-        // Leaving a document discards its CSS record.
+        await session.send('Profiler.enable')
+        await session.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false })
+        pages.set(page, session)
+        // The code of a document can be discarded after leaving it.
         for (const name of ['goto', 'reload', 'close']) {
           const original = page[name].bind(page)
           page[name] = async (...args) => {

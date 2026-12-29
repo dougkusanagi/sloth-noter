@@ -1,6 +1,7 @@
 ﻿import { test, expect } from '@playwright/test'
+import { withTour } from './skip-tour.js'
 
-test.use({ storageState: { cookies: [], origins: [] } })
+test.use({ storageState: withTour })
 
 test('first launch offers a local film and remembers the choice of simple mode', async ({
   page,

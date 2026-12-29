@@ -39,6 +39,12 @@
 - A extensão do Chrome aceita até cerca de 10 MB por chamada de `file_upload`, e o MSIX passa disso. Caminho usado na 0.116.0: divida o MSIX em partes de 9 MB dentro da pasta do projeto; na página **Pacotes**, crie com `javascript_tool` um `<input type="file">` temporário para cada parte e envie uma por chamada; junte as partes em um único `File`, confira o SHA-256 com o do arquivo original e entregue-o ao campo `input.fileuploader` (`DataTransfer` + evento `change`). Remova os campos e as partes no fim.
 - Antes de **Enviar para certificação**, atualize **Novidades nesta versão** nas listagens em português e inglês e confira se o pacote novo aparece como validado. No fim, confirme o estado **Na certificação**.
 
+## Testes E2E
+
+- Antes de cada commit, inclusive na `main`, rode `bun run test` e `bun run e2e:afetados`. Aqui, isto substitui a regra geral de rodar a suíte E2E completa a cada commit ou integração na `main`.
+- Rode a suíte completa (`bun run e2e`) antes de publicar uma versão e quando a mudança só trocar regras de CSS de lugar, pois a seleção não percebe a ordem delas.
+- Depois de uma falha, corrija a causa e continue com `bun run e2e:afetados`; ele não repete o que já passou.
+
 ## Capricho em telas e interações
 
 - Ao criar ou melhorar uma tela, trate o pedido como o ponto de partida: melhore a tela inteira e prefira a interação mais agradável e rápida de usar à mais básica, sem adotar novidade só por moda. Aqui, isto prevalece sobre a regra geral da menor mudança; correções pontuais continuam pequenas. Avise antes de mudar um hábito de quem usa.

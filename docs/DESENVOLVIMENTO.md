@@ -5,8 +5,8 @@
 ## Desenvolvimento
 
 Antes de fechar uma etapa, execute localmente `bun run test`, `bun run desktop:test` e
-`bun run e2e` (desktop e mobile). Use testes afetados a cada incremento e a suíte completa antes de
-commit em `main` e do push da etapa. Lint, build e versão são verificações complementares. Não
+`bun run e2e:afetados` (desktop e mobile). A suíte completa, `bun run e2e`, fica para antes de publicar
+uma versão. Lint, build e versão são verificações complementares. Não
 depender de CI nem alterar workflows de testes para validar uma entrega.
 
 E2E com ponte nativa simulada não valida o armazenamento dentro da janela Tauri ou os eventos de
@@ -37,16 +37,20 @@ O `bun run e2e` compila antes um pacote de desenvolvimento em `node_modules/.cac
 cada abertura do app, e cada teste abre o app de novo. Para um teste importar ou substituir um módulo
 pelo endereço (`/src/...`), acrescente o módulo à lista desse arquivo.
 
-No dia a dia, use `bun run e2e:afetados`. Ele grava quais funções, textos, regras de CSS e arquivos cada
-teste usou ao passar e só repete os que usam algo que mudou. Um teste que falha ou não termina
-continua na lista até passar. `--dry-run` só mostra a quantidade e os motivos. O registro fica em
-`node_modules/.cache/sloth-e2e/impact.json`; sem ele, ou se mudar a configuração dos testes ou uma
-dependência, todos rodam. A ordem das regras de CSS não é registrada: ao só mudar regras de lugar, use a
-suíte completa, que também é o que se roda antes de integrar na `main`.
+No dia a dia, use `bun run e2e:afetados`. Cada execução, completa ou não, grava quais funções, textos,
+regras de CSS e arquivos cada teste usou ao passar; esse comando só repete os que usam algo que mudou. Um
+teste que falha ou não termina continua na lista até passar. **Depois de uma falha, corrija e continue com
+`bun run e2e:afetados`**: ele não repete os que já passaram. `--dry-run` só mostra a quantidade e os
+motivos. O registro fica em `node_modules/.cache/sloth-e2e/impact.json`; sem ele, ou se mudar a
+configuração dos testes ou uma dependência, todos rodam. As regras de CSS são deduzidas: uma regra conta
+como usada quando o código que rodou escreve as classes que ela pede. Perguntar ao navegador custa cerca de
+40% do tempo. A ordem das regras não é registrada: ao só mudar regras de lugar e antes de publicar uma
+versão, use a suíte completa.
 
 Os testes usam até 6 processos, conforme os processadores e a memória livre, em prioridade abaixo do
 normal. O trace só é gravado na segunda tentativa, porque custa cerca de 25% do tempo; passar nela
-ainda conta como falha. `typing-performance.spec.js` mede tempo e roda sozinho, depois dos outros.
+ainda conta como falha. O tempo total depende muito do que mais usa a máquina, porque os testes cedem a vez.
+`typing-performance.spec.js` mede tempo e roda sozinho, depois dos outros.
 
 No Linux, `desktop:update` encontra o Sloth Note pelo `TryExec` do atalho `.desktop` (respeitando `XDG_DATA_HOME`), independentemente da pasta escolhida no Gear Lever. Ele mantém os argumentos e ações do atalho, atualiza os tipos de arquivo aceitos e acrescenta o repasse de arquivos ao app quando ausente. A lista de aplicativos do sistema é renovada com `update-desktop-database` (pacote `desktop-file-utils`). O binário anterior e o atalho alterado ficam em `.previous`; a substituição do binário é atômica. Feche e reabra o app após atualizar.
 

@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 import { logPageFailures } from './e2e/failure-log.js'
 import { freePort } from './e2e/impact/port.js'
 import { recordImpact } from './e2e/impact/recorder.js'
+import { skipTour } from './e2e/skip-tour.js'
 
 // Workers, browsers and the server inherit this: whatever the person is using goes first.
 try {
@@ -19,6 +20,7 @@ const workers = Math.max(
 // `scripts/e2e.mjs` asks for a record of what each test used.
 const record = process.env.SLOTH_E2E_RECORD
 if (process.env.TEST_WORKER_INDEX) {
+  skipTour()
   logPageFailures()
   if (record) recordImpact(record)
 }
@@ -47,16 +49,6 @@ export default defineConfig({
   ],
   // Reduced motion keeps axe from measuring contrast in the middle of a transition.
   use: {
-    // Most scenarios start after the introductory tour. First-launch tests use empty storage.
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin,
-          localStorage: [{ name: 'sloth:onboarding-seen', value: '1' }],
-        },
-      ],
-    },
     baseURL: origin,
     trace: 'on-first-retry',
     reducedMotion: 'reduce',
