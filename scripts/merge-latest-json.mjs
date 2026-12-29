@@ -7,8 +7,7 @@ import { pathToFileURL } from 'node:url'
  * preserving existing platforms (e.g. local Linux + GitHub Actions Windows).
  */
 export function mergeLatestJson(existing, { version, notes, pubDate, platform, url, signature }) {
-  const base =
-    existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}
+  const base = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}
   const platforms =
     base.platforms && typeof base.platforms === 'object' && !Array.isArray(base.platforms)
       ? { ...base.platforms }

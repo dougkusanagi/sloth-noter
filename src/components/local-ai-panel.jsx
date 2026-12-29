@@ -60,9 +60,7 @@ export function LocalAiPanel() {
   return (
     <div className="setting">
       <div className="setting-text">
-        <span className="setting-label">
-          IA local embutida ({status.modelId})
-        </span>
+        <span className="setting-label">IA local embutida ({status.modelId})</span>
         <p>
           {!status.supported
             ? 'Este build não inclui o runtime llama.cpp embutido (compile com --features local-ai).'

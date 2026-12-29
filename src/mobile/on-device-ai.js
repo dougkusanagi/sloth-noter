@@ -68,9 +68,10 @@ export function requestOnDeviceAi({
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
         if (parsed?.ok && typeof parsed.text === 'string' && parsed.text.trim()) {
           const original = text.slice(frontmatterEnd(text))
-          const candidate = action === 'proofread' && /^# .+\n/.test(original) && !/^# /.test(parsed.text)
-            ? original.split('\n')[0] + '\n' + parsed.text
-            : parsed.text
+          const candidate =
+            action === 'proofread' && /^# .+\n/.test(original) && !/^# /.test(parsed.text)
+              ? original.split('\n')[0] + '\n' + parsed.text
+              : parsed.text
           if (!preservesNote(action, original, candidate)) {
             finish({ ok: false, suggestion: '', error: 'unsafe_suggestion' })
             return

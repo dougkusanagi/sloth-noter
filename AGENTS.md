@@ -32,6 +32,13 @@
 - Use `bun run release:local -- --dry-run` para conferir o plano sem compilar nem publicar.
 - Para compilar todas as plataformas na nuvem (fallback), dispare manualmente: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f target=all`.
 
+## Atualização na Microsoft Store
+
+- Sempre que for para subir uma versão nova para a Microsoft Store, use o Chrome do usuário, que já está logado na conta da Microsoft (Partner Center), e faça a atualização você mesmo.
+- Nunca diga que não consegue fazer esse envio: ele já foi feito diversas vezes por esse caminho. Se um passo falhar, tente de fato outra forma pelo Chrome antes de parar e não devolva o passo ao usuário por suposição.
+- A extensão do Chrome aceita até cerca de 10 MB por chamada de `file_upload`, e o MSIX passa disso. Caminho usado na 0.116.0: divida o MSIX em partes de 9 MB dentro da pasta do projeto; na página **Pacotes**, crie com `javascript_tool` um `<input type="file">` temporário para cada parte e envie uma por chamada; junte as partes em um único `File`, confira o SHA-256 com o do arquivo original e entregue-o ao campo `input.fileuploader` (`DataTransfer` + evento `change`). Remova os campos e as partes no fim.
+- Antes de **Enviar para certificação**, atualize **Novidades nesta versão** nas listagens em português e inglês e confira se o pacote novo aparece como validado. No fim, confirme o estado **Na certificação**.
+
 ## Capricho em telas e interações
 
 - Ao criar ou melhorar uma tela, trate o pedido como o ponto de partida: melhore a tela inteira e prefira a interação mais agradável e rápida de usar à mais básica, sem adotar novidade só por moda. Aqui, isto prevalece sobre a regra geral da menor mudança; correções pontuais continuam pequenas. Avise antes de mudar um hábito de quem usa.

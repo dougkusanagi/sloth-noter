@@ -3,6 +3,7 @@
 > Status: **parcialmente implementado**.
 >
 > **Já implementado:**
+>
 > - **Desktop:** use **Gerar resumo** perto da descrição, **Converter em tabela** na seleção de texto e **Reordenar lista por prioridade** no menu da lista. Na paleta (Ctrl+Shift+P), selecione texto para criar uma tabela ou posicione o cursor na lista para ordená-la. Revise a prévia antes de aplicar. Ctrl+Z desfaz a alteração.
 > - **Configurações → Inteligência artificial:** clique em **Testar e listar modelos** para procurar Ollama (porta 11434) ou llama.cpp (8080). Também é possível informar um endereço local compatível com OpenAI, como `http://127.0.0.1:11434/v1/chat/completions`. O servidor deve permitir a origem do aplicativo. Com o Ollama em execução, informe um nome de modelo e clique em **Baixar modelo** para baixá-lo pela internet. Use um servidor e um modelo de confiança, pois o servidor recebe o texto e controla como ele é processado.
 > - **Sem IA:** deixe o endereço vazio para extrair a primeira frase, separar campos de tabelas e ordenar listas por regras. A prioridade considera #urgente, #prioridade, #segurança e #bug. Se um modelo falhar, escolha se deseja tentar novamente ou usar as regras.

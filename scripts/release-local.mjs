@@ -68,7 +68,9 @@ async function findDesktopArtifacts() {
     (name) => name.includes(version) && name.endsWith(config.assetExt) && !name.endsWith('.sig'),
   )
   if (!asset) {
-    throw new Error(`Artefato ${config.assetExt} da versão ${version} não encontrado em ${config.bundleDir}`)
+    throw new Error(
+      `Artefato ${config.assetExt} da versão ${version} não encontrado em ${config.bundleDir}`,
+    )
   }
   const sig = `${asset}.sig`
   if (!entries.includes(sig)) {
@@ -84,16 +86,24 @@ async function findDesktopArtifacts() {
 }
 
 console.log(`Release híbrida ${tag}`)
-console.log(`- Local (${process.platform}): desktop (${config.localBundle})${skipAndroid ? '' : ' + Android ARM64 APK'}`)
+console.log(
+  `- Local (${process.platform}): desktop (${config.localBundle})${skipAndroid ? '' : ' + Android ARM64 APK'}`,
+)
 console.log(`- Remoto (GitHub Actions): ${config.remoteTarget}`)
 
 if (dryRun) {
   console.log('\n[dry-run] Passos que seriam executados:')
   console.log(`1. bun run version:check ${tag}`)
-  console.log(`2. bun run tauri build --config src-tauri/tauri.updater.conf.json --bundles ${config.localBundle}`)
+  console.log(
+    `2. bun run tauri build --config src-tauri/tauri.updater.conf.json --bundles ${config.localBundle}`,
+  )
   if (!skipAndroid) console.log('3. bun run android:build + sha256sum do APK')
-  console.log(`4. Criar/atualizar tag ${tag} e release no GitHub com artefatos locais + latest.json`)
-  console.log(`5. gh workflow run release.yml --ref ${tag} -f tag=${tag} -f target=${config.remoteTarget}`)
+  console.log(
+    `4. Criar/atualizar tag ${tag} e release no GitHub com artefatos locais + latest.json`,
+  )
+  console.log(
+    `5. gh workflow run release.yml --ref ${tag} -f tag=${tag} -f target=${config.remoteTarget}`,
+  )
   process.exit(0)
 }
 
@@ -140,11 +150,23 @@ if (!skipAndroid) {
   console.log('\nCompilando APK Android ARM64 local...')
   run('bun', ['run', 'android:build'])
   const apkName = `sloth-note-${version}-android-arm64.apk`
-  const apkPath = path.join(root, 'src-tauri', 'gen', 'android', 'app', 'build', 'outputs', 'apk', apkName)
+  const apkPath = path.join(
+    root,
+    'src-tauri',
+    'gen',
+    'android',
+    'app',
+    'build',
+    'outputs',
+    'apk',
+    apkName,
+  )
   if (!existsSync(apkPath)) {
     throw new Error(`APK esperado não encontrado em ${apkPath}`)
   }
-  const sha = createHash('sha256').update(await readFile(apkPath)).digest('hex')
+  const sha = createHash('sha256')
+    .update(await readFile(apkPath))
+    .digest('hex')
   const shaPath = `${apkPath}.sha256`
   await writeFile(shaPath, `${sha}  ${apkName}\n`, 'utf8')
   uploadFiles.push(apkPath, shaPath)
@@ -232,4 +254,6 @@ run('gh', [
   `target=${config.remoteTarget}`,
 ])
 
-console.log(`\nPronto! Acompanhe o build de ${config.remoteTarget} com: gh run list --workflow release.yml --limit 3`)
+console.log(
+  `\nPronto! Acompanhe o build de ${config.remoteTarget} com: gh run list --workflow release.yml --limit 3`,
+)
