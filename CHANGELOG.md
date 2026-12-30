@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.119.6] — 2026-12-29
+
+Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.119.6.md).
+
 ## [0.119.5] — 2026-12-29
 
 Com o celular deitado, o relógio não cobre mais o menu lateral. Veja os [detalhes da versão](changelog/0.119.5.md).

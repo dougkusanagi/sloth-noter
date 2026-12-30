@@ -242,7 +242,6 @@ if (build) process.exit(build)
 process.env.SLOTH_E2E_BUILT = '1'
 
 const command = [...playwright, ...extra]
-if (whole) process.env.SLOTH_E2E_ALL = '1'
 
 const bundle = readBundle(bundleFolder)
 const tests = allTests()
@@ -250,6 +249,7 @@ await readSources(tests.map(({ file }) => file))
 const map = readMap()
 // Before the tests: what changes while they run was not tested.
 const setup = setupKey()
+let stages = [[]]
 if (affected) {
   const { chosen, reasons } = select(bundle, tests, map)
   console.log(`${chosen.length} de ${tests.length} testes afetados.`)
@@ -261,17 +261,30 @@ if (affected) {
     writeFileSync(file, chosen.map(({ line }) => line).join('\n'))
     command.push('--test-list', file)
     process.on('exit', () => rmSync(file, { force: true }))
+    // The timing tests go alone at the end. As a dependency Playwright would run the other projects
+    // whole, ignoring the list.
+    const timing = chosen.filter(({ line }) => line.startsWith('[timing]')).length
+    if (whole && timing) {
+      stages = [['--project=timing']]
+      if (timing < chosen.length) stages.unshift(['--project=chromium', '--project=mobile'])
+    }
   }
 }
+if (whole && !command.includes('--test-list')) process.env.SLOTH_E2E_ALL = '1'
 process.env.SLOTH_E2E_RECORD = resolve(record)
-const status = run(command)
+let status = 0
+for (const stage of stages) status ||= run([...command, ...stage])
 
 // Only what passed is recorded. Tests that failed or did not run keep nothing new.
-if (existsSync(join(record, 'passed.json'))) {
-  const passed = new Set(JSON.parse(readFileSync(join(record, 'passed.json'), 'utf8')))
+const records = existsSync(record) ? readdirSync(record) : []
+const results = records.filter((name) => name.startsWith('passed-'))
+if (results.length) {
+  const passed = new Set(
+    results.flatMap((name) => JSON.parse(readFileSync(join(record, name), 'utf8'))),
+  )
   const used = new Map()
-  for (const name of readdirSync(record)) {
-    if (name === 'passed.json') continue
+  for (const name of records) {
+    if (results.includes(name)) continue
     const entry = JSON.parse(readFileSync(join(record, name), 'utf8'))
     if (!passed.has(entry.id)) continue
     if (!entry.complete) passed.delete(entry.id)

@@ -363,7 +363,8 @@ async function setMobileNoteBody(phone, text) {
 test('desktop and mobile sync edits both ways, conflicts, trash, restore, deletion and offline recovery', async ({
   browser,
 }) => {
-  test.setTimeout(60_000)
+  // Four scenarios on two devices: 25 to 30 s on a free machine, over 60 s on a busy one.
+  test.setTimeout(120_000)
   const api = await accountServer()
   let offline = false
 
