@@ -26,19 +26,23 @@ test.beforeEach(async ({ page }) => {
 })
 
 /**
- * A finger that goes down at a point, moves in steps, waits `hold` ms and lifts. The browser delivers
- * one move per frame, so fewer steps are a faster finger.
+ * Give each move a 16 ms frame. Gesture velocity uses event.timeStamp, so a busy
+ * worker must not turn a flick into a slow drag or a pause before release.
  */
 async function swipe(page, from, by, { steps = 6, hold = 0 } = {}) {
   const cdp = await page.context().newCDPSession(page)
-  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const start = Date.now()
+  const touch = (type, touchPoints, elapsed = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: (start + elapsed) / 1000 })
   await touch('touchStart', [from])
   for (let i = 1; i <= steps; i++)
-    await touch('touchMove', [
-      { x: from.x + ((by.x ?? 0) * i) / steps, y: from.y + ((by.y ?? 0) * i) / steps },
-    ])
+    await touch(
+      'touchMove',
+      [{ x: from.x + ((by.x ?? 0) * i) / steps, y: from.y + ((by.y ?? 0) * i) / steps }],
+      i * 16,
+    )
   if (hold) await page.waitForTimeout(hold)
-  await touch('touchEnd', [])
+  await touch('touchEnd', [], steps * 16 + hold + 1)
 }
 /** Where to grab an element, once its entrance ended. */
 const topOf = async (locator) => {
@@ -82,7 +86,8 @@ test.describe('gestos com animação', () => {
     await page.waitForTimeout(150)
     await touch('touchEnd')
     await expect.poll(async () => (await sheet.boundingBox()).y).toBe(open)
-    await swipe(page, start, { y: 110 }, { steps: 1 })
+    // The sheet can cross its resting position before the return transition ends.
+    await swipe(page, await topOf(heading), { y: 110 }, { steps: 2 })
     await expect(sheet).toHaveCount(0)
   })
 

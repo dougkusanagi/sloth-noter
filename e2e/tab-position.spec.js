@@ -31,17 +31,32 @@ for (const width of [390, 1280]) {
     ]) {
       await page.evaluate((offset) => window.scrollTo(0, offset), offset)
       await expect.poll(scroll).toBe(offset)
-      const before = await page.locator('.cm-md-h2, .markdown h2').evaluateAll(
-        (elements) =>
-          elements
-            .map((element) => ({
-              text: element.textContent.replace(/^##\s*/, '').trim(),
-              top: element.getBoundingClientRect().top,
-            }))
-            .filter((item) => item.top > 60 && item.top < 750)
-            .sort((a, b) => a.top - b.top)[0],
-      )
-      expect(before).toBeTruthy()
+      // Reaching scrollY does not mean CodeMirror has measured the newly visible lines.
+      const heading = () =>
+        page.locator('.cm-md-h2, .markdown h2').evaluateAll(
+          (elements) =>
+            elements
+              .map((element) => ({
+                text: element.textContent.replace(/^##\s*/, '').trim(),
+                top: element.getBoundingClientRect().top,
+              }))
+              .filter((item) => item.top > 60 && item.top < 750)
+              .sort((a, b) => a.top - b.top)[0],
+        )
+      let before
+      await expect
+        .poll(async () => {
+          before = await heading()
+          await page.evaluate(async () => {
+            await document.fonts.ready
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            )
+          })
+          const current = await heading()
+          return !!before && current?.text === before.text && current.top === before.top
+        })
+        .toBe(true)
       await page.getByRole('radio', { name: mode, exact: true }).check({ force: true })
       const contentTop = () =>
         page

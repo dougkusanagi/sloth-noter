@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.119.7] — 2026-12-31
+
+A barra superior permanece visível ao rolar uma nota no computador, mesmo com as abas ocultas. Veja os [detalhes da versão](changelog/0.119.7.md).
+
 ## [0.119.6] — 2026-12-29
 
 Manutenção interna, sem mudança no uso do app. Veja os [detalhes da versão](changelog/0.119.6.md).
