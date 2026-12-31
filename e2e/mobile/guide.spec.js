@@ -15,3 +15,14 @@ test('the mobile library opens bundled guides without note actions', async ({ pa
   await page.goBack()
   await expect(page.locator('[data-note-id="welcome"]')).toContainText('Rascunho')
 })
+
+test('the welcome link opens the touch tutorial and Back returns to help', async ({ page }) => {
+  await page.goto('/?platform=mobile')
+  await page.locator('.guide-folder summary').first().tap()
+  await page.getByRole('button', { name: 'Bem-vindo', exact: true }).tap()
+  await page.locator('.markdown .wiki-link', { hasText: 'Comece aqui' }).tap()
+  await expect(page.locator('.markdown')).toContainText('mantenha a tarefa pressionada')
+  await expect(page.locator('.markdown')).not.toContainText('Ctrl+')
+  await page.goBack()
+  await expect(page.locator('.markdown')).toContainText('Organizar o dia')
+})

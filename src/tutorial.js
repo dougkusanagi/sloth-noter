@@ -7,7 +7,7 @@ export function tutorialGuideBody(language = 'pt-BR', mobile = false) {
   if (language === 'en') {
     return [
       '# Get started',
-      'A short, hands-on tour of Sloth Note using a fictional trip. Everything works offline, without an account, and practicing never modifies your existing notes.',
+      'Plan a trip to Paraty offline, without an account. The video shows the desktop app. Open the example to practice in a new note.',
       '',
       mobile
         ? '> Tap **Open example note** to try a task list and a budget on your phone.'
@@ -15,37 +15,57 @@ export function tutorialGuideBody(language = 'pt-BR', mobile = false) {
       '',
       '## 1. First note',
       '',
-      'Create a note (`Ctrl+N`), type a title on the first line, close the app and reopen it. Every edit is saved automatically in plain Markdown files on your device.',
+      mobile ? 'In **Notes**, tap **New note**.' : 'Create a note with `Ctrl+N`.',
+      '',
+      'Put the title on the first line and your plans below it. Changes are saved automatically on this device.',
       '',
       '## 2. Edit and read',
       '',
-      'Switch between **Default** (`Ctrl+Alt+1`), **Source** (`Ctrl+Alt+2`), and **Reading** (`Ctrl+Alt+3`). On an empty line, type `/` to insert headings, callouts, images, or tables, then inspect the clean Markdown in **Source**.',
+      mobile
+        ? 'Open the note and tap **Edit**. Type `## Itinerary`, start a new line and type `**Paraty**`. Return to reading to see the heading and bold text.'
+        : 'Type `/` on a blank line and pick a block. Compare **Default** (`Ctrl+Alt+1`), **Code** (`Ctrl+Alt+2`) and **Reading** (`Ctrl+Alt+3`).',
       '',
       '## 3. Find and connect',
       '',
-      'Press `Ctrl+P` to jump to any note by title or `Ctrl+Shift+F` to search across all notes. Open two notes in tabs and link them with `[[Note name]]`. Use templates and variables when you repeat the same structure.',
+      mobile
+        ? 'In **Notes**, tap **Search notes** and look for Paraty. Clear the search to see **Help** again.'
+        : 'Use `Ctrl+P` to find a title or `Ctrl+Shift+F` to search across notes.',
+      '',
+      'In another note, type `[[` and choose the trip note to link to it.',
       '',
       '## 4. Organize tasks',
       '',
-      'Create checklists with subtasks and due dates (`- [ ] Book inn`). Right-click a task to set its due date or change its status (also with `Alt+1` to `Alt+5`), then switch to **Board** (`Ctrl+Alt+4`) and drag a card between sections — the Markdown note updates immediately.',
+      mobile
+        ? 'Type `- [ ] Book a room` in a note. In reading mode, touch and hold the task.'
+        : 'Type `- [ ] Book a room` and right-click the task.',
+      '',
+      'Use **Do on** for the day you plan to work and **Finish by** for the deadline. Check **Tasks → Today** for upcoming work or **By note** for undated tasks.',
       '',
       '## 5. Build a budget',
       '',
-      'Paste spreadsheet cells into a note or insert a table with `/`. Use formulas such as `=SUM(B2:B4)` to calculate totals automatically, and export the table whenever you need it.',
+      mobile
+        ? 'Find the table under **Budget** in the example.'
+        : 'In the sample table, double-click the cell containing 960.',
+      '',
+      'Change 960 to 1000. The total should change from 1760 to 1800. The formula `=SUM(B2:B4)` adds the three expenses in column B.',
       '',
       '## 6. Keep and recover files',
       '',
-      'Choose a local Markdown folder on desktop to keep `.md` files right where you want them. Import or export `.md` notes anytime, restore deleted notes from the **Trash**, and rely on local **History** or full **Backups** for peace of mind.',
+      mobile
+        ? 'To recover a deleted note, open **Trash**, select the note and tap **Restore**.'
+        : 'Restore deleted notes from **Trash**. For older edits, check **Version history**.',
+      '',
+      'Export a single note as `.md`. Save a backup before restoring one, as restoring replaces the current notes on this device.',
       '',
       '## 7. Use on another device',
       '',
-      'Sloth Note also runs on Android with the same offline Markdown format. When you want your notes across devices, enable end-to-end encrypted **Sync** in Settings — keeping in mind that sync merges changes between devices, while a backup restores a snapshot.',
+      'Open **Settings → Account and sync** and sign in to the same account on both devices. Deletions sync too. Keep a separate backup.',
     ].join('\n')
   }
 
   return [
     '# Comece aqui',
-    'Um guia rápido e prático do Sloth Note usando o planejamento de uma viagem fictícia. Tudo funciona offline, sem conta, e a nota de exemplo nunca altera suas notas atuais.',
+    'Planeje uma viagem a Paraty sem internet nem conta. O vídeo mostra o computador. Abra o exemplo para praticar em uma nova nota.',
     '',
     mobile
       ? '> Toque em **Abrir nota de exemplo** para experimentar a lista de tarefas e o orçamento no celular.'
@@ -53,31 +73,51 @@ export function tutorialGuideBody(language = 'pt-BR', mobile = false) {
     '',
     '## 1. Primeira nota',
     '',
-    'Crie uma nota (`Ctrl+N`), escreva o título na primeira linha, feche e reabra o app para conferir o salvamento automático. Tudo fica salvo em arquivos Markdown simples sob seu controle, sem precisar de conta.',
+    mobile ? 'Em **Notas**, toque em **Nova nota**.' : 'Crie uma nota com `Ctrl+N`.',
+    '',
+    'Escreva o título na primeira linha e os planos nas linhas seguintes. O app salva as mudanças automaticamente neste aparelho.',
     '',
     '## 2. Editar e ler',
     '',
-    'Alterne entre **Padrão** (`Ctrl+Alt+1`), **Código** (`Ctrl+Alt+2`) e **Leitura** (`Ctrl+Alt+3`). Numa linha vazia, digite `/` para inserir blocos ou imagens e abra o modo **Código** para conferir o Markdown gerado.',
+    mobile
+      ? 'Abra a nota e toque em **Editar**. Escreva `## Roteiro`, pule uma linha e digite `**Paraty**`. Na leitura, confira o título e a palavra em negrito.'
+      : 'Digite `/` numa linha vazia e escolha um bloco. Compare **Padrão** (`Ctrl+Alt+1`), **Código** (`Ctrl+Alt+2`) e **Leitura** (`Ctrl+Alt+3`).',
     '',
     '## 3. Encontrar e conectar',
     '',
-    'Use `Ctrl+P` para achar uma nota pelo título e `Ctrl+Shift+F` para buscar no conteúdo de todas as notas. Abra duas notas em abas e ligue o roteiro ao orçamento com `[[Nome da nota]]`. Quando repetir uma estrutura, use modelos e variáveis.',
+    mobile
+      ? 'Em **Notas**, toque em **Buscar nas notas** e procure por Paraty. Limpe a busca para voltar a ver a pasta **Ajuda**.'
+      : 'Use `Ctrl+P` para buscar pelo título ou `Ctrl+Shift+F` para procurar um trecho em todas as notas.',
+    '',
+    'Em outra nota, digite `[[` e escolha a nota da viagem para criar um link.',
     '',
     '## 4. Organizar tarefas',
     '',
-    'Monte listas com subtarefas e prazos (`- [ ] Reservar pousada`). Clique com o botão direito numa tarefa para definir o prazo ou mudar o status (também com `Alt+1` a `Alt+5`), alterne para o **Quadro** (`Ctrl+Alt+4`) e arraste uma tarefa entre colunas — a mudança volta direto para o texto da nota.',
+    mobile
+      ? 'Escreva `- [ ] Reservar pousada` em uma nota. Na leitura, mantenha a tarefa pressionada.'
+      : 'Digite `- [ ] Reservar pousada` e clique com o botão direito na tarefa.',
+    '',
+    'Escolha **Fazer no dia** para planejar quando agir e **Concluir até** para definir o prazo. Consulte **Tarefas → Hoje** para ver o que está próximo ou **Por nota** para encontrar tarefas sem data.',
     '',
     '## 5. Montar um orçamento',
     '',
-    'Cole células de uma planilha ou insira uma tabela com `/`. Use fórmulas como `=SUM(B2:B4)` para somar despesas automaticamente e exporte a tabela quando precisar compartilhar os números.',
+    mobile
+      ? 'No exemplo, localize a tabela em **Orçamento**.'
+      : 'Na tabela do exemplo, dê dois cliques na célula com 960.',
+    '',
+    'Troque 960 por 1000. O total deve passar de 1760 para 1800. A fórmula `=SUM(B2:B4)` soma as três despesas da coluna B.',
     '',
     '## 6. Manter e recuperar arquivos',
     '',
-    'No desktop, escolha sua própria pasta de arquivos Markdown. Importe e exporte notas `.md` a qualquer momento, recupere exclusões na **Lixeira** e conte com o **Histórico local** e o **Backup** para restaurar versões anteriores.',
+    mobile
+      ? 'Para recuperar uma nota excluída, abra a **Lixeira**, selecione a nota e toque em **Restaurar**.'
+      : 'Recupere uma nota excluída na **Lixeira**. Para desfazer uma edição antiga, procure a nota no **Histórico de versões**.',
+    '',
+    'Exporte uma nota em `.md` para guardar só o texto. Salve um backup antes de restaurar outro, pois a restauração substitui as notas atuais deste aparelho.',
     '',
     '## 7. Usar em outro dispositivo',
     '',
-    'O Sloth Note também está disponível no Android com o mesmo formato offline. Se quiser manter suas notas em vários aparelhos, ative a **Sincronização** cifrada nas Configurações — lembrando que sincronizar combina alterações entre aparelhos, enquanto restaurar backup recupera uma cópia inteira.',
+    'Abra **Configurações → Conta e sincronização** e entre na mesma conta nos dois aparelhos. A sincronização também propaga exclusões. Guarde um backup separado.',
   ].join('\n')
 }
 
@@ -106,6 +146,8 @@ export function tutorialPracticeNote(language = 'pt-BR', mobile = false) {
       '- [ ] Dinner at Rua do Comércio',
       '',
       '## Budget',
+      '',
+      'Change the room price from 960 to 1000 and check that the total becomes 1800.',
       '',
       '| Item | Estimate (BRL) |',
       '| :-- | --: |',
@@ -139,6 +181,8 @@ export function tutorialPracticeNote(language = 'pt-BR', mobile = false) {
     '- [ ] Jantar na Rua do Comércio',
     '',
     '## Orçamento',
+    '',
+    'Troque o preço da pousada de 960 para 1000 e confira se o total passa para 1800.',
     '',
     '| Item | Estimativa (R$) |',
     '| :-- | --: |',

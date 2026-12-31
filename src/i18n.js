@@ -910,7 +910,8 @@ const messages = {
     'guide.videoCaption': 'Capítulos',
     'guide.videoFallback': 'Seu dispositivo não suporta reprodução de vídeo embutido.',
     'guide.start': 'Bem-vindo',
-    'guide.intro': 'Aprenda a usar o Sloth Note. Os exemplos ficam na pasta Ajuda.',
+    'guide.intro':
+      'Abra [[Comece aqui]] para praticar com a viagem a Paraty. Os guias são somente leitura e funcionam offline.',
     'guide.markdown': 'Markdown na prática',
     'guide.tasks': 'Listas, tarefas e ligações',
     'guide.image': 'A preguiça do Sloth Note segura uma lista ao pôr do sol',
@@ -2769,7 +2770,8 @@ const messages = {
     'guide.videoCaption': 'Chapters',
     'guide.videoFallback': 'Your device does not support embedded video playback.',
     'guide.start': 'Welcome',
-    'guide.intro': 'Learn how to use Sloth Note. Find examples in the Help folder.',
+    'guide.intro':
+      'Open [[Get started]] to practice with the Paraty trip. These guides are read-only and work offline.',
     'guide.markdown': 'Markdown in practice',
     'guide.tasks': 'Lists, tasks and note links',
     'guide.image': 'The Sloth Note sloth holding a checklist at sunset',

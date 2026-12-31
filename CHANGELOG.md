@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.119.8] — 2026-12-31
+
+A Ajuda agora traz instruções próprias para computador e celular. Veja os [detalhes da versão](changelog/0.119.8.md).
+
 ## [0.119.7] — 2026-12-31
 
 A barra superior permanece visível ao rolar uma nota no computador, mesmo com as abas ocultas. Veja os [detalhes da versão](changelog/0.119.7.md).

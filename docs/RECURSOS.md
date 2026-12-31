@@ -2,7 +2,7 @@
 
 Comportamento atual do editor. O resumo do produto está no [README](../README.md).
 
-No celular, as Configurações oferecem idioma, tamanho do texto, largura do documento, quebra de linhas, data ao fechar tarefas, backup, Conta e sincronização, Novidades, Recriar página de ajuda e Sobre. A Lixeira permite esvaziar após confirmação.
+No celular, as Configurações oferecem idioma, tamanho do texto, largura do documento, quebra de linhas, data ao fechar tarefas, backup, Conta e sincronização, Novidades, Ajuda e Sobre. A Lixeira permite esvaziar após confirmação.
 
 **Ctrl+Shift+P** abre a paleta de comandos: todas as ações do app em uma lista pesquisável (as indisponíveis ficam ocultas), com os atalhos ao lado. **Ctrl+P** continua sendo a busca de notas. **Ctrl+,** abre as Configurações (tema, idioma, tamanho do texto, abas, biblioteca, pasta de notas, backup e atalhos); as mudanças valem na hora. Alertas aparecem como toasts empilhados no canto superior direito; o de falha de gravação continua visível até o problema sumir e traz as ações de backup.
 
@@ -78,7 +78,7 @@ No editor visual, digite `/` numa linha vazia e escolha **Bloco recolhível**. N
 
 ### Ajuda
 
-Na biblioteca, abra **Ajuda** para ler **Bem-vindo**, **Markdown na prática** e **Listas, tarefas e ligações**. Recolha a pasta para ocultar as páginas da lista. No desktop, o menu principal também abre **Ajuda**. No celular, use **Configurações → Sobre → Ajuda**. As páginas funcionam offline, são somente leitura e acompanham a versão do aplicativo. Cópias de `Welcome.md` já salvas na biblioteca continuam disponíveis como notas comuns.
+Na biblioteca, abra **Ajuda** para ler **Comece aqui**, **Bem-vindo**, **Markdown na prática** e **Listas, tarefas e ligações**. Recolha a pasta para ocultar as páginas da lista. No desktop, o menu principal também abre **Ajuda**. No celular, use **Configurações → Sobre → Ajuda**. As páginas funcionam offline, são somente leitura e acompanham a versão do aplicativo. Cópias de `Welcome.md` já salvas na biblioteca continuam disponíveis como notas comuns.
 
 ### Importar notas arrastando
 

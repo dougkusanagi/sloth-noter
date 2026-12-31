@@ -11,7 +11,7 @@ export function GuideCover() {
 
 const guides = {
   tutorial: { label: 'guide.tutorial' },
-  start: { label: 'guide.start', sections: [0, 12] },
+  start: { label: 'guide.start', sections: [0, 12, 13] },
   markdown: { label: 'guide.markdown', sections: [1, 2, 3, 4, 5, 7, 8, 9, 10] },
   tasks: { label: 'guide.tasks', sections: [6, 11] },
 }
@@ -19,7 +19,7 @@ const guides = {
 export function guideDocument(id, mobile = false) {
   if (id === 'tutorial') return tutorialGuideBody(currentLanguage(), mobile)
   const guide = guides[id] ?? guides.start
-  const body = welcomeBody(currentLanguage())
+  const body = welcomeBody(currentLanguage(), mobile)
   const lines = body.split('\n')
   const headings = headingSections(body).filter((heading) => heading.depth === 2)
   return [
@@ -38,8 +38,8 @@ export function guideDocument(id, mobile = false) {
 }
 
 export function guideTarget(target) {
-  if (target.split('|')[0].split('#')[0].trim() === t('guide.start')) return 'start'
-  return null
+  const title = target.split('|')[0].split('#')[0].trim()
+  return Object.keys(guides).find((id) => t(guides[id].label) === title) ?? null
 }
 
 function GuideFolder({ label, children }) {

@@ -38,7 +38,7 @@ O aplicativo desktop usa **Tauri 2**. O fluxo de release prepara instaladores pa
 
 No Linux, se a interface for interrompida, uma janela do sistema permite **Reabrir notas** ou **Fechar aplicativo**. Se a janela parar de responder, use o botão de fechar da barra do sistema ou **Alt + F4** para abrir essas opções. Ao escolher reabrir ou fechar, você pode perder alterações que ainda estavam sendo salvas.
 
-1. Abra o app e explore a página **Comece aqui** (com vídeo tutorial legendado offline) e a nota **Welcome**, com exemplos editáveis dos recursos de Markdown.
+1. Abra **Ajuda → Comece aqui** para ver o vídeo offline e praticar em uma nota de viagem a Paraty. Os guias são somente leitura e trazem instruções próprias para computador e celular.
 2. Crie uma nota. A primeira linha com `# Título` também dá nome ao arquivo.
 3. Para trabalhar com arquivos `.md` em uma pasta sua, abra **Configurações → Dados** e escolha a pasta de notas.
 

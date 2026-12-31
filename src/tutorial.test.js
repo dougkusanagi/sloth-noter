@@ -39,3 +39,14 @@ describe('in-app tutorial', () => {
     assert.ok(en.includes('=SUM(B2:B4)'))
   })
 })
+
+test('mobile tutorial uses touch actions and explains restoration in both languages', () => {
+  for (const language of ['pt-BR', 'en']) {
+    const text = tutorialGuideBody(language, true)
+    assert.doesNotMatch(text, /Ctrl\+|Alt\+|Esc\b|clique|click/i)
+    assert.match(text, /pressionada|touch and hold/)
+    assert.match(text, /substitui|replaces/)
+    assert.match(text, /1760.*1800/)
+    assert.match(tutorialPracticeNote(language, true), /960.*1000.*1800/)
+  }
+})

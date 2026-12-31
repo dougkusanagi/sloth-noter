@@ -123,9 +123,12 @@ test('an unknown language falls back to Portuguese and a new document opens a dr
   assert.equal(document.activeId, 'welcome')
 })
 
-test('the help page explains that it can be deleted and recreated', () => {
-  assert.match(welcomeBody('pt-BR'), /excluir esta nota/)
-  assert.match(welcomeBody('pt-BR'), /Recriar página de ajuda/)
-  assert.match(welcomeBody('en'), /delete this note/)
-  assert.match(welcomeBody('en'), /Recreate help page/)
+test('mobile help explains touch controls and offline read-only guides', () => {
+  for (const language of ['pt-BR', 'en']) {
+    const body = welcomeBody(language, true)
+    assert.doesNotMatch(body, /Ctrl\+|Alt\+|mouse|hover|click|clique|Recriar página|Recreate help/i)
+    assert.match(body, /somente leitura|read-only/)
+    assert.match(body, /Buscar e comandos|Search and commands/)
+    assert.match(body, /SUM\(C2:C3\)/)
+  }
 })

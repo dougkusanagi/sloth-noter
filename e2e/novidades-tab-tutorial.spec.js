@@ -30,7 +30,8 @@ test('In-app tutorial opens practice note in focus mode and keeps typed text on 
   await page.goto('/')
   const docsFolder = page.locator('.guide-folder summary').first()
   await docsFolder.click()
-  await page.getByRole('button', { name: 'Comece aqui' }).click()
+  await page.getByRole('button', { name: 'Bem-vindo', exact: true }).click()
+  await page.locator('.release-doc [data-wiki="Comece aqui"]').click()
 
   await expect(page.locator('.release-doc')).toContainText('1. Primeira nota')
   const video = page.locator('.release-doc video.tutorial-video-player')
