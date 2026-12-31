@@ -1,3 +1,5 @@
+import { Mic as VoiceMic } from 'lucide-react'
+import { VoiceDialog, voiceTitle } from './components/voice-dialog.jsx'
 import { aiEnabled } from './ai-availability.js'
 import { CoverPicker } from './components/cover-picker.jsx'
 import { noteCover, setNoteCover } from './note-cover.js'
@@ -302,6 +304,7 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
   const [sharedDestination, setSharedDestination] = useState(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [coverNoteId, setCoverNoteId] = useState(null)
+  const [voice, setVoice] = useState(null)
   const [notePanel, setNotePanel] = useState(null)
   const [filterSlot, setFilterSlot] = useState(null)
   setTemplateProfile(sync.status.account?.name || sync.status.account?.email)
@@ -948,6 +951,9 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
     })
     if (accepted) createNote(parts.name, `# ${parts.name.replace(/\.md$/i, '')}\n\n`)
   }
+  useEffect(() => {
+    if (voice && voice.id !== active?.id) setVoice(null)
+  }, [active?.id, voice])
   function updateBody(
     body,
     editorChanges,
@@ -2886,6 +2892,16 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
           opensPanel: true,
           run: () => setNotePanel('icon'),
         },
+        ...(!active.shared
+          ? [
+              {
+                id: 'voice',
+                label: voiceTitle(),
+                icon: VoiceMic,
+                run: () => setVoice({ id: active.id, ...insertionPoint() }),
+              },
+            ]
+          : []),
         ...(frontmatterEnd(active.body)
           ? []
           : [
@@ -4209,6 +4225,26 @@ function Workspace({ persistence, loaded, safeSource, recoveryStore, interruptio
       {asking?.kind === 'prompt' && (
         <PromptDialog label={asking.label} initial={asking.initial} onAnswer={answer} />
       )}
+      {voice &&
+        active &&
+        voice.id === active.id &&
+        !blocked &&
+        !active.readOnly &&
+        !active.shared &&
+        !active.external && (
+          <VoiceDialog
+            note={active}
+            notes={data.notes}
+            selection={voice}
+            close={() => setVoice(null)}
+            apply={({ id, before, after }) => {
+              const n = current.current.notes.find((item) => item.id === id)
+              if (!n || n.body !== before || n.shared || n.external || n.readOnly) return false
+              updateBody(after, undefined, undefined, id)
+              return true
+            }}
+          />
+        )}
       <Toaster
         position="top-right"
         theme={prefs.theme}

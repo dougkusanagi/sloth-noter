@@ -1,0 +1,102 @@
+.voice-dialog {
+  width: min(460px, calc(100% - 24px));
+  max-height: 85dvh;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.45 var(--ui);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.voice-dialog::backdrop {
+  background: rgb(0 0 0 / 42%);
+}
+.voice-dialog header,
+.voice-options {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.voice-dialog h2 {
+  font: 600 20px var(--ui);
+  margin: 0;
+}
+.voice-dialog p {
+  color: var(--muted);
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+.voice-dialog button,
+.voice-dialog textarea {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--well-bg);
+  padding: 8px 12px;
+  min-height: 44px;
+  width: 100%;
+}
+.voice-dialog button {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.voice-dialog header button {
+  width: 44px;
+  background: transparent;
+  border: none;
+}
+.voice-dialog button:hover,
+.voice-dialog button[aria-pressed='true'],
+.voice-dialog .voice-primary {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+.voice-dialog button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.voice-dialog textarea {
+  margin: 12px 0;
+  resize: vertical;
+  box-sizing: border-box;
+  display: block;
+}
+.voice-dialog pre,
+.voice-dialog mark {
+  display: block;
+  max-height: 22dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--well-bg);
+  color: var(--ink);
+  font: inherit;
+  padding: 12px;
+  border-radius: var(--radius-md);
+}
+.voice-dialog [role='status']:not(:empty) {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.voice-dialog summary {
+  padding: 12px 0;
+  cursor: pointer;
+  color: var(--muted);
+}
+.voice-dialog details button {
+  margin: 4px 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.voice-dialog .voice-options {
+  margin-top: 12px;
+}

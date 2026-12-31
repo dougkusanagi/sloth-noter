@@ -9,6 +9,12 @@ flowchart TD
   platform --> mobile[MobileShell Android]
   desktop --> store[useNotesStore e fila de gravação]
   mobile --> store
+  desktop --> voice[Assistente de voz]
+  mobile --> voice
+  voice --> asr[TinyASR local em Rust]
+  voice --> tts[Voz local do sistema]
+  voice --> preview[Comando ou ditado com prévia]
+  preview --> store
   desktop --> guide[Documentação embutida em leitura]
   mobile --> guide
   guide --> editor

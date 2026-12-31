@@ -1,3 +1,5 @@
+import { Mic as VoiceMic } from 'lucide-react'
+import { VoiceDialog, voiceTitle } from '../components/voice-dialog.jsx'
 import { aiEnabled } from '../ai-availability.js'
 import { CoverPicker } from '../components/cover-picker.jsx'
 import { NoteCoverBanner } from '../components/note-cover-banner.jsx'
@@ -253,6 +255,7 @@ export function MobileShell() {
 
 function MobileWorkspace({ persistence, loaded, onReload }) {
   const androidUpdates = useAndroidUpdates()
+  const [voice, setVoice] = useState(null)
   const [rename, setRename] = useState(null)
   const [renameError, setRenameError] = useState('')
   // Notes in the Trash waiting for the delete-forever confirmation.
@@ -478,6 +481,10 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
       onPending: () => toast(t('mobile.exitPending'), { id: 'mobile-exit' }),
       onFailed: () => toast.error(t('mobile.exitFailed'), { id: 'mobile-exit' }),
       dismiss: () => {
+        if (document.querySelector('dialog.voice-dialog[open]')) {
+          setVoice(null)
+          return true
+        }
         if (!selectingRef.current) return false
         setSelectedIds(null)
         return true
@@ -975,6 +982,9 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
     },
     !blocked,
   )
+  useEffect(() => {
+    if (voice && voice.id !== active?.id) setVoice(null)
+  }, [active?.id, voice])
   function updateBody(body) {
     if (!active || blocked) return
     commit(updateMobileNote(current.current, active.id, body))
@@ -3709,6 +3719,27 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
                       {t('mobile.commandsTitle')}
                     </button>
                   ),
+                  isActive &&
+                    !blocked &&
+                    !actionsNote.external &&
+                    !actionsNote.shared &&
+                    !actionsNote.readOnly && (
+                      <button
+                        key="voice"
+                        onClick={() => {
+                          const point = editing && editor.current?.state.selection.main
+                          setVoice({
+                            id: active.id,
+                            from: point ? point.from : active.body.length,
+                            to: point ? point.to : active.body.length,
+                          })
+                          back()
+                        }}
+                      >
+                        <VoiceMic size={20} aria-hidden="true" />
+                        {voiceTitle()}
+                      </button>
+                    ),
                   aiActions && (
                     <button
                       key="ai-summarize"
@@ -4170,6 +4201,26 @@ function MobileWorkspace({ persistence, loaded, onReload }) {
           {transferBusy}
         </div>
       )}
+      {voice &&
+        active &&
+        voice.id === active.id &&
+        !blocked &&
+        !active.readOnly &&
+        !active.shared &&
+        !active.external && (
+          <VoiceDialog
+            note={active}
+            notes={data.notes}
+            selection={voice}
+            close={() => setVoice(null)}
+            apply={({ id, before, after }) => {
+              const n = current.current.notes.find((item) => item.id === id)
+              if (!n || n.body !== before || n.shared || n.external || n.readOnly) return false
+              commit(updateMobileNote(current.current, id, after))
+              return true
+            }}
+          />
+        )}
       <Toaster
         theme={prefs.theme}
         position="top-center"

@@ -3,7 +3,10 @@ use tauri::{Manager, WebviewWindow, Window};
 use tauri_plugin_dialog::{
     DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
 };
-use webkit2gtk::{gio, glib, WebViewExt};
+use webkit2gtk::{
+    gio, glib, glib::prelude::Cast, PermissionRequestExt, SettingsExt, UserMediaPermissionRequest,
+    UserMediaPermissionRequestExt, WebViewExt,
+};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Renderer {
@@ -24,6 +27,27 @@ pub fn watch(window: WebviewWindow) -> tauri::Result<()> {
     let view_window = window.clone();
     window.with_webview(move |platform| {
         let view = platform.inner();
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_media_stream(true);
+        }
+        view.connect_permission_request(|view, request| {
+            let Some(media) = request.downcast_ref::<UserMediaPermissionRequest>() else {
+                return false;
+            };
+            let local = view
+                .uri()
+                .is_some_and(|uri| uri.starts_with("tauri://localhost/"));
+            if local
+                && media.is_for_audio_device()
+                && !media.is_for_video_device()
+                && crate::voice::take_mic_request()
+            {
+                request.allow();
+            } else {
+                request.deny();
+            }
+            true
+        });
         let window = view_window.clone();
         view.connect_is_web_process_responsive_notify(move |view| {
             set_responsive(&window, view.is_web_process_responsive());

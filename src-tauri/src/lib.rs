@@ -6,6 +6,7 @@ mod clipboard;
 mod errors;
 mod history;
 mod images;
+mod voice;
 #[cfg(all(test, feature = "local-ai"))]
 mod local_ai;
 mod migration;
@@ -771,6 +772,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            voice::voice_recognize,
+            voice::voice_prepare_mic,
             share_text,
             reminders::reminder_notify,
             reminders::reminder_schedule,

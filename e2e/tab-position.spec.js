@@ -150,7 +150,29 @@ for (const runtime of ['web', 'desktop']) {
             window: window.scrollY,
             editor: document.querySelector('textarea, .cm-scroller').scrollTop,
           }))
-        const before = await position()
+        // Wrapped lines can still change height after the jump. Capture the actual
+        // departure position only once fonts and CodeMirror's measurements settle.
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        let before
+        await expect
+          .poll(async () => {
+            before = await position()
+            return page.evaluate(async ({ window: y, editor }) => {
+              const scroller = document.querySelector('textarea, .cm-scroller')
+              const height = document.documentElement.scrollHeight
+              for (let frame = 0; frame < 5; frame++) {
+                await new Promise(requestAnimationFrame)
+                if (
+                  window.scrollY !== y ||
+                  scroller.scrollTop !== editor ||
+                  document.documentElement.scrollHeight !== height
+                )
+                  return false
+              }
+              return true
+            }, before)
+          })
+          .toBe(true)
         expect(before.window + before.editor).toBeGreaterThan(500)
         for (const method of ['mouse', 'keyboard']) {
           if (method === 'mouse') await page.locator('[data-tab-id="Curta"] .tab').click()

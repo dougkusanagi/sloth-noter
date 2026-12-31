@@ -87,6 +87,22 @@ Registro de ideias discutidas em 2026-12-07 para avaliar após validar a base de
 - **Ditado "mãos-livres" no editor**: ditar parágrafo limpo/pontuado, lista de tarefas ou linhas de uma tabela Markdown direto no cursor.
 - **Áudio ancorado em anotações rápidas**: gravar reunião enquanto a pessoa digita apenas palavras-chave (com timestamp); ao final, expandir localmente só os trechos ligados a cada marcação, mantendo o vínculo com o trecho do áudio.
 
+### Controle por voz e leitura em voz alta — desktop e Android
+
+Na versão 0.120.0, o assistente oferece comandos com prévia, ditado e leitura local. O teste com voz sintética em português reconheceu a frase da lista de compras. Faltam medições com pessoas e aparelhos reais. Ver [decisão sobre voz local](../adr/0069-voz-local.md).
+
+Priorizar o [TinyASR do Telegram](https://huggingface.co/TelegramMessenger/TinyASR) no piloto de voz. Ele transcreve fala em português, oferece resultados parciais e uma segunda passagem e tem [biblioteca em Rust](https://github.com/dkaraush/tinyasr). Avaliar o modelo quantizado como download opcional. Validar português brasileiro em aparelhos reais antes de escolher o modelo definitivo.
+
+- [ ] **Ditado e comandos separados.** Ativar o microfone por botão ou atalho, indicar quando está ouvindo e permitir cancelar. No ditado, “apague a lista” vira texto. No modo de comandos, interpretar apenas a transcrição final, uma vez. Processar localmente e descartar o áudio por padrão.
+- [x] **Criar e corrigir em sequência.** “Crie uma lista de compras com café, leite e pão.” → “Troque leite por leite sem lactose.” → “Marque o primeiro como comprado.” Manter a referência à lista durante a conversa e invalidá-la ao trocar de nota ou perder o alvo. Permitir “desfaça isso”.
+- [ ] **Editar a seleção.** “Transforme este trecho em tarefas”, “mova a segunda para amanhã” e “coloque as concluídas no fim”. Reutilizar ações do editor, datas e histórico de desfazer. Mostrar a prévia de alterações em lote e pedir confirmação antes de excluir, substituir conteúdo ou compartilhar. Se houver dois alvos possíveis, perguntar qual.
+- [x] **Capturar ideias sem interromper a escrita.** “Adicione pilhas à lista de compras” deve localizar a nota, mostrar onde o item entrou e preservar o cursor da nota aberta. Respeitar o perfil ativo e as permissões de cada espaço.
+- [x] **Leitura em voz alta (TTS).** Avaliar vozes offline do sistema separadamente do TinyASR. Oferecer leitura da seleção, da nota e das tarefas de hoje, com pausa, retomada e destaque do trecho. Experimentar “leia a próxima tarefa” e “concluí, próxima”. Evitar que a voz do app acione comandos e informar quando faltar uma voz local.
+
+**Primeiro experimento.** Testar a sequência de compras em Windows, Linux e Android ARM64 sem rede após o download. Comparar sotaques, ruído e autocorreções faladas (“dois, quer dizer, três”). Medir acerto da ação e do alvo, ativações indevidas, tempo até a resposta, memória e bateria. Verificar que cancelar, receber uma transcrição parcial ou repetir o resultado final não altera a nota indevidamente.
+
+**Como melhorar.** Começar com regras em português, sinônimos e contexto da seleção, sem exigir um modelo de linguagem. Separar erros de transcrição dos de interpretação. Para erros recorrentes de reconhecimento, avaliar ajuste fino do checkpoint de ponto flutuante com gravações autorizadas, quantizar novamente e comparar com o original usando falantes reservados para teste.
+
 ## Próximo passo
 
 Definir o perfil de modelo para o piloto (ex.: oferecer `Qwen3-1.7B` leve e `Qwen3.5-4B` / `Gemma-4-E2B-it` completo, todos Apache 2.0) e iniciar a Etapa 4: prototipar a ação de seleção no desktop com prévia, cancelar, aplicar com desfazer e invalidação ao editar ou trocar de nota.

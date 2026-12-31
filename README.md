@@ -68,6 +68,14 @@ Use `Ctrl` no Windows/Linux e `Cmd` no macOS. Atalhos como criar e fechar abas p
 
 A lista completa está em **Configurações → Atalhos**, onde também é possível alterar as combinações, e na [documentação de recursos](docs/RECURSOS.md).
 
+## Assistente de voz
+
+No modo Padrão de uma nota pessoal, abra **Ações da nota → Assistente de voz**. No Android, abra o menu da nota. Para gravar, instale o aplicativo, baixe os modelos do TinyASR e autorize o microfone. O áudio é processado localmente em trechos de até 30 segundos. A leitura usa uma voz offline do sistema no idioma da interface. No navegador, use o campo de texto para experimentar os comandos.
+
+- **Comandos** cria uma seção na nota com “Crie uma lista de compras com café, leite e pão”. Continue com “Troque leite por leite sem lactose”, “Mova a segunda para amanhã” ou “Me lembre de ligar amanhã às 9”. Para acrescentar um item a outra nota pessoal, use “Adicione pilhas à nota Compras”.
+- **Ditado** insere no cursor ou substitui o trecho selecionado. Revise a prévia antes de aplicar. Fechar cancela a gravação. As ações de voz usam frases reconhecidas pelo aplicativo. Não há escuta contínua.
+- **Ler nota** e **Ler seleção** permitem pausar e retomar a partir do trecho atual. Experimente “Leia a próxima tarefa” e “Concluí, próxima”.
+
 ## Seus dados
 
 **No desktop**, as notas ficam inicialmente no diretório de dados do aplicativo. Ao conectar uma pasta, cada nota vira um arquivo `.md`; imagens locais ficam em `assets/`. Preferências, abas e lixeira continuam no diretório do app. Alterações externas na pasta são detectadas, e conflitos de edição pedem uma escolha antes de sobrescrever o conteúdo.

@@ -4083,7 +4083,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sloth-note"
-version = "0.119.8"
+version = "0.120.0"
 dependencies = [
  "arboard",
  "flate2",
@@ -4102,6 +4102,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tinyasr",
  "ureq",
  "webkit2gtk",
  "windows 0.61.3",
@@ -4842,6 +4843,10 @@ dependencies = [
  "num-conv",
  "time-core",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

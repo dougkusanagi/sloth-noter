@@ -37,6 +37,11 @@ class MainActivity : TauriActivity() {
   private var pendingOpenNoteId: String? = null
   // JSON {name, text} or {name, error} of a file opened from another app; taken once by the page.
   @Volatile private var pendingOpenedFile: String? = null
+  private val voice by lazy { VoiceBridge(this) }
+  private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+    webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('voice-permission',{detail:" + allowed + "}))", null)
+  }
+  fun requestMicrophone() = microphone.launch(Manifest.permission.RECORD_AUDIO)
   private var webView: WebView? = null
   private var backEnabled = true
   private var backCallback: OnBackPressedCallback? = null
@@ -170,6 +175,7 @@ class MainActivity : TauriActivity() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       webView.isAutoHandwritingEnabled = true
     }
+    webView.addJavascriptInterface(voice, "SlothVoice")
     webView.addJavascriptInterface(ShareBridge(), "SlothShare")
     webView.addJavascriptInterface(SystemBridge(), "SlothSystem")
     webView.addJavascriptInterface(SecretsBridge(applicationContext), "SlothSecrets")
@@ -698,7 +704,13 @@ class MainActivity : TauriActivity() {
     webView?.evaluateJavascript(script, null)
   }
 
+  override fun onStop() {
+    voice.cancel()
+    super.onStop()
+  }
+
   override fun onDestroy() {
+    voice.close()
     if (activeInstance?.get() === this) activeInstance = null
     onDeviceAi?.close()
     onDeviceAi = null
